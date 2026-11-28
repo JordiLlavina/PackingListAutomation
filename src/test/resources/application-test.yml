@@ -56,3 +56,14 @@ modelos:
       urgente-dias: 1
     despacho:
       sin-aplicar-dias: 7
+
+# El centro de propuestas, sin nada que salga de la máquina: ni Claude aunque
+# haya ANTHROPIC_API_KEY, ni el buzón aunque haya BUZON_*, ni la consulta de
+# modelos nuevos. Los tests que necesitan IA o buzón ponen su doble @Primary.
+propuestas:
+  ia:
+    activa: false
+  correo:
+    activo: false
+  modelos-nuevos:
+    activo: false

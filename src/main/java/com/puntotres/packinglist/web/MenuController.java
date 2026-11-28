@@ -1,7 +1,10 @@
 package com.puntotres.packinglist.web;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+
+import com.puntotres.packinglist.propuestas.Propuestas;
 
 /**
  * Portada de la aplicación: elige entre las dos familias de salidas
@@ -13,13 +16,21 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class MenuController {
 
+    private final Propuestas propuestas;
+
+    public MenuController(Propuestas propuestas) {
+        this.propuestas = propuestas;
+    }
+
     @GetMapping("/")
     public String raiz() {
         return "redirect:/menu";
     }
 
+    /** La portada, con cuántas propuestas de la IA esperan a una persona: es lo que evita el montón olvidado. */
     @GetMapping("/menu")
-    public String menu() {
+    public String menu(Model model) {
+        model.addAttribute("propuestasPendientes", propuestas.pendientes());
         return "menu";
     }
 

@@ -139,6 +139,15 @@ public class Usuario {
         this.passwordHash = hash;
     }
 
+    /**
+     * El correo de la persona, o null para quitarlo. Es con el que se la
+     * reconoce cuando reenvía algo al buzón de propuestas: quien lo valida y lo
+     * normaliza es el servicio.
+     */
+    public void cambiarCorreo(String correo) {
+        this.correo = correo;
+    }
+
     /** Apunta que acaba de entrar. */
     public void tocarAcceso() {
         this.ultimoAcceso = LocalDateTime.now();

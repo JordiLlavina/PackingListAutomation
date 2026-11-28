@@ -60,6 +60,20 @@ public class Usuarios implements ApplicationRunner {
      */
     @Transactional
     public Usuario crear(Alta alta) {
+        return crear(alta, null);
+    }
+
+    /**
+     * Como {@link #crear(Alta)}, con el correo de la persona (o sin él: null o
+     * vacío). Se comprueba antes de crear nada, para que un correo que no vale
+     * no deje al usuario a medio dar de alta.
+     *
+     * @throws IllegalArgumentException además, si el correo no tiene forma de
+     *                                  correo o ya es el de otro usuario
+     */
+    @Transactional
+    public Usuario crear(Alta alta, String correo) {
+        String elCorreo = correoValido(correo, null);
         String nombre = recortado(alta.nombre());
         String login = recortado(alta.login());
         if (nombre == null || login == null || alta.rol() == null) {
@@ -71,7 +85,9 @@ public class Usuarios implements ApplicationRunner {
         if (repositorio.existsByLoginIgnoreCase(login)) {
             throw new IllegalArgumentException("Ya hay un usuario con el login " + login);
         }
-        return repositorio.save(new Usuario(nombre, login, hashDe(alta.password()), alta.rol()));
+        Usuario usuario = new Usuario(nombre, login, hashDe(alta.password()), alta.rol());
+        usuario.cambiarCorreo(elCorreo);
+        return repositorio.save(usuario);
     }
 
     /**
@@ -126,8 +142,26 @@ public class Usuarios implements ApplicationRunner {
      */
     @Transactional
     public void cambiar(Long id, String nombre, Rol rol, Boolean activo, String passwordNueva, UsuarioActual quien) {
+        cambiar(id, nombre, rol, activo, passwordNueva, null, quien);
+    }
+
+    /**
+     * Como {@link #cambiar(Long, String, Rol, Boolean, String, UsuarioActual)},
+     * con el correo. A diferencia de los demás datos, <b>el correo sí se puede
+     * quitar</b>: null es "no tocar" y un texto vacío lo borra (quien ya no
+     * debe poder reenviar al buzón de propuestas se queda sin él). Se guarda
+     * recortado y en minúsculas, y dos usuarios no comparten correo: el buzón
+     * no sabría de quién es un reenvío.
+     *
+     * @throws IllegalArgumentException además, si el correo no tiene forma de
+     *                                  correo o ya es el de otro usuario
+     */
+    @Transactional
+    public void cambiar(Long id, String nombre, Rol rol, Boolean activo, String passwordNueva, String correo,
+                        UsuarioActual quien) {
         Usuario usuario = porId(id)
                 .orElseThrow(() -> new IllegalArgumentException("No hay ningún usuario con id " + id));
+        String correoNuevo = correo == null ? null : correoValido(correo, id);
         boolean seDesactiva = Boolean.FALSE.equals(activo) && usuario.isActivo();
         boolean cambiaDeRol = rol != null && rol != usuario.getRol();
         if (quien != null && id.equals(quien.id()) && (seDesactiva || cambiaDeRol)) {
@@ -152,6 +186,45 @@ public class Usuarios implements ApplicationRunner {
         if (passwordNueva != null && !passwordNueva.isBlank()) {
             usuario.cambiarPassword(encoder.encode(passwordNueva));
         }
+        if (correo != null) {
+            usuario.cambiarCorreo(correoNuevo);
+        }
+    }
+
+    /**
+     * Quién reenvía un correo al buzón de propuestas, si puede hacerlo: un
+     * usuario <b>activo</b>, con rol <b>DESPACHO o ADMIN</b>, cuyo correo es
+     * ese (sin mirar mayúsculas ni espacios). El taller no reenvía, y un
+     * correo que no es de ningún usuario no es de nadie.
+     */
+    public Optional<Usuario> remitentePermitido(String correo) {
+        if (correo == null || correo.isBlank()) {
+            return Optional.empty();
+        }
+        return repositorio.findFirstByCorreoIgnoreCase(correo.trim())
+                .filter(usuario -> usuario.isActivo() && usuario.getRol().esDespacho());
+    }
+
+    /**
+     * El correo como se guarda: recortado y en minúsculas; null si viene vacío.
+     *
+     * @param id el usuario al que se le va a poner, para que el suyo no choque consigo mismo; null en un alta
+     */
+    private String correoValido(String correo, Long id) {
+        if (correo == null || correo.isBlank()) {
+            return null;
+        }
+        String limpio = correo.trim().toLowerCase(java.util.Locale.ROOT);
+        if (limpio.length() > 200 || !limpio.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException("«" + correo.trim() + "» no es una dirección de correo");
+        }
+        repositorio.findFirstByCorreoIgnoreCase(limpio)
+                .filter(otro -> !otro.getId().equals(id))
+                .ifPresent(otro -> {
+                    throw new IllegalArgumentException("Ya hay otro usuario con el correo " + limpio + ": "
+                            + otro.getNombre());
+                });
+        return limpio;
     }
 
     /** El primer usuario TALLER activo (por orden de alta), al que saluda la cara del taller. */

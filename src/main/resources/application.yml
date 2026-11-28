@@ -292,3 +292,64 @@ modelos:
   # no se resume aunque haya clave; el perfil de los tests lo apaga.
   resumen-ia:
     activo: true
+
+# Centro de propuestas de la IA (/propuestas): reenviar un correo o soltar un
+# fichero, la IA propone y una persona acepta.
+propuestas:
+  # El modelo de una lectura que no tiene ajuste guardado en /propuestas/ajustes.
+  modelo-por-defecto: claude-opus-5-5
+
+  # Los modelos que se pueden elegir en los ajustes, con su precio en dólares
+  # por millón de tokens (noviembre de 2026). Los precios CAMBIAN: son un dato,
+  # no una constante, y ningún test fija uno de aquí. Añadir un modelo es una
+  # entrada más y un reinicio; antes de elegirlo, pasarlo por la prueba de
+  # modelos de la pantalla de ajustes. cache-lectura es lo que cuesta lo leído
+  # de la caché de prompt; si falta se toma la décima parte de la entrada (el
+  # de Haiku 5.5 está sin confirmar), y lo escrito en caché, la entrada con un
+  # 25 % de recargo. Ojo: Haiku 5.5 cobra más cara (0,50 / 2,50) la parte de un
+  # prompt que pasa de 100.000 tokens, cosa que el importe medido no recoge.
+  modelos:
+    - id: claude-opus-5-5
+      nombre: Opus 5.5
+      entrada: 4.00
+      salida: 20.00
+      cache-lectura: 0.20
+    - id: claude-sonnet-5-5
+      nombre: Sonnet 5.5
+      entrada: 2.00
+      salida: 10.00
+      cache-lectura: 0.10
+    - id: claude-haiku-5-5
+      nombre: Haiku 5.5
+      entrada: 0.10
+      salida: 0.50
+
+  # El email de referencia con el que se estima un coste antes de haber medido
+  # ninguno: tokens de entrada y de salida por paso. Sin medir (un correo con
+  # uno o dos PDF, a unos 2.500 tokens por página).
+  referencia:
+    CLASIFICAR: { entrada: 25000, salida: 300 }
+    EXTRAER: { entrada: 25000, salida: 3000 }
+
+  # La lectura con Claude (con ANTHROPIC_API_KEY). Con activa: false no se lee
+  # aunque haya clave: las entradas se guardan y se rellenan a mano. El
+  # esfuerzo va siempre explícito, porque el de por defecto no es el mismo en
+  # los tres modelos.
+  ia:
+    activa: true
+    esfuerzo: high
+
+  # El buzón al que se reenvían los correos (Microsoft Graph). Sin estos cuatro
+  # valores el canal de correo arranca apagado y la pantalla lo dice.
+  correo:
+    activo: true
+    tenant-id: ${BUZON_TENANT_ID:}
+    client-id: ${BUZON_CLIENT_ID:}
+    client-secret: ${BUZON_CLIENT_SECRET:}
+    direccion: ${BUZON_DIRECCION:}
+    cada-ms: 60000
+
+  # Una vez al día se pregunta a la API qué modelos existen, para avisar de
+  # los nuevos en la pantalla de ajustes. Solo avisa: no activa ninguno.
+  modelos-nuevos:
+    activo: true

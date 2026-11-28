@@ -76,4 +76,67 @@ class UsuariosTest {
         assertFalse(Usuarios.apuntaALocalhost("https://modelos.puntotres.com"));
         assertFalse(Usuarios.apuntaALocalhost(null));
     }
+
+    // --- El correo: con él se decide quién puede reenviar al buzón de propuestas ---
+
+    @Test
+    void elCorreoSeGuardaEnMinusculasYSePuedeQuitar() {
+        Usuario creado = usuarios.crear(new Usuarios.Alta("Correo Uno", "t12-correo-uno", "p", Rol.DESPACHO),
+                "  Uno@Propuestas.Test ");
+        Long id = creado.getId();
+        assertEquals("uno@propuestas.test", repositorio.findById(id).orElseThrow().getCorreo());
+
+        usuarios.cambiar(id, "Correo Uno bis", null, null, null, null, null);
+        assertEquals("uno@propuestas.test", repositorio.findById(id).orElseThrow().getCorreo(),
+                "un correo que no llega no se toca");
+
+        IllegalArgumentException malo = assertThrows(IllegalArgumentException.class,
+                () -> usuarios.cambiar(id, null, null, null, null, "esto no es un correo", null));
+        assertTrue(malo.getMessage().contains("esto no es un correo"), malo.getMessage());
+        assertEquals("uno@propuestas.test", repositorio.findById(id).orElseThrow().getCorreo());
+
+        usuarios.cambiar(id, null, null, null, null, "", null);
+        assertEquals(null, repositorio.findById(id).orElseThrow().getCorreo(), "vacío lo quita");
+    }
+
+    @Test
+    void dosUsuariosNoCompartenCorreo() {
+        Usuario primero = usuarios.crear(new Usuarios.Alta("Correo Dos", "t12-correo-dos", "p", Rol.DESPACHO),
+                "dos@propuestas.test");
+        Usuario segundo = usuarios.crear(new Usuarios.Alta("Correo Tres", "t12-correo-tres", "p", Rol.DESPACHO));
+
+        IllegalArgumentException repetido = assertThrows(IllegalArgumentException.class,
+                () -> usuarios.cambiar(segundo.getId(), null, null, null, null, "DOS@propuestas.test", null));
+        assertTrue(repetido.getMessage().contains("dos@propuestas.test"), repetido.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> usuarios.crear(
+                new Usuarios.Alta("Correo Cuatro", "t12-correo-cuatro", "p", Rol.DESPACHO), "dos@propuestas.test"));
+        assertFalse(repositorio.existsByLoginIgnoreCase("t12-correo-cuatro"),
+                "un alta con el correo de otro no deja al usuario a medio crear");
+
+        usuarios.cambiar(primero.getId(), null, null, null, null, "dos@propuestas.test", null);
+        assertEquals("dos@propuestas.test", repositorio.findById(primero.getId()).orElseThrow().getCorreo(),
+                "volver a poner el suyo no choca consigo mismo");
+    }
+
+    @Test
+    void soloDespachoYAdminActivosPuedenReenviar() {
+        Usuario despacho = usuarios.crear(new Usuarios.Alta("Reenvia Si", "t12-reenvia-si", "p", Rol.DESPACHO),
+                "si@propuestas.test");
+        usuarios.crear(new Usuarios.Alta("Reenvia Admin", "t12-reenvia-admin", "p", Rol.ADMIN),
+                "admin@propuestas.test");
+        usuarios.crear(new Usuarios.Alta("Reenvia Taller", "t12-reenvia-taller", "p", Rol.TALLER),
+                "taller@propuestas.test");
+        Usuario inactivo = usuarios.crear(new Usuarios.Alta("Reenvia Baja", "t12-reenvia-baja", "p", Rol.DESPACHO),
+                "baja@propuestas.test");
+        usuarios.cambiar(inactivo.getId(), null, null, false, null);
+
+        assertEquals(despacho.getId(), usuarios.remitentePermitido("  SI@Propuestas.Test ").orElseThrow().getId(),
+                "sin mirar mayúsculas ni espacios");
+        assertTrue(usuarios.remitentePermitido("admin@propuestas.test").isPresent());
+        assertTrue(usuarios.remitentePermitido("taller@propuestas.test").isEmpty(), "el taller no reenvía");
+        assertTrue(usuarios.remitentePermitido("baja@propuestas.test").isEmpty(), "un usuario desactivado tampoco");
+        assertTrue(usuarios.remitentePermitido("nadie@propuestas.test").isEmpty());
+        assertTrue(usuarios.remitentePermitido(null).isEmpty());
+        assertTrue(usuarios.remitentePermitido(" ").isEmpty());
+    }
 }

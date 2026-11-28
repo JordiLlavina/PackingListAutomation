@@ -10,7 +10,10 @@ export type Rol = Sesion['rol'];
 
 export const ROLES: Rol[] = ['TALLER', 'DESPACHO', 'ADMIN'];
 
-/** `conPassword` falso: un usuario del taller de cuando se entraba con código; no puede entrar hasta que se le ponga contraseña. */
+/**
+ * `conPassword` falso: un usuario del taller de cuando se entraba con código; no puede entrar hasta que se le ponga contraseña.
+ * `correo`: con el que se le reconoce cuando reenvía algo al buzón de propuestas de la IA (solo despacho y admin); null si no tiene.
+ */
 export type Usuario = {
   id: number;
   nombre: string;
@@ -19,6 +22,7 @@ export type Usuario = {
   activo: boolean;
   ultimoAcceso: string | null;
   conPassword: boolean;
+  correo: string | null;
 };
 
 export type Dispositivo = {
@@ -31,10 +35,10 @@ export type Dispositivo = {
   revocado: boolean;
 };
 
-export type NuevoUsuario = { nombre: string; login: string; password: string; rol: Rol };
+export type NuevoUsuario = { nombre: string; login: string; password: string; rol: Rol; correo?: string };
 
-/** Lo que se cambia de un usuario: lo que no va, el servidor no lo toca. */
-export type CambiosUsuario = Partial<{ nombre: string; rol: Rol; activo: boolean; password: string }>;
+/** Lo que se cambia de un usuario: lo que no va, el servidor no lo toca. El correo es lo único que se puede quitar: vacío lo borra. */
+export type CambiosUsuario = Partial<{ nombre: string; rol: Rol; activo: boolean; password: string; correo: string }>;
 
 export const usuarios = () => api<Usuario[]>('/api/usuarios');
 
@@ -53,4 +57,9 @@ export function estadoDispositivo(d: Dispositivo): 'activo' | 'revocado' | 'sin 
   if (d.revocado) return 'revocado';
   if (!d.ultimoUso) return 'sin usar';
   return 'activo';
+}
+
+/** Si el texto tiene forma de dirección de correo: algo, arroba, algo con su punto. El servidor lo vuelve a mirar. */
+export function pareceCorreo(texto: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(texto.trim());
 }

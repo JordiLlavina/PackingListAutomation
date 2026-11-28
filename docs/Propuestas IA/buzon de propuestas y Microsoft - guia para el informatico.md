@@ -108,7 +108,7 @@ BUZON_DIRECCION=ia@puntotres.com
 Y `systemctl restart packinglist`. Sin estas variables el programa arranca igual y
 todo lo demás funciona; solo queda apagada la entrada por correo.
 
-(Los nombres de las variables son provisionales hasta que la función esté programada.)
+(Los nombres de las variables ya son los definitivos: la función está programada.)
 
 ## 7. Lo que NO hace falta
 

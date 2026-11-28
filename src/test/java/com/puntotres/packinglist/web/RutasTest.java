@@ -197,6 +197,21 @@ class RutasTest {
     }
 
     @Test
+    void laBandejaDePropuestasYSuScriptResponden() throws Exception {
+        // La plantilla y su JS viven en sitios distintos: borrar o renombrar
+        // uno deja la bandeja sin sondeo ni botón de aceptar, y no falla nada.
+        mvc.perform(get("/propuestas"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("propuestas"))
+                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
+                        "(?s).*src=\"/propuestas-[0-9a-f]{32}\\.js\".*")));
+        mvc.perform(get("/propuestas.js")).andExpect(status().isOk());
+        mvc.perform(get("/menu"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "<a class=\"tarjeta menu-tarjeta\" href=\"/propuestas\">")));
+    }
+
+    @Test
     void laPantallaDeTarasResponde() throws Exception {
         mvc.perform(get("/taras"))
                 .andExpect(status().isOk())

@@ -15,6 +15,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findFirstByRolAndActivoTrueOrderByIdAsc(Rol rol);
 
+    /** Quién tiene ese correo, sin mirar mayúsculas: dos usuarios no lo comparten. */
+    Optional<Usuario> findFirstByCorreoIgnoreCase(String correo);
+
     /** Cuántos activos tienen ese rol: tiene que quedar al menos un administrador activo. */
     long countByRolAndActivoTrue(Rol rol);
 

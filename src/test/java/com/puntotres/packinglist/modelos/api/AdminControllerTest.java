@@ -186,4 +186,37 @@ class AdminControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensaje").value("No hay ningún dispositivo con id 999999"));
     }
+
+    @Test
+    void elAdminPoneCambiaYQuitaElCorreoDeUnUsuario() throws Exception {
+        Usuario admin = usuarioDePrueba(usuarios, Rol.ADMIN);
+
+        MvcResult creado = mvc.perform(post("/api/usuarios").with(comoUsuario(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Correo T12\",\"login\":\"t12-api-correo\",\"password\":\"secreto\","
+                                + "\"rol\":\"DESPACHO\",\"correo\":\"Api@Propuestas.Test\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.correo").value("api@propuestas.test"))
+                .andReturn();
+        long id = JSON.readTree(creado.getResponse().getContentAsString()).get("id").asLong();
+
+        mvc.perform(patch("/api/usuarios/" + id).with(comoUsuario(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"otro@propuestas.test\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correo").value("otro@propuestas.test"))
+                .andExpect(jsonPath("$.nombre").value("Correo T12"));
+        mvc.perform(patch("/api/usuarios/" + id).with(comoUsuario(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Correo T12 bis\"}"))
+                .andExpect(jsonPath("$.correo").value("otro@propuestas.test"));
+        mvc.perform(patch("/api/usuarios/" + id).with(comoUsuario(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"sin-arroba\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("sin-arroba")));
+        mvc.perform(patch("/api/usuarios/" + id).with(comoUsuario(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correo").doesNotExist());
+        mvc.perform(get("/api/usuarios").with(comoUsuario(admin)))
+                .andExpect(jsonPath("$[?(@.login == 't12-api-correo')].nombre").value("Correo T12 bis"));
+    }
 }

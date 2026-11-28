@@ -32,6 +32,7 @@ MODELOS_ADMIN_PASSWORD=prueba mvn spring-boot:run   # con la app de modelos: htt
 - `InfoEmbalajeDocBuilderTest` deja `target/Info embalaje ejemplo.docx` (el caso más cargado: 6 destinaciones, 10 líneas de reparto en la columna CAJAS —cuatro destinaciones en dos filas—, 4 de comentarios) para abrirlo en Word; exportado a mano con Word por COM queda al lado `target/Info embalaje ejemplo.pdf`, que es como se comprobó que cabe en un A4.
 - `HojaCorteServiceTest` deja `target/Hoja de corte ejemplo.xlsx` (dos colores, uno con forro y dos combinaciones) para revisar la Hoja de corte de un modelo.
 - `HojaProduccionExcelBuilderTest` deja `target/Hoja de produccion ejemplo.xlsx` (dos líneas, una con textos largos) para revisar en Excel la maquetación de la Hoja de Producción.
+- **Propuestas de la IA** (`/propuestas`, ver `.claude/rules/propuestas.md`): sin `ANTHROPIC_API_KEY` todo se guarda y se rellena a mano; con ella, soltar un PDF es una llamada de pago. Para probar sin una ficha de verdad, `mvn test "-Dskip.frontend=true" "-Dtest=FichaSinteticaTool"` deja una ficha técnica **inventada** en `target/propuestas/fichas-sinteticas/`; `FichaPielRealTool` lee con Claude las de una carpeta y mide tokens e importe (**gasta API**, no es un test). El canal de correo necesita las cuatro variables `BUZON_*` (README); sin ellas arranca apagado y la bandeja lo dice.
 
 ## Documentación que ya existe (y su estado)
 
@@ -46,7 +47,7 @@ MODELOS_ADMIN_PASSWORD=prueba mvn spring-boot:run   # con la app de modelos: htt
 - [docs/superpowers/specs/2026-11-15-biblioteca-pieles-design.md](docs/superpowers/specs/2026-11-15-biblioteca-pieles-design.md) — diseño de la biblioteca de pieles (`/biblioteca-pieles`): las decisiones del usuario y los límites conocidos.
 - [docs/superpowers/specs/2026-11-23-carga-modelos-en-bateria-design.md](docs/superpowers/specs/2026-11-23-carga-modelos-en-bateria-design.md) — diseño de la carga de modelos en batería (`/carga-modelos`): qué decidió el usuario y qué el asistente; el plan ejecutado está en `docs/superpowers/plans/2026-11-23-carga-modelos-en-bateria.md`.
 - [docs/superpowers/specs/2026-11-24-pantalla-clientes-design.md](docs/superpowers/specs/2026-11-24-pantalla-clientes-design.md) — diseño de la pantalla de clientes (`/clientes`): alta, corrección y eliminación con contraseña.
-- [docs/superpowers/specs/2026-11-27-centro-de-propuestas-ia-design.md](docs/superpowers/specs/2026-11-27-centro-de-propuestas-ia-design.md) — diseño del centro de propuestas de la IA (reenviar un email a un buzón reservado o soltar un fichero → propuesta que una persona acepta). **Escrito y pendiente de que el usuario lo apruebe: sin plan ni código**; su §0 dice dónde se quedó y qué falta. La guía para el informático (buzón y Microsoft) está en `docs/Propuestas IA/`.
+- [docs/superpowers/specs/2026-11-27-centro-de-propuestas-ia-design.md](docs/superpowers/specs/2026-11-27-centro-de-propuestas-ia-design.md) — diseño del centro de propuestas de la IA (reenviar un email a un buzón reservado o soltar un fichero → propuesta que una persona acepta), con los ajustes de la IA (modelo por lectura, coste, texto que recibe). **Implementado el 2026-11-28**; el plan ejecutado está en `docs/superpowers/plans/2026-11-28-centro-de-propuestas-ia.md`. Su §0 dice lo que sigue sin comprobar (el buzón de verdad y las fichas reales). La guía para el informático (buzón y Microsoft) está en `docs/Propuestas IA/`.
 - [TODO](TODO) — lista de pendientes que mantiene **el usuario**; consultarla al empezar, no reescribirla por tu cuenta.
 - [SESSION_HANDOFF.md](SESSION_HANDOFF.md) — traspaso de la última sesión ("stop the session" lo regenera, no es un log).
 
@@ -148,8 +149,9 @@ El detalle de cada función vive en un fichero de `.claude/rules/` que **se carg
 | [biblioteca-pieles.md](.claude/rules/biblioteca-pieles.md) | Biblioteca de pieles |
 | [clientes.md](.claude/rules/clientes.md) | Pantalla de clientes: alta, edición, inactivación y eliminación |
 | [hojas-produccion.md](.claude/rules/hojas-produccion.md) | Hojas de Producción para talleres externos: formulario, excel e histórico |
+| [propuestas.md](.claude/rules/propuestas.md) | Centro de propuestas de la IA: bandeja, ficha de piel, canal de correo y ajustes de la IA (modelo por lectura, coste, prueba de modelos) |
 
-Cómo se cruzan: el taller usa los destinos padre de APC, las taras y la memoria de `packing-list.md`; etiquetas y revisión dependen también de `packing-list.md`; corte, carga de modelos y app de modelos escriben en el catálogo (`catalogo.md`). Cada fichero lo dice en su primera línea.
+Cómo se cruzan: el taller usa los destinos padre de APC, las taras y la memoria de `packing-list.md`; etiquetas y revisión dependen también de `packing-list.md`; corte, carga de modelos y app de modelos escriben en el catálogo (`catalogo.md`); las propuestas de la IA escriben en la biblioteca de pieles (`biblioteca-pieles.md`) y reconocen a quien reenvía por los usuarios de la app de modelos (`app-modelos.md`). Cada fichero lo dice en su primera línea.
 
 **Dónde documentar**: lo transversal (comandos, reglas del proyecto, números de pedido, arquitectura del pipeline) va aquí; **todo lo de una función va a su fichero de `.claude/rules/`**, y una función nueva estrena el suyo con sus `paths:` y una línea en esta tabla. Así este fichero no vuelve a crecer.
 

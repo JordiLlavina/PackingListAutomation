@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head('Propuestas de la IA')}"></head>
+<body>
+<header th:replace="~{fragmentos :: cabecera('Propuestas de la IA')}"></header>
+<main class="catalogo propuestas biblioteca-pieles" id="bandeja" th:attr="data-leyendo=${leyendo}">
+    <div class="alerta ok" th:if="${mensaje}" th:text="${mensaje}"></div>
+    <div class="alerta error" th:if="${mensajeError}" th:text="${mensajeError}"></div>
+
+    <!-- Qué se ve: lo pendiente es lo de partida, que es para lo que se entra.
+         Lo que se está leyendo y lo que ha fallado sale siempre en Pendientes. -->
+    <div class="barra-propuestas">
+        <nav class="filtros-propuestas" aria-label="Qué propuestas se ven">
+            <a th:href="@{/propuestas}" th:classappend="${ver == 'pendientes'} ? 'activo'"
+               th:text="|Pendientes (${pendientes})|">Pendientes</a>
+            <a th:href="@{/propuestas(ver='aceptadas')}" th:classappend="${ver == 'aceptadas'} ? 'activo'">Aceptadas</a>
+            <a th:href="@{/propuestas(ver='descartadas')}" th:classappend="${ver == 'descartadas'} ? 'activo'">Descartadas</a>
+            <a th:href="@{/propuestas(ver='todas')}" th:classappend="${ver == 'todas'} ? 'activo'">Todas</a>
+        </nav>
+        <a class="boton secundario" th:href="@{/propuestas/ajustes}">Ajustes de la IA</a>
+    </div>
+
+    <!-- El canal de fichero: soltar o elegir, decir el tipo si se sabe y, si
+         hace falta, algo que la IA deba saber. La zona de soltar la pone
+         campo-fichero.js sobre el input. -->
+    <section class="tarjeta">
+        <h3 class="titulo-seccion">Nueva entrada</h3>
+        <form th:action="@{/propuestas/entrada}" method="post" enctype="multipart/form-data"
+              class="form-tara soltar-propuesta">
+            <label class="soltar-ficheros">PDF o fotos
+                <input type="file" name="ficheros" multiple required
+                       accept=".pdf,image/*,.heic,.xlsx,.xls,.docx,.doc">
+            </label>
+            <label>Tipo
+                <select name="tipo">
+                    <option value="" th:text="${iaDisponible} ? 'Que lo decida la IA' : 'Sin decidir'">Que lo decida la IA</option>
+                    <option th:each="tipo : ${tipos}" th:value="${tipo.clave()}" th:text="${tipo.nombre()}">Ficha de piel</option>
+                </select>
+            </label>
+            <label class="algo-que-saber">¿Algo que deba saber?
+                <input type="text" name="instruccion" placeholder="para AMI, temporada SS27" autocomplete="off">
+            </label>
+            <button type="submit">Enviar</button>
+        </form>
+        <p class="ayuda" th:unless="${iaDisponible}">
+            La lectura con IA no está configurada en este equipo (falta <code>ANTHROPIC_API_KEY</code>): lo que
+            mandes se guarda igual y la propuesta se rellena a mano.
+        </p>
+        <p class="ayuda" th:if="${iaDisponible}"
+           th:text="|Hasta ${maxAdjuntos} ficheros de 25 MB. Se leen los PDF y las fotos; un excel o un word se guarda pero no se lee.|"></p>
+        <p class="ayuda estado-buzon" th:if="${estadoBuzon != null}" th:classappend="${estadoBuzon.error()} ? 'con-error'"
+           th:text="${estadoBuzon.texto()}"></p>
+    </section>
+
+    <p class="ayuda" th:if="${#lists.isEmpty(entradas)}">
+        <th:block th:if="${ver == 'pendientes'}">No hay nada pendiente.</th:block>
+        <th:block th:unless="${ver == 'pendientes'}">No hay ninguna propuesta aquí todavía.</th:block>
+    </p>
+
+    <!-- Una entrada es lo que llegó (un correo, unos ficheros); debajo, cada
+         cosa que la IA propone dar de alta a partir de ella. -->
+    <section class="tarjeta entrada-propuesta" th:each="vista : ${entradas}" th:with="entrada=${vista.entrada}"
+             th:classappend="${entrada.estado.name() == 'ERROR'} ? 'con-error'">
+        <header class="cabecera-entrada">
+            <span class="rotulo-entrada" th:text="${vista.rotulo()}">«Fwd: scheda tecnica»</span>
+            <span class="texto-tenue">
+                <th:block th:if="${entrada.canal.name() == 'CORREO'}"
+                          th:text="|Correo de ${entrada.solicitanteNombre ?: entrada.solicitanteCorreo}|">Correo de Marta</th:block>
+                <th:block th:unless="${entrada.canal.name() == 'CORREO'}">Fichero subido</th:block>
+                · <span th:text="${#temporals.format(entrada.recibida, 'dd/MM/yyyy HH:mm')}">28/11/2026 10:31</span>
+                <th:block th:unless="${#lists.isEmpty(vista.documentos)}"
+                          th:text="| · ${#lists.size(vista.documentos)} ${#lists.size(vista.documentos) == 1 ? 'fichero' : 'ficheros'}|"></th:block>
+            </span>
+        </header>
+
+        <p class="leyendo-entrada" th:if="${entrada.estado.name() == 'PENDIENTE' or entrada.estado.name() == 'LEYENDO'}">
+            Leyendo…
+            <span class="texto-tenue" th:if="${entrada.error}" th:text="|(${entrada.intentos}º intento; el anterior falló: ${entrada.error})|"></span>
+        </p>
+
+        <div class="error-entrada" th:if="${entrada.estado.name() == 'ERROR'}">
+            <span><strong>No se ha podido leer.</strong> <span th:text="${entrada.error}">motivo</span></span>
+            <form th:action="@{/propuestas/entrada/{id}/reintentar(id=${entrada.id})}" method="post">
+                <button type="submit" class="mini">Reintentar</button>
+            </form>
+        </div>
+
+        <ul class="avisos-entrada" th:unless="${#lists.isEmpty(vista.avisos)}">
+            <li th:each="aviso : ${vista.avisos}" th:text="${aviso}">aviso</li>
+        </ul>
+
+        <ul class="lista-propuestas" th:unless="${#lists.isEmpty(vista.propuestas)}">
+            <li th:each="fila : ${vista.propuestas}" th:with="propuesta=${fila.propuesta}">
+                <span class="tipo-propuesta" th:classappend="${propuesta.tipo == null} ? 'sin-clasificar'"
+                      th:text="${fila.nombreTipo}">Ficha de piel</span>
+                <a class="titulo-propuesta" th:href="@{/propuestas/{id}(id=${propuesta.id})}"
+                   th:text="${propuesta.titulo}">Piel ALPACA TOUCH · CONCERIA TOSCANA</a>
+                <span class="avisos-a-revisar" th:if="${fila.avisosARevisar > 0 and propuesta.estado.name() == 'PENDIENTE'}"
+                      th:text="|${fila.avisosARevisar} ${fila.avisosARevisar == 1 ? 'aviso' : 'avisos'}|">2 avisos</span>
+                <span class="estado-propuesta aceptada" th:if="${propuesta.estado.name() == 'ACEPTADA'}">
+                    Aceptada <a th:if="${fila.enlace}" th:href="${fila.enlace}">ver lo creado</a>
+                </span>
+                <span class="estado-propuesta descartada" th:if="${propuesta.estado.name() == 'DESCARTADA'}">
+                    Descartada<th:block th:if="${propuesta.motivoDescarte}" th:text="|: ${propuesta.motivoDescarte}|"></th:block>
+                </span>
+                <form th:if="${propuesta.estado.name() == 'DESCARTADA'}" method="post"
+                      th:action="@{/propuestas/{id}/borrar(id=${propuesta.id})}"
+                      onsubmit="return confirm('¿Borrar esta propuesta descartada del historial?')">
+                    <button type="submit" class="mini">Borrar</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+
+    <p class="menu-ajustes"><a th:href="@{/menu}">← Volver al menú</a></p>
+    <script th:src="@{/propuestas.js}"></script>
+</main>
+</body>
+</html>

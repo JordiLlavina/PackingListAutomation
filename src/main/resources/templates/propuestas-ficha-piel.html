@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- El formulario de revisión de una propuesta de ficha de piel. Lo incrusta
+     propuestas-detalle.html; `piel` es DatosFichaPiel y `detalle` el de la
+     propuesta. No es un <form>: propuestas.js recoge las casillas por sus
+     atributos data- y las manda como JSON al aceptar.
+       data-campo            un dato suelto (el texto de la casilla)
+       data-grupo + data-subcampo   un objeto (el contacto del proveedor)
+       data-lista + data-fila + data-subcampo   una lista de objetos (los tramos)
+       data-marcas           las casillas marcadas, como lista (qué campos pisar) -->
+<div th:fragment="formulario" th:with="existe=${piel.fichaId != null}">
+    <input type="hidden" data-campo="fichaId" data-numero th:value="${piel.fichaId}">
+
+    <p class="alerta" th:if="${existe}">
+        Esta piel ya está en la biblioteca
+        (<a th:href="@{/biblioteca-pieles/{id}(id=${piel.fichaId})}" target="_blank" rel="noopener">ver su ficha</a>).
+        Al aceptar solo se rellenan los huecos: lo que ya tiene valor no cambia salvo que marques «cambiarlo».
+    </p>
+
+    <div class="rejilla-ficha">
+        <label>Proveedor
+            <input type="text" data-campo="proveedor" th:value="${piel.proveedor}" list="proveedoresPropuesta"
+                   autocomplete="off" th:readonly="${existe}">
+            <span class="nota-campo" th:if="${!existe and piel.proveedorId == null and !#strings.isEmpty(piel.proveedor)}">
+                Proveedor nuevo: se dará de alta al aceptar.
+            </span>
+            <span class="parecidos" th:unless="${#lists.isEmpty(piel.proveedoresParecidos)}">
+                <button type="button" class="mini" th:each="parecido : ${piel.proveedoresParecidos}"
+                        data-poner="proveedor" th:attr="data-valor=${parecido}" th:text="|Es ${parecido}|">Es X</button>
+            </span>
+            <th:block th:replace="~{propuestas-detalle :: avisos('proveedor')}"></th:block>
+        </label>
+        <datalist id="proveedoresPropuesta">
+            <option th:each="proveedor : ${proveedores}" th:value="${proveedor}"></option>
+        </datalist>
+
+        <label>Nombre de la piel
+            <input type="text" data-campo="nombre" th:value="${piel.nombre}" autocomplete="off" th:readonly="${existe}">
+            <th:block th:replace="~{propuestas-detalle :: avisos('nombre')}"></th:block>
+        </label>
+
+        <label>Referencia del proveedor
+            <input type="text" data-campo="refProveedor" th:value="${piel.refProveedor}" autocomplete="off">
+            <th:block th:replace="~{:: guardado('refProveedor')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('refProveedor')}"></th:block>
+        </label>
+
+        <label>Animal
+            <select data-campo="animal">
+                <option value=""></option>
+                <option th:each="a : ${animales}" th:value="${a}" th:text="${a}" th:selected="${a == piel.animal}"></option>
+                <option th:if="${!#strings.isEmpty(piel.animal) and !#lists.contains(animales, piel.animal)}"
+                        th:value="${piel.animal}" th:text="|${piel.animal} (no está en la lista)|" selected></option>
+            </select>
+            <th:block th:replace="~{:: guardado('animal')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('animal')}"></th:block>
+        </label>
+
+        <label>Tipo
+            <select data-campo="tipo">
+                <option value=""></option>
+                <option th:each="t : ${tiposPiel}" th:value="${t}" th:text="${t}" th:selected="${t == piel.tipo}"></option>
+                <option th:if="${!#strings.isEmpty(piel.tipo) and !#lists.contains(tiposPiel, piel.tipo)}"
+                        th:value="${piel.tipo}" th:text="|${piel.tipo} (no está en la lista)|" selected></option>
+            </select>
+            <th:block th:replace="~{:: guardado('tipo')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('tipo')}"></th:block>
+        </label>
+
+        <label>Grueso (mm)
+            <input type="text" data-campo="grueso" th:value="${piel.grueso}" placeholder="1,1-1,3" autocomplete="off">
+            <th:block th:replace="~{:: guardado('grueso')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('grueso')}"></th:block>
+        </label>
+
+        <label>Superficie de una piel (m²)
+            <input type="text" data-campo="superficie" th:value="${piel.superficie}" placeholder="1,8-2,2" autocomplete="off">
+            <th:block th:replace="~{:: guardado('superficie')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('superficie')}"></th:block>
+        </label>
+
+        <label>Stock service
+            <select data-campo="stockService">
+                <option value="">No se sabe</option>
+                <option value="si" th:selected="${piel.stockService == 'si'}">Sí</option>
+                <option value="no" th:selected="${piel.stockService == 'no'}">No</option>
+            </select>
+            <th:block th:replace="~{:: guardado('stockService')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('stockService')}"></th:block>
+        </label>
+
+        <label>El mínimo es por color
+            <select data-campo="moqPorColor">
+                <option value="">No se sabe</option>
+                <option value="si" th:selected="${piel.moqPorColor == 'si'}">Sí</option>
+                <option value="no" th:selected="${piel.moqPorColor == 'no'}">No</option>
+            </select>
+            <th:block th:replace="~{:: guardado('moqPorColor')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('moqPorColor')}"></th:block>
+        </label>
+
+        <label>Plazo de entrega (días)
+            <input type="text" data-campo="plazoEntregaDias" th:value="${piel.plazoEntregaDias}" inputmode="numeric" autocomplete="off">
+            <th:block th:replace="~{:: guardado('plazoEntregaDias')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('plazoEntregaDias')}"></th:block>
+        </label>
+
+        <label>Fecha de la oferta
+            <input type="date" data-campo="fechaPrecios" th:value="${piel.fechaPrecios}">
+            <th:block th:replace="~{:: guardado('fechaPrecios')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('fechaPrecios')}"></th:block>
+        </label>
+
+        <label>Buscada para (cliente)
+            <input type="text" data-campo="buscadaPara" th:value="${piel.buscadaPara}" placeholder="AMI" autocomplete="off">
+            <span class="nota-campo">Si se rellena, se apunta «Buscada» en su recorrido con la fecha de hoy.</span>
+            <th:block th:replace="~{propuestas-detalle :: avisos('buscadaPara')}"></th:block>
+        </label>
+
+        <label class="ancha">Comentarios
+            <textarea data-campo="comentarios" rows="4" th:text="${piel.comentarios}"></textarea>
+            <th:block th:replace="~{:: guardado('comentarios')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('comentarios')}"></th:block>
+        </label>
+    </div>
+
+    <h4 class="subtitulo-ficha">Precios (€/m²)</h4>
+    <th:block th:replace="~{propuestas-detalle :: avisos('tramos')}"></th:block>
+    <div class="precios-guardados" th:if="${existe and !#lists.isEmpty(preciosGuardados)}">
+        <p>Precios guardados: <span th:each="precio, estado : ${preciosGuardados}"
+            th:text="${precio} + (${estado.last} ? '' : ' · ')"></span></p>
+        <label class="casilla-pisar">
+            <input type="checkbox" data-campo="sustituirPrecios" th:checked="${piel.sustituirPrecios}">
+            Sustituir los precios guardados por estos (no queda histórico)
+        </label>
+    </div>
+    <p class="nota-campo" th:if="${existe and #lists.isEmpty(preciosGuardados)}">
+        Esta piel no tiene ningún precio guardado: al aceptar se guardan estos.
+    </p>
+    <table class="tabla-tramos" data-lista="tramos">
+        <thead>
+        <tr><th>Mínimo (m²)</th><th>Precio (€/m²)</th></tr>
+        </thead>
+        <tbody>
+        <tr data-fila th:each="tramo : ${piel.tramos}">
+            <td><input type="text" data-subcampo="moq" th:value="${tramo.moq}" placeholder="sin mínimo" autocomplete="off"></td>
+            <td><input type="text" data-subcampo="precio" th:value="${tramo.precio}" autocomplete="off"></td>
+        </tr>
+        <tr data-fila th:each="hueco : ${#numbers.sequence(1, 2)}">
+            <td><input type="text" data-subcampo="moq" placeholder="sin mínimo" autocomplete="off"></td>
+            <td><input type="text" data-subcampo="precio" autocomplete="off"></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h4 class="subtitulo-ficha">Contacto del proveedor</h4>
+    <p class="ayuda">Es del proveedor, que comparten todas sus pieles: solo rellena lo que el proveedor no tenga ya.</p>
+    <div class="rejilla-ficha" data-grupo="contacto">
+        <label>Persona <input type="text" data-subcampo="nombre" th:value="${piel.contacto.nombre}" autocomplete="off"></label>
+        <label>Email <input type="text" data-subcampo="email" th:value="${piel.contacto.email}" autocomplete="off"></label>
+        <label>Teléfono <input type="text" data-subcampo="telefono" th:value="${piel.contacto.telefono}" autocomplete="off"></label>
+        <label>País <input type="text" data-subcampo="pais" th:value="${piel.contacto.pais}" autocomplete="off"></label>
+    </div>
+</div>
+
+<!-- En una piel que ya existe, lo que hay guardado en ese campo y la casilla
+     para cambiarlo. Un campo que estaba vacío no enseña nada: se rellena. -->
+<span th:fragment="guardado(campo)" class="guardado-campo"
+      th:if="${piel.fichaId != null and !#strings.isEmpty(piel.actual[campo])}">
+    Guardado: <strong th:text="${piel.actual[campo]}">1,2-1,4</strong>
+    <label class="casilla-pisar">
+        <input type="checkbox" data-marcas="pisar" th:value="${campo}" th:checked="${#lists.contains(piel.pisar, campo)}">
+        cambiarlo
+    </label>
+</span>
+</body>
+</html>

@@ -43,27 +43,32 @@ public class AdminController {
         this.dispositivos = dispositivos;
     }
 
-    /** Un usuario tal como lo ve la pantalla de administración. */
     /**
      * Un usuario tal como lo ve la pantalla de administración. {@code conPassword}
      * dice si puede entrar: los del taller dados de alta cuando entraban con
      * un código no tienen contraseña hasta que se la pone el admin.
+     * {@code correo} es con el que se le reconoce cuando reenvía algo al buzón
+     * de propuestas de la IA; null si no tiene.
      */
     public record UsuarioDto(Long id, String nombre, String login, Rol rol, boolean activo,
-                             LocalDateTime ultimoAcceso, boolean conPassword) {
+                             LocalDateTime ultimoAcceso, boolean conPassword, String correo) {
 
         static UsuarioDto de(Usuario usuario) {
             return new UsuarioDto(usuario.getId(), usuario.getNombre(), usuario.getLogin(), usuario.getRol(),
-                    usuario.isActivo(), usuario.getUltimoAcceso(), usuario.getPasswordHash() != null);
+                    usuario.isActivo(), usuario.getUltimoAcceso(), usuario.getPasswordHash() != null,
+                    usuario.getCorreo());
         }
     }
 
-    /** Un usuario nuevo, con su contraseña. */
-    public record NuevoUsuario(String nombre, String login, String password, Rol rol) {
+    /** Un usuario nuevo, con su contraseña y, si se quiere, su correo. */
+    public record NuevoUsuario(String nombre, String login, String password, Rol rol, String correo) {
     }
 
-    /** Lo que se cambia de un usuario: lo que no llega, no se toca. */
-    public record CambiosUsuario(String nombre, Rol rol, Boolean activo, String password) {
+    /**
+     * Lo que se cambia de un usuario: lo que no llega, no se toca. El correo es
+     * el único dato que se puede quitar: vacío lo borra.
+     */
+    public record CambiosUsuario(String nombre, Rol rol, Boolean activo, String password, String correo) {
     }
 
     /** Un dispositivo dado de alta, con el nombre de su usuario. */
@@ -79,7 +84,7 @@ public class AdminController {
     @PostMapping("/usuarios")
     public ResponseEntity<UsuarioDto> crearUsuario(@RequestBody NuevoUsuario nuevo) {
         Usuario usuario = usuarios.crear(new Usuarios.Alta(nuevo.nombre(), nuevo.login(), nuevo.password(),
-                nuevo.rol()));
+                nuevo.rol()), nuevo.correo());
         return ResponseEntity.status(HttpStatus.CREATED).body(UsuarioDto.de(usuario));
     }
 
@@ -87,7 +92,8 @@ public class AdminController {
     public UsuarioDto cambiarUsuario(@PathVariable Long id, @RequestBody CambiosUsuario cambios,
                                      @AuthenticationPrincipal UsuarioActual quien) {
         usuarioQueExiste(id);
-        usuarios.cambiar(id, cambios.nombre(), cambios.rol(), cambios.activo(), cambios.password(), quien);
+        usuarios.cambiar(id, cambios.nombre(), cambios.rol(), cambios.activo(), cambios.password(),
+                cambios.correo(), quien);
         return UsuarioDto.de(usuarioQueExiste(id));
     }
 

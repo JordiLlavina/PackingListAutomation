@@ -2573,3 +2573,205 @@ button.contorno {
 .tabla-hoja-corte { width: 100%; }
 .tabla-hojas-corte td.c-entrar { white-space: nowrap; text-align: right; }
 .hp-o-articulo button.enlace[hidden] { display: none; }
+
+/* --- Propuestas de la IA (/propuestas) --- */
+/* La tarjeta del menú va en el pie, al lado de la de ClickUp: la rejilla de
+   arriba está llena y una novena celda abriría una tercera fila de alto
+   entero. En una sola columna vuelve debajo, como las demás. */
+.menu-pie > .menu-tarjeta + .menu-tarjeta { grid-column: 2 / span 1; }
+@media (max-width: 36rem) {
+    .menu-pie > .menu-tarjeta + .menu-tarjeta { grid-column: 1 / span 1; }
+}
+/* Cuántas esperan a una persona: es lo que evita el montón olvidado. */
+.menu-contador {
+    display: inline-block;
+    min-width: 1.7em;
+    margin-left: 0.4em;
+    padding: 0 0.5em;
+    border-radius: 999px;
+    background: var(--marca);
+    color: #fff;
+    font-size: 0.75em;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.propuestas .barra-propuestas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: center;
+    justify-content: space-between;
+}
+.propuestas .barra-propuestas a.boton { margin-top: 0; }
+.filtros-propuestas { display: inline-flex; border: 1px solid var(--borde-tarjeta-fuerte); border-radius: 6px; overflow: hidden; }
+.filtros-propuestas a { padding: 0.4rem 0.95rem; text-decoration: none; color: inherit; background: var(--superficie); }
+.filtros-propuestas a + a { border-left: 1px solid var(--borde-tarjeta-fuerte); }
+.filtros-propuestas a.activo { background: var(--acento); color: #fff; }
+.filtros-propuestas a:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+
+.soltar-propuesta { gap: 0.2rem 1rem; }
+.soltar-propuesta .soltar-ficheros { flex: 1 1 18rem; }
+.soltar-propuesta .algo-que-saber { flex: 1 1 16rem; }
+.soltar-propuesta .algo-que-saber input { width: 100%; }
+.estado-buzon.con-error { color: var(--error-borde); font-weight: 600; }
+
+.entrada-propuesta.con-error { border-left: 4px solid var(--error-borde); }
+.cabecera-entrada { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; align-items: baseline; }
+.rotulo-entrada { font-weight: 600; }
+.leyendo-entrada { margin: 0.5rem 0 0; font-style: italic; }
+.error-entrada { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-top: 0.5rem; }
+.error-entrada form { margin: 0; }
+.error-entrada button { margin: 0; }
+.avisos-entrada { margin: 0.5rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; color: var(--texto-suave); }
+.lista-propuestas { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.lista-propuestas li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    align-items: baseline;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--borde);
+}
+.lista-propuestas form { margin: 0 0 0 auto; }
+.lista-propuestas button.mini { margin: 0; }
+.tipo-propuesta {
+    display: inline-block;
+    padding: 0.05rem 0.6rem;
+    border: 1px solid var(--acento);
+    border-radius: 999px;
+    color: var(--acento);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tipo-propuesta.sin-clasificar { border-color: var(--texto-tenue); color: var(--texto-suave); }
+.titulo-propuesta { font-weight: 600; }
+.avisos-a-revisar {
+    padding: 0 0.5rem;
+    border: 1px solid var(--aviso-borde);
+    border-radius: 4px;
+    background: var(--aviso-fondo);
+    font-size: 0.85rem;
+}
+.estado-propuesta { font-size: 0.9rem; color: var(--texto-suave); }
+
+/* El detalle: lo que llegó a la izquierda y lo que se propone a la derecha,
+   para revisar uno contra otro sin cambiar de pestaña. En una ventana
+   estrecha, uno debajo del otro. */
+.titulo-detalle { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.25rem; margin: 0.6rem 0; }
+.dos-columnas-propuesta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 70rem) {
+    .dos-columnas-propuesta { grid-template-columns: minmax(0, 1fr); }
+}
+.dos-columnas-propuesta > .tarjeta { margin-top: 0; }
+.llegado { position: sticky; top: 0.5rem; }
+@media (max-width: 70rem) {
+    .llegado { position: static; }
+}
+.instruccion-entrada { padding: 0.3rem 0.6rem; border-left: 3px solid var(--acento); background: var(--acento-suave-fin); }
+.texto-correo pre { white-space: pre-wrap; font: inherit; font-size: 0.9rem; max-height: 16rem; overflow: auto; }
+.nombre-documento { margin: 0.8rem 0 0.3rem; }
+.visor-pdf { width: 100%; height: 72vh; border: 1px solid var(--borde); border-radius: 4px; background: #fff; }
+.visor-imagen { max-width: 100%; max-height: 60vh; border: 1px solid var(--borde); border-radius: 4px; }
+.lecturas { margin: 0.6rem 0 0; font-size: 0.85rem; }
+
+.formulario-propuesta { border: 0; margin: 0; padding: 0; min-width: 0; }
+.formulario-propuesta .rejilla-ficha label { font-size: 0.9rem; }
+.formulario-propuesta textarea { width: 100%; }
+/* Un aviso va junto a su campo. Los que informan (una conversión hecha, con
+   su cuenta) van en gris; solo los que piden revisar se destacan. */
+.aviso-campo { display: block; margin-top: 0.2rem; font-size: 0.8rem; font-weight: 400; color: var(--texto-suave); }
+.aviso-campo.revisar {
+    padding: 0.15rem 0.45rem;
+    border-left: 3px solid var(--aviso-borde);
+    background: var(--aviso-fondo);
+    color: var(--tinta);
+}
+.avisos-propuesta { list-style: none; margin: 0 0 0.6rem; padding: 0; font-size: 0.9rem; color: var(--texto-suave); }
+.avisos-propuesta li { margin: 0.2rem 0; }
+.avisos-propuesta li.revisar {
+    padding: 0.2rem 0.5rem;
+    border-left: 3px solid var(--aviso-borde);
+    background: var(--aviso-fondo);
+    color: var(--tinta);
+}
+.nota-campo { display: block; margin-top: 0.2rem; font-size: 0.8rem; font-weight: 400; color: var(--texto-suave); }
+.parecidos { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+.parecidos button.mini { margin: 0; }
+.guardado-campo { display: block; margin-top: 0.2rem; font-size: 0.8rem; font-weight: 400; color: var(--texto-suave); }
+.casilla-pisar { display: inline; margin: 0 0 0 0.4rem; font-weight: 400; white-space: nowrap; }
+.casilla-pisar input { margin-right: 0.2rem; }
+.precios-guardados { font-size: 0.9rem; }
+.precios-guardados .casilla-pisar { display: block; margin: 0.2rem 0 0.4rem; }
+.fotos-candidatas .candidatas { max-height: 26rem; }
+
+.acciones-propuesta { margin-top: 1.4rem; padding-top: 0.8rem; border-top: 1px solid var(--borde); }
+.acciones-propuesta .fila-acciones { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.acciones-propuesta button { margin-top: 0; }
+.form-descartar { display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0 auto; }
+.form-cambiar-tipo { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin: 1rem 0 0; }
+.form-cambiar-tipo label { margin: 0; font-size: 0.9rem; }
+/* Los formularios de las propuestas llevan las reglas de los de la biblioteca
+   (rótulo encima, mismo alto en casillas, desplegables y fechas); dentro de
+   un rótulo, la casilla de «cambiarlo» sigue en línea con su texto. */
+.propuestas .rejilla-ficha label.casilla-pisar,
+.propuestas .precios-guardados label.casilla-pisar { display: inline-flex; flex-direction: row; align-items: center; gap: 0.25rem; }
+.propuestas .form-cambiar-tipo { margin-top: 1rem; }
+.propuestas .form-cambiar-tipo > button { margin: 0; }
+
+/* --- Ajustes de la IA (/propuestas/ajustes) --- */
+.tabla-ajustes-ia { width: 100%; }
+.tabla-ajustes-ia th.c-numero, .tabla-ajustes-ia td.c-numero { text-align: right; white-space: nowrap; }
+.tabla-ajustes-ia tbody + tbody tr.fila-elegido td { border-top: 2px solid var(--borde-tarjeta-fuerte); }
+.tabla-ajustes-ia tr.fila-otro td { padding-top: 0.15rem; padding-bottom: 0.15rem; font-size: 0.9rem; border-top: 0; }
+.tabla-ajustes-ia .nombre-lectura { font-weight: 600; }
+.tabla-ajustes-ia select.modelo-de-lectura { font: inherit; padding: 0.35rem 2em 0.35rem 0.6rem; min-width: 10rem; }
+.tabla-ajustes-ia .estado-celda { display: block; min-height: 1em; font-size: 0.75rem; color: var(--texto-tenue); }
+.tabla-ajustes-ia .estado-celda.error { color: var(--error-borde); }
+/* El icono que abre el texto que recibe la IA: un botón sin caja, del color del acento. */
+button.ver-instrucciones {
+    margin: 0 0 0 0.3rem;
+    padding: 0;
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 0;
+    background: transparent;
+    color: var(--acento);
+    vertical-align: middle;
+    cursor: pointer;
+    box-shadow: none;
+}
+button.ver-instrucciones svg { width: 100%; height: 100%; display: block; }
+button.ver-instrucciones:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 50%; }
+dialog.emergente-instrucciones { width: min(60rem, 94vw); max-width: none; }
+dialog.emergente-instrucciones #textoInstrucciones { max-height: 62vh; overflow-y: auto; }
+.texto-instrucciones {
+    margin: 0.3rem 0 0;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    background: var(--campo);
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+.seccion-instrucciones { margin-top: 1rem; }
+.seccion-instrucciones summary { cursor: pointer; font-weight: 600; }
+.seccion-instrucciones .texto-instrucciones { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
+.modelo-nuevo { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+.modelo-nuevo form { margin: 0; }
+.modelo-nuevo button { margin: 0; }
+
+.prueba-modelos summary.titulo-seccion { cursor: pointer; margin: 0; }
+.prueba-modelos .modelos-prueba { display: flex; gap: 0.2rem 1rem; margin: 0; padding: 0.2rem 0.8rem 0.4rem; border: 1px solid var(--borde); border-radius: 4px; }
+.prueba-modelos .modelos-prueba legend { padding: 0 0.3rem; font-weight: 600; font-size: 0.9rem; }
+.propuestas .prueba-modelos .modelos-prueba label.casilla-filtro { flex-direction: row; align-items: center; gap: 0.35rem; margin: 0; font-weight: 400; }
+.tabla-prueba-modelos { width: 100%; margin-top: 0.6rem; }
+.tabla-prueba-modelos th, .tabla-prueba-modelos td { vertical-align: top; text-align: left; font-size: 0.9rem; }
+.tabla-prueba-modelos tbody th { white-space: nowrap; font-weight: 600; color: var(--texto-suave); }
+.tabla-prueba-modelos td { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tabla-prueba-modelos .medida-prueba { display: block; font-weight: 400; font-size: 0.8rem; color: var(--texto-suave); }
+.tabla-prueba-modelos tr.distinto td { background: var(--aviso-fondo); }
+.tabla-prueba-modelos td.error-prueba { color: var(--error-borde); }

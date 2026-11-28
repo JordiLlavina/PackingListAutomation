@@ -33,6 +33,7 @@ import com.puntotres.packinglist.persistence.Modelo;
 import com.puntotres.packinglist.persistence.ModeloRepository;
 import com.puntotres.packinglist.persistence.ModeloTemporada;
 import com.puntotres.packinglist.persistence.ModeloTemporadaRepository;
+import com.puntotres.packinglist.persistence.OrigenFicha;
 import com.puntotres.packinglist.persistence.Piel;
 import com.puntotres.packinglist.persistence.PielId;
 import com.puntotres.packinglist.persistence.PielRepository;
@@ -190,6 +191,17 @@ public class BibliotecaPieles {
         return id == null ? Optional.empty() : proveedores.findById(id);
     }
 
+    /**
+     * El proveedor que se llama exactamente así (sin mirar mayúsculas ni
+     * espacios de sobra), si existe. No lo crea: es para saber, antes de dar
+     * nada de alta, si un nombre leído de un documento es uno que ya se tiene.
+     * Un nombre solo parecido ({@code … SRL}) no es ese proveedor.
+     */
+    public Optional<Proveedor> proveedorLlamado(String nombre) {
+        String elNombre = clave(nombre);
+        return elNombre.isEmpty() ? Optional.empty() : proveedores.findByNombre(elNombre);
+    }
+
     /** Cuántas pieles tiene cada proveedor: id → número, solo los que tienen alguna. */
     public Map<Long, Long> pielesPorProveedor() {
         return fichas.findAll().stream()
@@ -263,6 +275,13 @@ public class BibliotecaPieles {
         return id == null ? Optional.empty() : fichas.findById(id);
     }
 
+    /** La piel de ese proveedor que se llama exactamente así (sin mirar mayúsculas ni espacios de sobra), si existe. */
+    public Optional<FichaPiel> fichaDe(Long proveedorId, String nombre) {
+        String elNombre = clave(nombre);
+        return proveedorId == null || elNombre.isEmpty() ? Optional.empty()
+                : fichas.findByProveedorIdAndNombre(proveedorId, elNombre);
+    }
+
     /** Todas las fichas que pasan el filtro, por proveedor y nombre, con lo que pinta la tabla. */
     public List<Fila> buscar(Filtro filtro) {
         Filtro elFiltro = filtro == null ? Filtro.NINGUNO : filtro;
@@ -329,6 +348,17 @@ public class BibliotecaPieles {
      */
     @Transactional
     public Alta crear(String nombreProveedor, String nombre, String animal, String tipo) {
+        return crear(nombreProveedor, nombre, animal, tipo, OrigenFicha.MANUAL);
+    }
+
+    /**
+     * Como {@link #crear(String, String, String, String)}, diciendo cómo nace
+     * la ficha: {@code AGENTE} cuando la da de alta una propuesta de la IA
+     * aceptada. El origen es de nacimiento: una piel que ya existía conserva
+     * el suyo.
+     */
+    @Transactional
+    public Alta crear(String nombreProveedor, String nombre, String animal, String tipo, OrigenFicha origen) {
         String elNombre = clave(nombre);
         if (elNombre.isEmpty()) {
             throw new IllegalArgumentException("La piel necesita un nombre.");
@@ -342,6 +372,9 @@ public class BibliotecaPieles {
         ficha.setAnimal(blanco(animal) ? listas.animalPorDefecto() : deLista(listas.getAnimales(),
                 listas.animal(animal), "", "animal"));
         ficha.setTipo(deLista(listas.getTipos(), listas.tipo(tipo), "", "tipo"));
+        if (origen != null) {
+            ficha.setOrigen(origen);
+        }
         return new Alta(fichas.save(ficha), false);
     }
 
@@ -875,6 +908,15 @@ public class BibliotecaPieles {
 
     /** Nombres y referencias: en mayúsculas y con los espacios de dentro reducidos a uno. */
     static String clave(String texto) {
+        return normalizar(texto);
+    }
+
+    /**
+     * Cómo se guarda un nombre de proveedor o de piel: en mayúsculas y con los
+     * espacios de dentro reducidos a uno. Pública para quien tiene que comparar
+     * un nombre leído de fuera con los guardados sin dar nada de alta.
+     */
+    public static String normalizar(String texto) {
         return texto == null ? "" : texto.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
     }
 

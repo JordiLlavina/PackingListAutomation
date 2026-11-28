@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoDispositivo, type Dispositivo } from './admin';
+import { estadoDispositivo, pareceCorreo, type Dispositivo } from './admin';
 
 function dispositivo(cambios: Partial<Dispositivo>): Dispositivo {
   return {
@@ -26,5 +26,20 @@ describe('estadoDispositivo', () => {
 
   it('usado y sin revocar es «activo»', () => {
     expect(estadoDispositivo(dispositivo({}))).toBe('activo');
+  });
+});
+
+describe('pareceCorreo', () => {
+  it('pide algo delante y detrás de la arroba, con su punto', () => {
+    expect(pareceCorreo('marta@puntotres.com')).toBe(true);
+    expect(pareceCorreo('  Marta@Puntotres.Com ')).toBe(true);
+    expect(pareceCorreo('marta@puntotres')).toBe(false);
+    expect(pareceCorreo('marta puntotres.com')).toBe(false);
+    expect(pareceCorreo('marta@@puntotres.com')).toBe(false);
+  });
+
+  it('vacío no es un correo (es quitarlo, que se decide aparte)', () => {
+    expect(pareceCorreo('')).toBe(false);
+    expect(pareceCorreo('   ')).toBe(false);
   });
 });

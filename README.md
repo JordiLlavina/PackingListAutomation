@@ -265,6 +265,16 @@ La app de modelos y modificaciones (bloque `modelos` del yml: tipos de cambio, d
 - `MODELOS_VAPID_ASUNTO` — el `mailto:` que acompaña a las claves VAPID.
 - `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` — transcripción de las notas de voz (la región por defecto es `westeurope`).
 
+**Propuestas de la IA** (`/propuestas`, bloque `propuestas` del yml): se reenvía un correo a un buzón reservado o se suelta un PDF en la pantalla, la IA propone y una persona acepta. Lee con `ANTHROPIC_API_KEY`, la misma clave del packing list; sin ella todo se guarda igual y se rellena a mano. El canal de correo necesita un buzón compartido de Microsoft 365 y cuatro variables, que entrega el informático siguiendo [su guía](docs/Propuestas%20IA/buzon%20de%20propuestas%20y%20Microsoft%20-%20guia%20para%20el%20informatico.md); sin las cuatro, la entrada por correo arranca apagada y la bandeja lo dice:
+
+- `BUZON_TENANT_ID` — id del directorio de Microsoft Entra.
+- `BUZON_CLIENT_ID` / `BUZON_CLIENT_SECRET` — la aplicación registrada con permiso sobre ese buzón y su secreto. **El secreto caduca**: cuando pase, la bandeja de propuestas lo dice en rojo («La entrada por correo está fallando…»); nadie recibe un correo avisando.
+- `BUZON_DIRECCION` — la dirección del buzón (la que decida la empresa).
+
+Solo se acepta el correo de un usuario **activo de despacho o admin** de la app de modelos, y por la dirección que tenga puesta en la pestaña «Usuarios» de `/app/`: quien vaya a reenviar tiene que estar dado de alta allí con su correo.
+
+**Añadir un modelo de IA** a los que se pueden elegir en `/propuestas/ajustes` es una entrada más en `propuestas.modelos` (id de la API, nombre y precio en dólares por millón de tokens de entrada y de salida) y reiniciar; antes de elegirlo conviene pasarlo por «Probar modelos» en esa misma pantalla, porque un modelo nuevo puede no aceptar la petición que hace el programa. Los precios de ese bloque son los de noviembre de 2026 y hay que actualizarlos cuando cambien: de ellos sale el coste que enseña la pantalla.
+
 Si la aplicación corre desde un `.jar` en otro ordenador, estos ajustes se pueden cambiar sin recompilar con un `application.yml` junto al jar: ver [Distribuir la aplicación](#distribuir-la-aplicación-un-jar-para-otro-ordenador).
 
 ## Los JSON de ejemplo son inventados

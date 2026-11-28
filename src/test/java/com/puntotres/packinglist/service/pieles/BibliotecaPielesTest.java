@@ -21,6 +21,7 @@ import com.puntotres.packinglist.persistence.ArticuloRepository;
 import com.puntotres.packinglist.persistence.FichaPiel;
 import com.puntotres.packinglist.persistence.MemoriaPieles;
 import com.puntotres.packinglist.persistence.Modelo;
+import com.puntotres.packinglist.persistence.OrigenFicha;
 import com.puntotres.packinglist.persistence.Piel;
 import com.puntotres.packinglist.persistence.PielId;
 import com.puntotres.packinglist.persistence.PielRepository;
@@ -409,6 +410,39 @@ class BibliotecaPielesTest {
                 "por la referencia del cliente");
         assertEquals(List.of(fina, gruesa), ids(new Filtro("curtidos filtro", null, null, null, null, null, null, null)),
                 "por el nombre del proveedor");
+    }
+
+    // --- Lo que usa el centro de propuestas de la IA ---
+
+    @Test
+    void unaFichaCreadaPorElAgenteLoDiceYUnaQueYaExistiaConservaSuOrigen() {
+        Alta delAgente = biblioteca.crear("Conceria Prop Uno", "Napa agente", null, null, OrigenFicha.AGENTE);
+        assertFalse(delAgente.yaExistia());
+        assertEquals(OrigenFicha.AGENTE, biblioteca.ficha(delAgente.ficha().getId()).orElseThrow().getOrigen());
+
+        Alta aMano = biblioteca.crear("Conceria Prop Uno", "Napa a mano", null, null);
+        assertEquals(OrigenFicha.MANUAL, aMano.ficha().getOrigen(), "el alta de siempre sigue siendo manual");
+
+        Alta repetida = biblioteca.crear("Conceria Prop Uno", "napa  a mano", null, null, OrigenFicha.AGENTE);
+        assertTrue(repetida.yaExistia());
+        assertEquals(OrigenFicha.MANUAL, biblioteca.ficha(aMano.ficha().getId()).orElseThrow().getOrigen(),
+                "el origen dice cómo nació la ficha: no cambia porque el agente la vuelva a encontrar");
+    }
+
+    @Test
+    void buscarProveedorYFichaEsExactoTrasNormalizar() {
+        Alta alta = biblioteca.crear("Conceria Prop Dos", "Alpaca Prop", null, null);
+        Long proveedor = alta.ficha().getProveedorId();
+
+        assertEquals("CONCERIA PROP DOS", BibliotecaPieles.normalizar("  conceria   prop dos "));
+        assertEquals(proveedor, biblioteca.proveedorLlamado("conceria  prop dos").orElseThrow().getId());
+        assertTrue(biblioteca.proveedorLlamado("CONCERIA PROP DOS SRL").isEmpty(),
+                "un nombre parecido no es ese proveedor: nunca se elige solo");
+        assertTrue(biblioteca.proveedorLlamado("  ").isEmpty());
+
+        assertEquals(alta.ficha().getId(), biblioteca.fichaDe(proveedor, " alpaca   prop ").orElseThrow().getId());
+        assertTrue(biblioteca.fichaDe(proveedor, "ALPACA PROP TOUCH").isEmpty());
+        assertTrue(biblioteca.fichaDe(null, "ALPACA PROP").isEmpty());
     }
 
     // --- Ayudas ---

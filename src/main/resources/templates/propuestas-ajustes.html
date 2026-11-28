@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head('Ajustes de la IA')}"></head>
+<body>
+<header th:replace="~{fragmentos :: cabecera('Ajustes de la IA')}"></header>
+<main class="catalogo propuestas biblioteca-pieles ajustes-ia">
+    <p class="ayuda"><a th:href="@{/propuestas}">← Propuestas</a></p>
+
+    <p class="alerta" th:unless="${iaDisponible}">
+        La lectura con IA no está configurada en este equipo (falta <code>ANTHROPIC_API_KEY</code>): los ajustes se
+        guardan igual y valdrán cuando lo esté.
+    </p>
+
+    <!-- Los avisos de la consulta diaria de modelos: uno nuevo en la API, o uno
+         de la lista que la API ya no ofrece. Solo avisa: no activa nada. -->
+    <div class="alerta modelo-nuevo" th:each="nuevo : ${modelosNuevos}">
+        <span>
+            Hay un modelo nuevo en la API: <strong th:text="${nuevo.nombre}">Claude …</strong>
+            <span class="texto-tenue" th:text="|(${nuevo.id}${nuevo.publicado != null ? ', desde el ' + #temporals.format(nuevo.publicado, 'dd/MM/yyyy') : ''})|"></span>.
+            No está en la lista: para usarlo hay que añadirlo a <code>propuestas.modelos</code> con su precio y
+            probarlo aquí abajo antes de elegirlo.
+        </span>
+        <form th:action="@{/propuestas/ajustes/modelo-visto}" method="post">
+            <input type="hidden" name="id" th:value="${nuevo.id}">
+            <button type="submit" class="mini">Visto</button>
+        </form>
+    </div>
+    <p class="alerta error" th:each="desaparecido : ${modelosDesaparecidos}">
+        El modelo <strong th:text="${desaparecido}">claude-…</strong> está en la lista pero la API ya no lo ofrece:
+        una lectura que lo use quedará en error. Elige otro.
+    </p>
+
+    <section class="tarjeta">
+        <h3 class="titulo-seccion">Qué modelo lee cada cosa</h3>
+        <p class="ayuda">
+            Cambiar un modelo vale para las lecturas siguientes; lo ya leído no se vuelve a leer. El coste es por
+            email con un PDF: <strong>estimado</strong> mientras no hay lecturas (un email de referencia por el precio
+            del modelo) y <strong>medido</strong> después (la media de las lecturas de verdad). Un email sin palabra
+            clave paga clasificar <em>y</em> leer; con palabra clave o con el tipo elegido al soltarlo, solo leer.
+        </p>
+        <div class="scroll-tabla">
+        <table class="tabla-ajustes-ia">
+            <thead>
+            <tr>
+                <th>Lectura</th>
+                <th>Modelo</th>
+                <th>Por email con un PDF</th>
+                <th class="c-numero">Lecturas</th>
+                <th class="c-numero">Tarda</th>
+            </tr>
+            </thead>
+            <tbody th:each="fila : ${filas}">
+            <tr class="fila-elegido">
+                <td>
+                    <span class="nombre-lectura" th:text="${fila.nombre}">Ficha de piel</span>
+                    <button type="button" class="ver-instrucciones"
+                            th:attr="data-instrucciones=@{/propuestas/ajustes/instrucciones/{clave}(clave=${fila.clave})}, aria-label=|Ver el texto que recibe la IA en «${fila.nombre}»|"
+                            title="Ver el texto que recibe la IA">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path d="M12 11v6M12 7.5v.01"/>
+                        </svg>
+                    </button>
+                </td>
+                <td>
+                    <select class="celda modelo-de-lectura" th:attr="data-clave=${fila.clave}, aria-label=|Modelo de «${fila.nombre}»|"
+                            th:data-url="@{/propuestas/ajustes/modelo}">
+                        <option th:each="modelo : ${modelos}" th:value="${modelo.id}" th:text="${modelo.nombre}"
+                                th:selected="${modelo.id == fila.modelo}">Opus 5.5</option>
+                    </select>
+                    <span class="estado-celda" aria-live="polite"></span>
+                </td>
+                <td th:text="${fila.elegido != null ? fila.elegido.coste : 'sin precio en la lista'}">≈ 0,16 $ estimado</td>
+                <td class="c-numero" th:text="${fila.elegido != null ? fila.elegido.lecturas : '—'}">23</td>
+                <td class="c-numero" th:text="${fila.elegido != null ? fila.elegido.tarda : '—'}">12 s</td>
+            </tr>
+            <tr class="fila-otro" th:each="otro : ${fila.otros}">
+                <td></td>
+                <td class="texto-tenue" th:text="${otro.nombre}">Sonnet 5.5</td>
+                <td class="texto-tenue" th:text="${otro.coste}">≈ 0,08 $ estimado</td>
+                <td class="c-numero texto-tenue" th:text="${otro.lecturas}">—</td>
+                <td class="c-numero texto-tenue" th:text="${otro.tarda}">—</td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <!-- La prueba de modelos: la misma entrada leída por varios modelos, lado a
+         lado. No crea propuestas ni escribe en ningún sitio, pero GASTA API. -->
+    <section class="tarjeta prueba-modelos" id="pruebaModelos" th:if="${entradasDePrueba != null}"
+             th:attr="data-url=@{/propuestas/ajustes/prueba}">
+        <details th:open="${pruebaAbierta}">
+            <summary class="titulo-seccion">Probar modelos con una entrada ya recibida</summary>
+            <p class="ayuda">
+                La misma entrada, leída por los modelos que marques, para comparar lo que saca cada uno, lo que tarda y lo
+                que cuesta. <strong>No crea ni cambia ninguna propuesta</strong>, pero cada modelo marcado es una llamada
+                de pago.
+            </p>
+            <p class="ayuda" th:if="${#lists.isEmpty(entradasDePrueba)}">
+                Todavía no ha llegado ninguna entrada con documentos: suelta un PDF en la bandeja y vuelve.
+            </p>
+            <form class="form-tara" id="formPrueba" th:unless="${#lists.isEmpty(entradasDePrueba)}">
+                <label>Lectura
+                    <select name="clave">
+                        <option th:each="fila : ${filas}" th:value="${fila.clave}" th:text="${fila.nombre}"
+                                th:selected="${fila.clave != 'CLASIFICAR'}"></option>
+                    </select>
+                </label>
+                <label>Entrada
+                    <select name="entrada">
+                        <option th:each="entrada : ${entradasDePrueba}" th:value="${entrada.id}" th:text="${entrada.rotulo}"></option>
+                    </select>
+                </label>
+                <fieldset class="modelos-prueba">
+                    <legend>Modelos</legend>
+                    <label class="casilla-filtro" th:each="modelo : ${modelos}">
+                        <input type="checkbox" name="modelos" th:value="${modelo.id}" checked>
+                        <span th:text="${modelo.nombre}">Opus 5.5</span>
+                    </label>
+                </fieldset>
+                <button type="submit" id="lanzarPrueba" th:disabled="${!iaDisponible}">Probar (gasta API)</button>
+            </form>
+            <div class="alerta error" id="errorPrueba" hidden></div>
+            <p class="aviso-procesando" id="esperaPrueba" hidden>Leyendo con cada modelo…</p>
+            <div id="resultadoPrueba"></div>
+        </details>
+    </section>
+
+    <!-- La ventana ⓘ: el texto que recibe la IA en una lectura. Solo se lee;
+         cambiarlo es un cambio del programa, con sus pruebas. -->
+    <dialog class="emergente emergente-instrucciones" id="dialogoInstrucciones">
+        <h3 id="tituloInstrucciones">Lo que recibe la IA</h3>
+        <p class="ayuda">Es exactamente lo que se envía. Se ve pero no se edita desde aquí.</p>
+        <div id="textoInstrucciones"></div>
+        <div class="acciones-emergente">
+            <button type="button" id="cerrarInstrucciones">Cerrar</button>
+        </div>
+    </dialog>
+
+    <p class="menu-ajustes"><a th:href="@{/menu}">← Volver al menú</a></p>
+    <script th:src="@{/propuestas-ajustes.js}"></script>
+</main>
+
+</body>
+</html>

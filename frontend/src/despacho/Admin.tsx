@@ -2,7 +2,9 @@
 // «Usuarios»: la tabla con su rol, si está activo y su último acceso; por
 // fila, cambiar el rol, desactivar o activar y cambiar la contraseña. Todos
 // entran con usuario y contraseña; un usuario del taller de cuando se entraba
-// con código sale marcado «sin contraseña» hasta que se le pone una.
+// con código sale marcado «sin contraseña» hasta que se le pone una. El correo
+// de cada uno es con el que se le reconoce cuando reenvía algo al buzón de
+// propuestas de la IA: solo cuenta en despacho y admin, y se puede quitar.
 // «Dispositivos»: los móviles y tablets del taller, que se dan de alta solos
 // al entrar, con su último uso y «Revocar», que lo saca de la app en ese
 // aparato. Cada acción vuelve a pedir las dos listas.
@@ -14,6 +16,7 @@ import {
   crearUsuario,
   dispositivos as pedirDispositivos,
   estadoDispositivo,
+  pareceCorreo,
   revocarDispositivo,
   usuarios as pedirUsuarios,
   type Dispositivo,
@@ -38,7 +41,7 @@ function recortar(texto: string): string {
   return texto.length > LARGO_NOMBRE ? `${texto.slice(0, LARGO_NOMBRE - 1)}…` : texto;
 }
 
-const NUEVO_VACIO = { nombre: '', login: '', password: '', rol: 'TALLER' as Rol };
+const NUEVO_VACIO = { nombre: '', login: '', password: '', rol: 'TALLER' as Rol, correo: '' };
 
 export default function Admin() {
   const { sesion } = useSesion();
@@ -56,6 +59,11 @@ export default function Admin() {
   const [paraPassword, setParaPassword] = useState<Usuario | null>(null);
   const [password, setPassword] = useState('');
   const [errorPassword, setErrorPassword] = useState<string | null>(null);
+
+  const dialogoCorreo = useRef<HTMLDialogElement>(null);
+  const [paraCorreo, setParaCorreo] = useState<Usuario | null>(null);
+  const [correo, setCorreo] = useState('');
+  const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
 
   const dialogoRevocar = useRef<HTMLDialogElement>(null);
   const [aRevocar, setARevocar] = useState<Dispositivo | null>(null);
@@ -105,7 +113,7 @@ export default function Admin() {
     setOcupado(true);
     setErrorAlta(null);
     try {
-      await crearUsuario({ ...nuevo, nombre: nuevo.nombre.trim(), login: nuevo.login.trim() });
+      await crearUsuario({ ...nuevo, nombre: nuevo.nombre.trim(), login: nuevo.login.trim(), correo: nuevo.correo.trim() });
       dialogoAlta.current?.close();
       toast(`${nuevo.nombre.trim()} dado de alta`);
       await cargar();
@@ -135,6 +143,31 @@ export default function Admin() {
       await cargar();
     } catch (err) {
       setErrorPassword(mensaje(err, 'No se ha podido cambiar la contraseña'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const abrirCorreo = (u: Usuario) => {
+    setParaCorreo(u);
+    setCorreo(u.correo ?? '');
+    setErrorCorreo(null);
+    dialogoCorreo.current?.showModal();
+  };
+
+  // Vacío lo quita: es el único dato de un usuario que se puede borrar.
+  const guardarCorreo = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!paraCorreo) return;
+    setOcupado(true);
+    setErrorCorreo(null);
+    try {
+      await cambiarUsuario(paraCorreo.id, { correo: correo.trim() });
+      dialogoCorreo.current?.close();
+      toast(correo.trim() ? `Correo de ${paraCorreo.nombre} guardado` : `${paraCorreo.nombre} ya no tiene correo`);
+      await cargar();
+    } catch (err) {
+      setErrorCorreo(mensaje(err, 'No se ha podido guardar el correo'));
     } finally {
       setOcupado(false);
     }
@@ -181,6 +214,7 @@ export default function Admin() {
                 <tr>
                   <th scope="col">Nombre</th>
                   <th scope="col">Login</th>
+                  <th scope="col">Correo</th>
                   <th scope="col">Rol</th>
                   <th scope="col">Activo</th>
                   <th scope="col">Último acceso</th>
@@ -204,6 +238,17 @@ export default function Admin() {
                             sin contraseña
                           </span>
                         )}
+                      </td>
+                      <td>
+                        <button
+                          className="boton"
+                          type="button"
+                          disabled={ocupado}
+                          title="Con este correo se le reconoce cuando reenvía algo al buzón de propuestas de la IA"
+                          onClick={() => abrirCorreo(u)}
+                        >
+                          {u.correo ?? 'Poner correo'}
+                        </button>
                       </td>
                       <td>
                         <select
@@ -340,9 +385,32 @@ export default function Admin() {
               ))}
             </select>
           </label>
+          <label className="campo">
+            Correo (opcional)
+            <input
+              type="email"
+              value={nuevo.correo}
+              maxLength={200}
+              autoComplete="off"
+              onChange={(e) => setNuevo({ ...nuevo, correo: e.target.value })}
+            />
+          </label>
+          {nuevo.rol !== 'TALLER' && (
+            <p className="ayuda">Con este correo podrá reenviar fichas y documentos al buzón de propuestas de la IA.</p>
+          )}
           {errorAlta && <p className="error">{errorAlta}</p>}
           <div className="botones">
-            <button className="boton ok" type="submit" disabled={ocupado || !nuevo.nombre.trim() || !nuevo.login.trim() || !nuevo.password.trim()}>
+            <button
+              className="boton ok"
+              type="submit"
+              disabled={
+                ocupado ||
+                !nuevo.nombre.trim() ||
+                !nuevo.login.trim() ||
+                !nuevo.password.trim() ||
+                (nuevo.correo.trim() !== '' && !pareceCorreo(nuevo.correo))
+              }
+            >
               Dar de alta
             </button>
             <button className="boton" type="button" onClick={() => dialogoAlta.current?.close()}>
@@ -365,6 +433,29 @@ export default function Admin() {
               Cambiar contraseña
             </button>
             <button className="boton" type="button" onClick={() => dialogoPassword.current?.close()}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog ref={dialogoCorreo} className="dialogo" aria-labelledby="titulo-correo">
+        <form onSubmit={(e) => void guardarCorreo(e)}>
+          <h2 id="titulo-correo">Correo de {paraCorreo?.nombre}</h2>
+          <p className="ayuda">
+            Es con el que se le reconoce cuando reenvía algo al buzón de propuestas de la IA. Solo cuenta si es de despacho o admin y está activo.
+            Déjalo vacío para quitárselo.
+          </p>
+          <label className="campo">
+            Correo
+            <input type="email" value={correo} maxLength={200} autoComplete="off" autoFocus onChange={(e) => setCorreo(e.target.value)} />
+          </label>
+          {errorCorreo && <p className="error">{errorCorreo}</p>}
+          <div className="botones">
+            <button className="boton ok" type="submit" disabled={ocupado || (correo.trim() !== '' && !pareceCorreo(correo))}>
+              {correo.trim() ? 'Guardar correo' : 'Quitar el correo'}
+            </button>
+            <button className="boton" type="button" onClick={() => dialogoCorreo.current?.close()}>
               Cancelar
             </button>
           </div>
