@@ -19,6 +19,7 @@ import com.puntotres.packinglist.propuestas.persistence.DocumentoEntradaReposito
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIa;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
 import com.puntotres.packinglist.propuestas.tipo.FotoElegida;
+import com.puntotres.packinglist.propuestas.tipo.TipoPropuesta;
 import com.puntotres.packinglist.service.corte.ReductorImagen;
 
 /**
@@ -54,9 +55,11 @@ public class FotosCandidatas {
     private final DocumentoEntradaRepository documentos;
     private final ImagenesDePdf imagenesDePdf;
     private final ImagenesEntrada imagenes;
+    private final TiposPropuesta tipos;
 
     public FotosCandidatas(PropuestaIaRepository propuestas, DocumentoEntradaRepository documentos,
-                           ImagenesDePdf imagenesDePdf, ImagenesEntrada imagenes) {
+                           ImagenesDePdf imagenesDePdf, ImagenesEntrada imagenes, TiposPropuesta tipos) {
+        this.tipos = tipos;
         this.propuestas = propuestas;
         this.documentos = documentos;
         this.imagenesDePdf = imagenesDePdf;
@@ -66,18 +69,22 @@ public class FotosCandidatas {
     /**
      * Las imágenes de la entrada de esa propuesta: las adjuntas de
      * {@value ProcesadorEntradas#LADO_MINIMO_IMAGEN} px o más y las
-     * incrustadas en cada PDF. Un PDF o una imagen que no se deja leer no
-     * aporta ninguna y no rompe la lista.
+     * incrustadas en cada PDF. Si el tipo de la propuesta lo pide
+     * ({@link TipoPropuesta#fotosDePaginas}), también cada página pintada: la
+     * ficha técnica de un modelo suele ser dibujo vectorial, sin imagen dentro.
+     * Un PDF o una imagen que no se deja leer no aporta ninguna y no rompe la
+     * lista.
      */
     public List<Candidata> de(Long propuestaId) {
         PropuestaIa propuesta = propuestas.findById(propuestaId).orElse(null);
         if (propuesta == null) {
             return List.of();
         }
+        boolean conPaginas = tipos.porClave(propuesta.getTipo()).map(TipoPropuesta::fotosDePaginas).orElse(false);
         List<Candidata> candidatas = new ArrayList<>();
         for (DocumentoEntrada documento : documentos.findByEntradaIdOrderById(propuesta.getEntradaId())) {
             if (ProcesadorEntradas.esPdf(documento)) {
-                candidatas.addAll(delPdf(documento));
+                candidatas.addAll(delPdf(documento, conPaginas));
             } else if (ProcesadorEntradas.esImagen(documento)) {
                 BufferedImage imagen = imagenes.jpegReducido(documento.getNombre(), documento.getContenido())
                         .map(FotosCandidatas::leer).orElse(null);
@@ -93,7 +100,7 @@ public class FotosCandidatas {
         return candidatas;
     }
 
-    private List<Candidata> delPdf(DocumentoEntrada pdf) {
+    private List<Candidata> delPdf(DocumentoEntrada pdf, boolean conPaginas) {
         String lote = UUID.randomUUID().toString();
         List<CandidataImagen> extraidas;
         try {
@@ -102,10 +109,10 @@ public class FotosCandidatas {
             return List.of();
         }
         return extraidas.stream()
-                .filter(imagen -> INCRUSTADA.equals(imagen.origen()))
+                .filter(imagen -> conPaginas || INCRUSTADA.equals(imagen.origen()))
                 .map(imagen -> new Candidata(DE_PDF + lote + ":" + imagen.clave(),
                         "/propuestas/candidata/" + lote + "/" + imagen.clave(), imagen.ancho(), imagen.alto(),
-                        "de " + pdf.getNombre()))
+                        (INCRUSTADA.equals(imagen.origen()) ? "de " : imagen.origen() + " de ") + pdf.getNombre()))
                 .toList();
     }
 

@@ -2575,26 +2575,68 @@ button.contorno {
 .hp-o-articulo button.enlace[hidden] { display: none; }
 
 /* --- Propuestas de la IA (/propuestas) --- */
-/* La tarjeta del menú va en el pie, al lado de la de ClickUp: la rejilla de
-   arriba está llena y una novena celda abriría una tercera fila de alto
-   entero. En una sola columna vuelve debajo, como las demás. */
-.menu-pie > .menu-tarjeta + .menu-tarjeta { grid-column: 2 / span 1; }
-@media (max-width: 36rem) {
-    .menu-pie > .menu-tarjeta + .menu-tarjeta { grid-column: 1 / span 1; }
+/* La bandeja se abre desde la estrella de la cabecera del menú, arriba a la
+   derecha del todo: siete puntas del beige de las casillas (--superficie, que
+   en el estilo clásico es blanco), con el icono encima en el color del texto.
+   Los márgenes negativos son para que la barra no crezca con ella. */
+header.cabecera .estrella-propuestas {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.7rem;
+    height: 2.7rem;
+    margin: -0.65rem 0 -0.65rem 1rem;
+    color: var(--tinta);
+    text-decoration: none;
 }
-/* Cuántas esperan a una persona: es lo que evita el montón olvidado. */
-.menu-contador {
-    display: inline-block;
-    min-width: 1.7em;
-    margin-left: 0.4em;
-    padding: 0 0.5em;
+.estrella-propuestas .estrella-fondo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--superficie);
+    stroke: var(--superficie);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    transition: transform 0.2s;
+}
+.estrella-propuestas:hover .estrella-fondo { transform: rotate(12deg); }
+.estrella-propuestas:focus-visible { outline: 2px solid var(--texto-cabecera); outline-offset: 3px; border-radius: 50%; }
+.estrella-propuestas .estrella-icono { position: relative; width: 1.15rem; height: 1.15rem; }
+/* Cuántas esperan a una persona, como en la app de modelos: una redondita
+   roja con su número, en la esquina de arriba a la derecha del icono. */
+.estrella-propuestas .estrella-contador {
+    position: absolute;
+    top: -0.2rem;
+    right: -0.35rem;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    padding: 0 0.3rem;
     border-radius: 999px;
-    background: var(--marca);
+    background: var(--error-borde);
     color: #fff;
-    font-size: 0.75em;
-    line-height: 1.7;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2rem;
     text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--cabecera);
 }
+@media (prefers-reduced-motion: reduce) {
+    .estrella-propuestas .estrella-fondo { transition: none; }
+}
+/* Los ajustes de la IA: un enlace con su rueda, sin forma de botón. */
+.propuestas .enlace-ajustes {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--texto-suave);
+    font-weight: 600;
+    text-decoration: none;
+}
+.propuestas .enlace-ajustes svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.propuestas .enlace-ajustes:hover { color: var(--acento); text-decoration: underline; }
 
 .propuestas .barra-propuestas {
     display: flex;
@@ -2603,7 +2645,6 @@ button.contorno {
     align-items: center;
     justify-content: space-between;
 }
-.propuestas .barra-propuestas a.boton { margin-top: 0; }
 .filtros-propuestas { display: inline-flex; border: 1px solid var(--borde-tarjeta-fuerte); border-radius: 6px; overflow: hidden; }
 .filtros-propuestas a { padding: 0.4rem 0.95rem; text-decoration: none; color: inherit; background: var(--superficie); }
 .filtros-propuestas a + a { border-left: 1px solid var(--borde-tarjeta-fuerte); }
@@ -2775,3 +2816,12 @@ dialog.emergente-instrucciones #textoInstrucciones { max-height: 62vh; overflow-
 .tabla-prueba-modelos .medida-prueba { display: block; font-weight: 400; font-size: 0.8rem; color: var(--texto-suave); }
 .tabla-prueba-modelos tr.distinto td { background: var(--aviso-fondo); }
 .tabla-prueba-modelos td.error-prueba { color: var(--error-borde); }
+
+/* Una propuesta de un tipo de la app de modelos, vista desde el menú: aquí no
+   hay formulario (se acepta en /app, con usuario), solo lo leído en filas. */
+.resumen-app .alerta { margin-top: 0; }
+.tabla-resumen-app { border-collapse: collapse; width: 100%; margin-top: 0.6rem; }
+.tabla-resumen-app th, .tabla-resumen-app td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+.tabla-resumen-app th { width: 11rem; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
+.tabla-resumen-app td { white-space: pre-wrap; overflow-wrap: anywhere; }
+.acciones-propuesta .fila-acciones a.boton { margin-top: 0; }

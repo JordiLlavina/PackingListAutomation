@@ -183,7 +183,8 @@
         </div>
     </div>
 
-    <!-- El pie: a la izquierda la tarjeta de ClickUp, que bajó aquí para dejar
+    <!-- El pie: a la izquierda la tarjeta de ClickUp (la bandeja de propuestas de
+         la IA, que estuvo aquí al lado, es ahora la estrella de la cabecera), que bajó aquí para dejar
          su sitio a las Hojas de Producción; a la derecha Clientes, debajo de
          los cinco paneles y del alto de uno. Es un ajuste más, pero se toca
          menos que los de arriba. -->
@@ -202,27 +203,6 @@
             </ul>
         </a>
 
-        <!-- La bandeja de propuestas de la IA. Va en el pie, al lado de
-             ClickUp, porque la rejilla de arriba está llena (una novena celda
-             abriría una tercera fila de alto entero). El número es lo que
-             espera a una persona: propuestas pendientes y entradas que no se
-             han podido leer. El icono: una bandeja de entrada. -->
-        <a class="tarjeta menu-tarjeta" th:href="@{/propuestas}">
-            <h2 class="menu-titulo">
-                <svg class="menu-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-                    <path d="M3.5 13.5 6 5h12l2.5 8.5v5.5h-17z"/>
-                    <path d="M3.5 13.5h5l1.2 2.5h4.6l1.2-2.5h5"/>
-                </svg>
-                Propuestas de la IA
-                <span class="menu-contador" th:if="${propuestasPendientes > 0}" th:text="${propuestasPendientes}"
-                      th:title="|${propuestasPendientes} pendientes de revisar|">3</span>
-            </h2>
-            <ul class="menu-entrada">
-                <li>Reenvía un correo o suelta un PDF</li>
-                <li>La IA propone y tú aceptas</li>
-            </ul>
-        </a>
         <a class="menu-panel" th:href="@{/clientes}">
             <svg class="menu-panel-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

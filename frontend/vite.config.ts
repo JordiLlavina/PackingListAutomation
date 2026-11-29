@@ -15,6 +15,9 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
       // Con la barra: '/m' a secas se llevaría cualquier ruta que empiece por m.
       '/m/': 'http://localhost:8080',
+      // Los documentos y las candidatas a foto de una propuesta salen de las rutas del menú. Con la barra:
+      // la pantalla de la PWA es /app/propuestas y no empieza así, pero '/propuestas' a secas sería fácil de pisar.
+      '/propuestas/': 'http://localhost:8080',
     },
   },
   plugins: [

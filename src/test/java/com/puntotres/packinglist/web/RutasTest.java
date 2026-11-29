@@ -208,7 +208,7 @@ class RutasTest {
         mvc.perform(get("/propuestas.js")).andExpect(status().isOk());
         mvc.perform(get("/menu"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "<a class=\"tarjeta menu-tarjeta\" href=\"/propuestas\">")));
+                        "<a class=\"estrella-propuestas\" href=\"/propuestas\"")));
     }
 
     @Test

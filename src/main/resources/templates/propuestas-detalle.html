@@ -31,7 +31,9 @@
             <p class="texto-tenue">
                 <th:block th:if="${entrada.canal.name() == 'CORREO'}"
                           th:text="|Correo de ${entrada.solicitanteNombre ?: entrada.solicitanteCorreo}|"></th:block>
-                <th:block th:unless="${entrada.canal.name() == 'CORREO'}">Fichero subido</th:block>
+                <th:block th:if="${entrada.canal.name() == 'CLAUDE'}"
+                          th:text="|Desde Claude · ${entrada.solicitanteNombre ?: 'sin nombre'}|">Desde Claude</th:block>
+                <th:block th:if="${entrada.canal.name() == 'FICHERO'}">Fichero subido</th:block>
                 · <span th:text="${#temporals.format(entrada.recibida, 'dd/MM/yyyy HH:mm')}"></span>
             </p>
             <p th:if="${entrada.asunto}"><strong>Asunto:</strong> <span th:text="${entrada.asunto}"></span></p>
@@ -94,7 +96,7 @@
             <!-- Las imágenes entre las que elegir las fotos: las pide propuestas.js
                  al cargar. Todas llegan sin marcar: ninguna entra sin elegirla. -->
             <div id="fotosCandidatas" class="fotos-candidatas" hidden
-                 th:if="${pendiente and detalle.tipo != null and detalle.tipo.admiteFotos()}"
+                 th:if="${pendiente and detalle.tipo != null and detalle.tipo.admiteFotos() and !detalle.tipo.exigeUsuario()}"
                  th:attr="data-url=@{/propuestas/{id}/candidatas(id=${propuesta.id})}">
                 <h4 class="subtitulo-ficha">Fotos</h4>
                 <p class="ayuda">Marca las que quieras guardar como fotos. Ninguna se guarda sin marcarla.</p>
@@ -104,8 +106,12 @@
             <div class="acciones-propuesta" th:if="${pendiente}">
                 <div class="alerta error" id="errorAceptar" hidden></div>
                 <div class="fila-acciones">
-                    <button type="button" id="aceptarPropuesta" th:if="${detalle.tipo != null}"
+                    <button type="button" id="aceptarPropuesta" th:if="${detalle.tipo != null and !detalle.tipo.exigeUsuario()}"
                             th:attr="data-url=@{/propuestas/{id}/aceptar(id=${propuesta.id})}">Aceptar</button>
+                    <!-- Un tipo de la app de modelos: se acepta alli, con usuario. El enlace va sin @{}: es una
+                         ruta de la PWA, no una plantilla. -->
+                    <a class="boton" th:if="${detalle.tipo != null and detalle.tipo.exigeUsuario()}"
+                       th:href="|/app/propuestas/${propuesta.id}|">Revisar en la app de modelos</a>
 
                     <form th:action="@{/propuestas/{id}/descartar(id=${propuesta.id})}" method="post"
                           class="form-descartar">

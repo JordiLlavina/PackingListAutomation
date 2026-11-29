@@ -740,3 +740,63 @@ a.boton { text-decoration: none; color: var(--fg); }
 
 /* Usuarios: un usuario del taller de cuando se entraba con código, sin contraseña todavía. */
 .sin-password { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--alta); background: color-mix(in oklab, var(--alta) 12%, var(--surface)); }
+
+/* ---------- Propuestas de la IA (despacho) y tokens de Claude ----------
+   La lista reutiliza la de la bandeja (.lista-bandeja, .fila-bandeja) y el
+   detalle sus formularios; aquí va solo lo que les falta. */
+
+/* La fila de una propuesta no lleva foto; una resuelta que creó algo lleva al lado el enlace a lo creado (fuera del botón de la fila: un enlace dentro de un botón no vale). */
+.titulo-propuestas { margin: 0; }
+.fila-bandeja.sin-foto { grid-template-columns: 1fr auto; }
+.lista-bandeja li.con-enlace { display: flex; align-items: stretch; background: var(--surface); border-bottom: 1px solid var(--line); }
+.lista-bandeja li.con-enlace:last-child { border-bottom: 0; }
+.lista-bandeja li.con-enlace .fila-bandeja { flex: 1; min-width: 0; width: auto; border-bottom: 0; }
+.enlace-creado { display: flex; align-items: center; padding: 0 14px; color: var(--accent); font-size: .9em; white-space: nowrap; text-underline-offset: 3px; }
+.resueltas > summary { cursor: pointer; color: var(--muted); font-weight: 700; padding: .4em 0; }
+.resueltas[open] > summary { margin-bottom: 8px; }
+
+/* El detalle: avisos, documentos y textos plegados encima del formulario del tipo. */
+.propuesta-detalle a { color: var(--accent); text-underline-offset: 3px; }
+.propuesta-detalle h3 { font-size: 1.05em; margin-bottom: 8px; }
+.bloque-propuesta { display: grid; gap: 10px; }
+.bloque-propuesta h3 { margin-bottom: 0; }
+/* Lo de encima del formulario, a su mismo ancho: una fila de documento de lado a lado del panel no se lee mejor. */
+.bloque-propuesta, .avisos-propuesta, .plegado, .propuesta-detalle > .estado-cerrada, .propuesta-detalle > .error { max-width: 640px; }
+.propuesta-detalle .miniaturas figcaption, .propuesta .candidatas .meta { color: var(--muted); font-size: .85em; overflow-wrap: anywhere; }
+.avisos-propuesta { display: grid; gap: 6px; }
+/* Aquí la caja de «Aceptada / Descartada» va sobre el panel blanco, no dentro del panel gris de acciones. */
+.propuesta-detalle > .estado-cerrada { background: var(--bg); }
+.plegado > summary { cursor: pointer; font-weight: 700; }
+.plegado p { margin: 8px 0 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+
+/* Un aviso junto a su casilla: informativo en gris; el que pide revisar, destacado. «El documento dice…» es lo leído que no casó con nada. */
+.con-avisos { display: grid; gap: 4px; min-width: 0; }
+.aviso-campo { display: block; font-weight: 400; font-size: .92em; color: var(--muted); }
+.aviso-campo[data-revisar] { padding: .45em .7em; border-left: 4px solid var(--normal); border-radius: 8px; background: color-mix(in oklab, var(--normal) 16%, var(--surface)); color: var(--fg); }
+.aviso-campo.leido { color: var(--fg); font-style: italic; }
+
+/* Los formularios de una propuesta: el ancho y los grupos de «Nueva orden». */
+.formulario.propuesta { max-width: 640px; }
+.propuesta fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.propuesta legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.propuesta .buscador-modelos { display: grid; gap: 6px; }
+.fila-modelo .abrir.sin-foto { grid-template-columns: 1fr; min-height: 40px; }
+.propuesta .aviso-fijo, .propuesta-detalle > .aviso-fijo { font-size: 1em; border-radius: 10px; }
+.falta-propuesta { margin: 0; }
+/* Lo que dice la ficha y no se guarda en el modelo (piel, color, comentarios). */
+.de-la-ficha { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.de-la-ficha .ayuda { margin: 0; font-size: .9em; }
+.de-la-ficha dl { margin: 0; display: grid; gap: 4px; }
+.de-la-ficha dl > div { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; }
+.de-la-ficha dt { font-weight: 700; }
+.de-la-ficha dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Las candidatas a foto se marcan tocando la imagen entera, no una casilla. */
+.candidatas .tocar { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 8px; }
+.candidatas .tocar[disabled] { cursor: not-allowed; opacity: .6; }
+.candidatas .elegida { color: var(--ok); font-weight: 700; font-size: .9em; }
+
+/* El token de Claude recién creado: el comando entero, en letra de terminal, listo para copiar. */
+.dialogo.token-creado { width: min(94vw, 680px); }
+.token-creado .formulario { max-width: none; }
+.campo .copiable { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; }
+.campo textarea.copiable { resize: none; overflow-wrap: anywhere; }

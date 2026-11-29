@@ -1,4 +1,4 @@
-// La administración (solo ADMIN, pestaña «Usuarios»), dos bloques apilados.
+// La administración (solo ADMIN, pestaña «Usuarios»), tres bloques apilados.
 // «Usuarios»: la tabla con su rol, si está activo y su último acceso; por
 // fila, cambiar el rol, desactivar o activar y cambiar la contraseña. Todos
 // entran con usuario y contraseña; un usuario del taller de cuando se entraba
@@ -7,7 +7,11 @@
 // propuestas de la IA: solo cuenta en despacho y admin, y se puede quitar.
 // «Dispositivos»: los móviles y tablets del taller, que se dan de alta solos
 // al entrar, con su último uso y «Revocar», que lo saca de la app en ese
-// aparato. Cada acción vuelve a pedir las dos listas.
+// aparato. «Claude en un PC»: los tokens con los que una sesión de Claude Code
+// de la red local propone y consulta a nombre de un usuario (MCP); el token se
+// enseña una sola vez, al crearlo, con el comando listo para pegar, porque en
+// el servidor solo queda su huella. Si el servidor no tiene esa API, el bloque
+// no sale. Cada acción vuelve a pedir las listas.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorApi } from '../comun/api';
 import {
@@ -24,6 +28,15 @@ import {
   type Usuario,
 } from '../comun/admin';
 import { Icono } from '../comun/iconos';
+import {
+  comandoClaude,
+  crearToken,
+  estadoToken,
+  revocarToken,
+  tokens as pedirTokens,
+  usuariosParaToken,
+  type Token,
+} from '../comun/propuestas';
 import { useSesion } from '../comun/sesion';
 import { hace } from '../comun/tiempo';
 import { toast } from '../comun/toast';
@@ -42,6 +55,12 @@ function recortar(texto: string): string {
 }
 
 const NUEVO_VACIO = { nombre: '', login: '', password: '', rol: 'TALLER' as Rol, correo: '' };
+
+/** El token recién creado, mientras su diálogo está abierto: después no se puede volver a ver. */
+type TokenALaVista = { token: string; usuario: string; nombre: string };
+
+/** Qué se acaba de copiar en el diálogo del token; «a-mano» si el navegador no ha dejado y se ha quedado seleccionado. */
+type Copiado = 'token' | 'comando' | 'a-mano' | null;
 
 export default function Admin() {
   const { sesion } = useSesion();
@@ -68,6 +87,19 @@ export default function Admin() {
   const dialogoRevocar = useRef<HTMLDialogElement>(null);
   const [aRevocar, setARevocar] = useState<Dispositivo | null>(null);
 
+  // Los tokens de Claude: null mientras no se sabe o si el servidor no los da (entonces su bloque no se pinta).
+  const [listaTokens, setListaTokens] = useState<Token[] | null>(null);
+  const dialogoToken = useRef<HTMLDialogElement>(null);
+  const [nuevoToken, setNuevoToken] = useState({ usuarioId: '', nombre: '' });
+  const [errorToken, setErrorToken] = useState<string | null>(null);
+  const dialogoTokenCreado = useRef<HTMLDialogElement>(null);
+  const [tokenALaVista, setTokenALaVista] = useState<TokenALaVista | null>(null);
+  const [copiado, setCopiado] = useState<Copiado>(null);
+  const campoToken = useRef<HTMLInputElement>(null);
+  const campoComando = useRef<HTMLTextAreaElement>(null);
+  const dialogoRevocarToken = useRef<HTMLDialogElement>(null);
+  const [tokenARevocar, setTokenARevocar] = useState<Token | null>(null);
+
   const cargar = useCallback(async () => {
     await Promise.all([
       pedirUsuarios()
@@ -82,6 +114,10 @@ export default function Admin() {
           setErrorDispositivos(null);
         })
         .catch((e: unknown) => setErrorDispositivos(mensaje(e, 'No se han podido cargar los dispositivos'))),
+      // Un servidor sin esta API (o un fallo): el bloque de Claude no sale, sin error en pantalla.
+      pedirTokens()
+        .then((lista) => setListaTokens(lista ?? []))
+        .catch(() => setListaTokens(null)),
     ]);
   }, []);
 
@@ -193,6 +229,73 @@ export default function Admin() {
       setOcupado(false);
     }
   };
+
+  const conToken = usuariosParaToken(listaUsuarios ?? []);
+
+  const abrirToken = () => {
+    // De partida, quien está creando el token: lo normal es que sea para su propio PC.
+    const yo = conToken.find((u) => u.id === sesion?.id) ?? conToken[0];
+    setNuevoToken({ usuarioId: yo ? String(yo.id) : '', nombre: '' });
+    setErrorToken(null);
+    dialogoToken.current?.showModal();
+  };
+
+  const generarToken = async (e: FormEvent) => {
+    e.preventDefault();
+    const usuario = conToken.find((u) => String(u.id) === nuevoToken.usuarioId);
+    const nombre = nuevoToken.nombre.trim();
+    if (!usuario || !nombre) return;
+    setOcupado(true);
+    setErrorToken(null);
+    try {
+      const creado = await crearToken(usuario.id, nombre);
+      dialogoToken.current?.close();
+      setCopiado(null);
+      setTokenALaVista({ token: creado.token, usuario: usuario.nombre, nombre });
+      dialogoTokenCreado.current?.showModal();
+      await cargar();
+    } catch (err) {
+      setErrorToken(mensaje(err, 'No se ha podido crear el token'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  // Copiar solo funciona en https o en localhost; desde otro PC de la red por http, el texto se deja seleccionado para Ctrl+C.
+  const copiar = async (que: 'token' | 'comando', texto: string) => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(que);
+    } catch {
+      const campo = que === 'token' ? campoToken.current : campoComando.current;
+      campo?.focus();
+      campo?.select();
+      setCopiado('a-mano');
+    }
+  };
+
+  const abrirRevocarToken = (t: Token) => {
+    setTokenARevocar(t);
+    dialogoRevocarToken.current?.showModal();
+  };
+
+  const revocarElToken = async () => {
+    if (!tokenARevocar) return;
+    setOcupado(true);
+    try {
+      await revocarToken(tokenARevocar.id);
+      dialogoRevocarToken.current?.close();
+      toast('Token revocado');
+      await cargar();
+    } catch (err) {
+      dialogoRevocarToken.current?.close();
+      toast(mensaje(err, 'No se ha podido revocar el token'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const comando = tokenALaVista ? comandoClaude(window.location.origin, tokenALaVista.token) : '';
 
   return (
     <div className="admin">
@@ -351,6 +454,180 @@ export default function Admin() {
           </div>
         )}
       </section>
+
+      {listaTokens !== null && (
+        <section aria-labelledby="titulo-tokens">
+          <div className="fila-titulo">
+            <h2 id="titulo-tokens">Claude en un PC</h2>
+            <button
+              className="boton marca"
+              type="button"
+              disabled={conToken.length === 0}
+              title={conToken.length === 0 ? 'Hace falta un usuario activo de despacho o admin' : undefined}
+              onClick={abrirToken}
+            >
+              <Icono nombre="mas" /> Nuevo token
+            </button>
+          </div>
+          <p className="ayuda">
+            Con un token, el Claude Code de ese PC busca modelos y pieles y deja propuestas a nombre de su usuario. Solo desde la red local.
+          </p>
+          {listaTokens.length === 0 ? (
+            <p className="ayuda">Todavía no hay ningún PC conectado</p>
+          ) : (
+            <div className="marco-tabla">
+              <table className="tabla-admin">
+                <thead>
+                  <tr>
+                    <th scope="col">Usuario</th>
+                    <th scope="col">Nombre del PC</th>
+                    <th scope="col">Creado</th>
+                    <th scope="col">Último uso</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">
+                      <span className="solo-lector">Acciones</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listaTokens.map((t) => {
+                    const estado = estadoToken(t);
+                    const nombre = t.nombre ?? '';
+                    return (
+                      <tr key={t.id} className={t.revocado ? 'apagado' : undefined}>
+                        <td>
+                          <b>{t.usuario ?? `Usuario ${t.usuarioId}`}</b>
+                        </td>
+                        <td title={nombre.length > LARGO_NOMBRE ? nombre : undefined}>{recortar(nombre) || '—'}</td>
+                        <td>{hace(t.creado)}</td>
+                        <td>{t.ultimoUso ? hace(t.ultimoUso) : 'sin usar'}</td>
+                        <td>
+                          <span className="estado-dispositivo" data-estado={estado}>
+                            {estado}
+                          </span>
+                        </td>
+                        <td>
+                          {!t.revocado && (
+                            <div className="acciones-fila">
+                              <button className="boton peligro" type="button" disabled={ocupado} onClick={() => abrirRevocarToken(t)}>
+                                Revocar
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      <dialog ref={dialogoToken} className="dialogo" aria-labelledby="titulo-token">
+        <form onSubmit={(e) => void generarToken(e)}>
+          <h2 id="titulo-token">Nuevo token de Claude</h2>
+          <label className="campo">
+            Usuario
+            <select value={nuevoToken.usuarioId} onChange={(e) => setNuevoToken({ ...nuevoToken, usuarioId: e.target.value })}>
+              {conToken.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  {u.nombre} ({TEXTO_ROL[u.rol]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="ayuda">Lo que Claude proponga o acepte desde ese PC quedará a su nombre.</p>
+          <label className="campo">
+            Nombre del PC
+            <input
+              value={nuevoToken.nombre}
+              maxLength={120}
+              autoComplete="off"
+              placeholder="PC de Marta"
+              onChange={(e) => setNuevoToken({ ...nuevoToken, nombre: e.target.value })}
+            />
+          </label>
+          {errorToken && <p className="error">{errorToken}</p>}
+          <div className="botones">
+            <button className="boton ok" type="submit" disabled={ocupado || !nuevoToken.usuarioId || !nuevoToken.nombre.trim()}>
+              Crear el token
+            </button>
+            <button className="boton" type="button" onClick={() => dialogoToken.current?.close()}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {/* Sin cerrar con Esc: el token no se vuelve a ver, así que se sale con el botón, a sabiendas. */}
+      <dialog
+        ref={dialogoTokenCreado}
+        className="dialogo token-creado"
+        aria-labelledby="titulo-token-creado"
+        onCancel={(e) => e.preventDefault()}
+        onClose={() => setTokenALaVista(null)}
+      >
+        <div className="formulario">
+          <h2 id="titulo-token-creado">
+            Token de {tokenALaVista?.usuario} para «{tokenALaVista?.nombre}»
+          </h2>
+          <p className="aviso-fijo" role="alert">
+            <b>Cópialo ahora: no se volverá a ver.</b> Aquí solo queda su huella; si se pierde, se revoca y se crea otro.
+          </p>
+          <label className="campo">
+            Token
+            <input ref={campoToken} className="copiable" readOnly value={tokenALaVista?.token ?? ''} onFocus={(e) => e.currentTarget.select()} />
+          </label>
+          <label className="campo">
+            Comando para conectar Claude Code (se pega en la terminal de ese PC)
+            <textarea ref={campoComando} className="copiable" readOnly rows={4} value={comando} onFocus={(e) => e.currentTarget.select()} />
+          </label>
+          <p className="ayuda" role="status">
+            {copiado === 'comando' && 'Comando copiado.'}
+            {copiado === 'token' && 'Token copiado.'}
+            {copiado === 'a-mano' && 'Este navegador no deja copiar solo: está seleccionado, cópialo con Ctrl+C.'}
+          </p>
+          <div className="botones">
+            <button className="boton marca" type="button" onClick={() => void copiar('comando', comando)}>
+              Copiar el comando
+            </button>
+            <button className="boton" type="button" onClick={() => void copiar('token', tokenALaVista?.token ?? '')}>
+              Copiar solo el token
+            </button>
+            <button
+              className="boton"
+              type="button"
+              onClick={() => {
+                dialogoTokenCreado.current?.close();
+                // Se olvida ya, sin esperar al evento de cierre: el token no debe quedarse en la página.
+                setTokenALaVista(null);
+              }}
+            >
+              Ya lo he copiado
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog ref={dialogoRevocarToken} className="dialogo" aria-labelledby="titulo-revocar-token">
+        <div className="formulario">
+          <h2 id="titulo-revocar-token">
+            Revocar el token de {tokenARevocar?.usuario ?? 'este usuario'}
+            {tokenARevocar?.nombre ? ` («${tokenARevocar.nombre}»)` : ''}
+          </h2>
+          <p>El Claude de ese PC deja de poder entrar en la petición siguiente. Para volver a conectarlo hay que crear otro token. ¿Revocar?</p>
+          <div className="botones">
+            <button className="boton peligro" type="button" disabled={ocupado} onClick={() => void revocarElToken()}>
+              Revocar
+            </button>
+            <button className="boton" type="button" onClick={() => dialogoRevocarToken.current?.close()}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       <dialog ref={dialogoAlta} className="dialogo" aria-labelledby="titulo-alta">
         <form onSubmit={(e) => void darDeAlta(e)}>

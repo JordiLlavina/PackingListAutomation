@@ -34,6 +34,7 @@ public class PropuestasProperties {
     private Ia ia = new Ia();
     private Correo correo = new Correo();
     private ModelosNuevos modelosNuevos = new ModelosNuevos();
+    private Mcp mcp = new Mcp();
 
     /** Un modelo elegible, con sus precios en dólares por millón de tokens. */
     public static class ModeloIa {
@@ -204,6 +205,20 @@ public class PropuestasProperties {
         }
     }
 
+    /** El punto /mcp por el que las sesiones de Claude buscan y proponen. Apagado, contesta 404. */
+    public static class Mcp {
+
+        private boolean activo = true;
+
+        public boolean isActivo() {
+            return activo;
+        }
+
+        public void setActivo(boolean activo) {
+            this.activo = activo;
+        }
+    }
+
     /** La consulta diaria a la API de qué modelos existen. */
     public static class ModelosNuevos {
 
@@ -256,6 +271,14 @@ public class PropuestasProperties {
 
     public void setCorreo(Correo correo) {
         this.correo = correo;
+    }
+
+    public Mcp getMcp() {
+        return mcp;
+    }
+
+    public void setMcp(Mcp mcp) {
+        this.mcp = mcp;
     }
 
     public ModelosNuevos getModelosNuevos() {

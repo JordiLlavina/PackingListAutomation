@@ -77,6 +77,14 @@ public class EntradaPropuesta {
     @Column(name = "respondida")
     private LocalDateTime respondida;
 
+    /** El usuario de la app de modelos que la mandó, si se sabe: el remitente validado o el dueño del token. */
+    @Column(name = "solicitante_id")
+    private Long solicitanteId;
+
+    /** Pidió con su frase clave que se enviara sin pasar por la bandeja. */
+    @Column(nullable = false)
+    private boolean directa;
+
     protected EntradaPropuesta() {
         // Constructor para JPA.
     }
@@ -186,6 +194,32 @@ public class EntradaPropuesta {
 
     public void fijarTipo(String tipo) {
         this.tipoPedido = tipo;
+    }
+
+    public Long getSolicitanteId() {
+        return solicitanteId;
+    }
+
+    public boolean isDirecta() {
+        return directa;
+    }
+
+    /** De quién es y si la quiere directa: se dice al recibirla, antes de guardarla. */
+    public void deParteDe(Long solicitanteId, boolean directa) {
+        this.solicitanteId = solicitanteId;
+        this.directa = directa;
+    }
+
+    /** El envío directo no ha podido ser: desde ahora es una entrada como las demás. */
+    public void yaNoEsDirecta() {
+        this.directa = false;
+    }
+
+    /** Leída sin pasar por la IA (la mandó Claude ya leída, o se envió directa). */
+    public void leidaSinIa(String avisosJson) {
+        this.estado = EstadoEntrada.LEIDA;
+        this.error = null;
+        this.avisos = avisosJson;
     }
 
     public LocalDateTime getRespondida() {

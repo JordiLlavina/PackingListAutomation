@@ -28,6 +28,12 @@ public class DoblesPropuestas {
     /** La clave del tipo de mentira. */
     public static final String TIPO = "FALSO";
 
+    /** La clave del tipo de mentira que hace de tipo de la app de modelos: exige usuario y admite el envío directo. */
+    public static final String TIPO_APP = "FALSO_APP";
+
+    /** La frase que pide el envío directo de ese tipo. */
+    public static final String FRASE_DIRECTA = "cosa directa";
+
     /** Apunta las entradas que han terminado de procesarse. */
     public static class Terminadas {
 
@@ -46,8 +52,18 @@ public class DoblesPropuestas {
     }
 
     @Bean
+    @Primary
     public TipoFalso tipoFalso() {
         return new TipoFalso(TIPO, "cosa falsa");
+    }
+
+    /** Como los tipos de la app de modelos: se acepta con usuario y tiene su frase de envío directo. */
+    @Bean
+    public TipoFalso tipoFalsoDeLaApp() {
+        TipoFalso tipo = new TipoFalso(TIPO_APP, "cosa de la app");
+        tipo.exigeUsuario = true;
+        tipo.frasesDirectas = List.of(FRASE_DIRECTA);
+        return tipo;
     }
 
     @Bean

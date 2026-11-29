@@ -29,6 +29,7 @@ import com.puntotres.packinglist.propuestas.persistence.CanalEntrada;
 import com.puntotres.packinglist.propuestas.persistence.EntradaPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.EntradaPropuestaRepository;
 import com.puntotres.packinglist.propuestas.persistence.EstadoEntrada;
+import com.puntotres.packinglist.propuestas.persistence.EstadoPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIa;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
 import com.puntotres.packinglist.propuestas.tipo.AvisoPropuesta;
@@ -153,25 +154,66 @@ public class CanalCorreo {
             return;
         }
         Partes partes = SeparadorReenvio.separar(correo.cuerpo(), correo.cuerpoPropio());
+        boolean nuevo = !partes.fiable() && esCorreoNuevo(correo);
+        if (nuevo) {
+            // No es un reenvío: lo ha escrito entero quien lo manda, y es a la vez su indicación y lo que hay que leer.
+            String suyo = correo.cuerpo().strip();
+            partes = new Partes(suyo, suyo, true);
+        }
         String instruccion = partes.instruccion();
         String tipoPedido = null;
+        boolean directa = false;
         if (partes.fiable()) {
-            Optional<TipoPropuesta> porPalabra = tipos.porPalabraClave(PalabraClave.primeraLinea(instruccion));
+            // La frase de envío directo se mira antes: quien escribe «orden directa» no quiere una propuesta. Solo
+            // vale aquí, en lo que se sabe que ha escrito la persona: en el material reenviado no manda nada.
+            String primera = PalabraClave.primeraLinea(instruccion);
+            Optional<TipoPropuesta> pideDirecto = tipos.porPalabraClaveDirecta(primera);
+            Optional<TipoPropuesta> porPalabra = pideDirecto.isPresent() ? pideDirecto
+                    : tipos.porPalabraClave(primera);
             if (porPalabra.isPresent()) {
                 tipoPedido = porPalabra.get().clave();
                 instruccion = PalabraClave.resto(instruccion);
+                directa = pideDirecto.isPresent();
             }
         }
         try {
             propuestas.recibir(new NuevaEntrada(CanalEntrada.CORREO,
                     correo.idMensaje() == null || correo.idMensaje().isBlank() ? correo.id() : correo.idMensaje(),
-                    remitente.get().getNombre(), para, correo.asunto(), partes.material(), instruccion, tipoPedido,
-                    ficheros.adjuntos()));
+                    remitente.get().getNombre(), para, correo.asunto(),
+                    // En un correo nuevo, sin la línea de la palabra clave: no es material, es cómo se pidió.
+                    nuevo ? instruccion : partes.material(), instruccion, tipoPedido,
+                    ficheros.adjuntos(), remitente.get().getId(), directa));
         } catch (IllegalArgumentException noSeAdmite) {
             noRecibido(correo, para, noSeAdmite.getMessage());
             return;
         }
         buzon.mover(correo.id(), Carpeta.PROCESADOS);
+    }
+
+    /** Lo que los programas de correo ponen delante del asunto al reenviar o contestar, en los idiomas de la casa. */
+    private static final java.util.regex.Pattern PREFIJO_DE_REENVIO = java.util.regex.Pattern.compile(
+            "^\\s*(fwd?|rv|re|res|tr|wg|aw|enc|i|r|rif|doorst|vs)\\s*:", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Si el correo es <b>nuevo</b>, escrito entero por quien lo manda, y no un
+     * reenvío cuyo formato no se ha reconocido. Una orden al taller no tiene
+     * nada que reenviar: lo natural es escribirla en un correo nuevo, y ahí la
+     * primera línea sí es de la persona. Tienen que cumplirse las tres cosas:
+     * el asunto no lleva prefijo de reenvío ni de respuesta, Microsoft da un
+     * cuerpo propio de este mensaje, y ese cuerpo propio es el cuerpo entero
+     * (no hay nada citado debajo). Si falla una, se trata como hasta ahora:
+     * nada de lo que hay se toma por indicación de la persona.
+     */
+    private static boolean esCorreoNuevo(CorreoRecibido correo) {
+        if (correo.asunto() != null && PREFIJO_DE_REENVIO.matcher(correo.asunto()).find()) {
+            return false;
+        }
+        String propio = compacto(correo.cuerpoPropio());
+        return !propio.isEmpty() && propio.equals(compacto(correo.cuerpo()));
+    }
+
+    private static String compacto(String texto) {
+        return texto == null ? "" : texto.replaceAll("\\s+", " ").strip();
     }
 
     /**
@@ -229,6 +271,15 @@ public class CanalCorreo {
             return texto.toString();
         }
         List<PropuestaIa> suyas = lasPropuestas.findByEntradaIdOrderById(entrada.getId());
+        if (!suyas.isEmpty() && suyas.stream().allMatch(propuesta -> propuesta.getEstado()
+                == EstadoPropuesta.ACEPTADA)) {
+            // El envío directo: no hay nada pendiente de aceptar, y hay que decir que YA está hecho.
+            texto.append("He recibido «").append(asunto).append("» y lo he enviado directamente, sin pasar por la "
+                    + "bandeja:\n\n");
+            suyas.forEach(propuesta -> texto.append("- ").append(propuesta.getTitulo()).append('\n'));
+            texto.append("\nYa está hecho: no hay nada que aceptar.");
+            return texto.toString();
+        }
         texto.append("He recibido «").append(asunto).append("». Esto es lo que he entendido:\n\n");
         for (PropuestaIa propuesta : suyas) {
             String tipo = tipos.porClave(propuesta.getTipo()).map(TipoPropuesta::nombre).orElse("Sin clasificar");

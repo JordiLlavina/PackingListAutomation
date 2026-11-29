@@ -11,6 +11,7 @@ import ShellDespacho from './despacho/Shell';
 import BandejaDespacho from './despacho/Bandeja';
 import EtiquetasPatrones from './despacho/EtiquetasPatrones';
 import ModelosDespacho from './despacho/Modelos';
+import PropuestasDespacho from './despacho/Propuestas';
 import ColaDespacho from './despacho/Cola';
 import ReportesDespacho from './despacho/Reportes';
 import VerModificacion from './despacho/VerModificacion';
@@ -96,6 +97,8 @@ function rutasDespacho(esAdmin: boolean): RouteObject[] {
         { path: 'modelos/:id?', element: <ModelosDespacho /> },
         // Una modificación de solo lectura, desde el historial de un modelo.
         { path: 'modificaciones/:id', element: <VerModificacion /> },
+        // Las propuestas de la IA (prototipo, modelo nuevo, orden al taller): con el id se abre su detalle a la derecha.
+        { path: 'propuestas/:id?', element: <PropuestasDespacho /> },
         // Solo el admin: a cualquier otro rol la dirección le devuelve a la bandeja.
         { path: 'admin', element: esAdmin ? <AdminDespacho /> : <Navigate to="/bandeja" replace /> },
         { path: '*', element: <Navigate to="/" replace /> },

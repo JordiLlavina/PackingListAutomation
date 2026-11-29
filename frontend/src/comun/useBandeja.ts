@@ -38,6 +38,19 @@ export function ProveedorBandeja({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  useSondeo(recargar);
+
+  const valor = useMemo(() => ({ resumen, recargar }), [resumen, recargar]);
+  return createElement(Contexto.Provider, { value: valor }, children);
+}
+
+/**
+ * El sondeo en sí, aparte para que el contador de propuestas de la IA
+ * (usePropuestas) pregunte con las mismas reglas: `recargar` ya, cada 20 s
+ * mientras la app está a la vista y al volver a estarlo; escondida, nada.
+ * `recargar` tiene que ser estable (useCallback) o el reloj se rearma a cada pintado.
+ */
+export function useSondeo(recargar: () => void) {
   useEffect(() => {
     let reloj: ReturnType<typeof setInterval> | null = null;
     const parar = () => {
@@ -63,9 +76,6 @@ export function ProveedorBandeja({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', alEnfocar);
     };
   }, [recargar]);
-
-  const valor = useMemo(() => ({ resumen, recargar }), [resumen, recargar]);
-  return createElement(Contexto.Provider, { value: valor }, children);
 }
 
 function mismoResumen(a: ResumenBandeja, b: ResumenBandeja): boolean {

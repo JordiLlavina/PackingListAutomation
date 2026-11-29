@@ -10,11 +10,17 @@
 
 export class ErrorApi extends Error {
   estado: number;
+  /**
+   * El JSON del error entero, por si dice algo más que el mensaje (el 409 de
+   * aceptar una propuesta trae `recargar: true`); null si no venía JSON.
+   */
+  cuerpo: unknown;
 
-  constructor(estado: number, mensaje: string) {
+  constructor(estado: number, mensaje: string, cuerpo: unknown = null) {
     super(mensaje);
     this.name = 'ErrorApi';
     this.estado = estado;
+    this.cuerpo = cuerpo;
   }
 }
 
@@ -28,16 +34,18 @@ function cookie(nombre: string): string | null {
   return null;
 }
 
-async function mensajeDe(respuesta: Response): Promise<string> {
+/** El mensaje del error y, si vino en JSON, el cuerpo entero. */
+async function errorDe(respuesta: Response): Promise<{ mensaje: string; cuerpo: unknown }> {
+  let cuerpo: unknown = null;
   try {
-    const cuerpo: unknown = await respuesta.json();
+    cuerpo = await respuesta.json();
     if (cuerpo && typeof cuerpo === 'object' && 'mensaje' in cuerpo && typeof cuerpo.mensaje === 'string') {
-      return cuerpo.mensaje;
+      return { mensaje: cuerpo.mensaje, cuerpo };
     }
   } catch {
     // Sin JSON (un proxy, un 502): se dice lo que se sabe.
   }
-  return `Error ${respuesta.status} del servidor`;
+  return { mensaje: `Error ${respuesta.status} del servidor`, cuerpo };
 }
 
 export async function api<T>(ruta: string, init: RequestInit = {}): Promise<T> {
@@ -60,9 +68,9 @@ export async function api<T>(ruta: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!respuesta.ok) {
-    const mensaje = await mensajeDe(respuesta);
+    const { mensaje, cuerpo } = await errorDe(respuesta);
     if (respuesta.status === 401) window.dispatchEvent(new Event(SESION_CADUCADA));
-    throw new ErrorApi(respuesta.status, mensaje);
+    throw new ErrorApi(respuesta.status, mensaje, cuerpo);
   }
   if (respuesta.status === 204) return undefined as T;
   const tipo = respuesta.headers.get('Content-Type') ?? '';

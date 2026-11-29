@@ -60,6 +60,8 @@ import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
 import com.puntotres.packinglist.propuestas.persistence.ResumenDocumento;
 import com.puntotres.packinglist.propuestas.tipo.Casado;
 import com.puntotres.packinglist.propuestas.tipo.ContextoEntrada;
+import com.puntotres.packinglist.propuestas.tipo.Directo;
+import com.puntotres.packinglist.propuestas.tipo.QuienAcepta;
 import com.puntotres.packinglist.propuestas.tipo.TipoPropuesta;
 
 /**
@@ -251,7 +253,7 @@ public class ProcesadorEntradas {
 
     /** Lo de una entrada que hace falta fuera de la transacción. */
     private record Trabajo(Long id, String asunto, String texto, String instruccion, String tipoPedido,
-                           String solicitante, int intentos, List<DocumentoEntrada> documentos) {
+                           String solicitante, int intentos, List<DocumentoEntrada> documentos, boolean directa) {
     }
 
     /** Una propuesta por guardar. */
@@ -267,9 +269,21 @@ public class ProcesadorEntradas {
         if (trabajo == null) {
             return false;
         }
+        String porQueNoDirecta = null;
+        if (trabajo.directa()) {
+            porQueNoDirecta = intentarDirecta(id);
+            if (porQueNoDirecta == null) {
+                return true;
+            }
+        }
         List<LlamadaIa> hechas = new ArrayList<>();
         try {
-            Resultado resultado = leer(trabajo, hechas);
+            Resultado leido = leer(trabajo, hechas);
+            if (porQueNoDirecta != null) {
+                leido.avisos().add(0, "No se ha enviado directamente: " + porQueNoDirecta
+                        + ". Queda aquí como propuesta, para revisarla y aceptarla.");
+            }
+            Resultado resultado = leido;
             transaccion.executeWithoutResult(estado -> guardar(id, resultado, hechas));
         } catch (LecturaFallida fallo) {
             boolean definitivo = !fallo.reintentable() || trabajo.intentos() >= MAX_INTENTOS;
@@ -279,6 +293,55 @@ public class ProcesadorEntradas {
             return definitivo;
         }
         return true;
+    }
+
+    /**
+     * El envío directo: sin IA y sin bandeja. Lo decide y lo hace el tipo
+     * ({@link TipoPropuesta#directo}); aquí solo se guarda lo que queda en el
+     * historial —una propuesta ya aceptada, a nombre de quien la mandó— o se
+     * devuelve por qué no ha podido ser, y entonces la entrada sigue el camino
+     * de todas. Se intenta <b>una sola vez</b> ({@link #empezar} ya le ha
+     * quitado la marca): un reintento posterior no la manda cuando a la
+     * persona ya se le ha dicho que quedaba como propuesta.
+     *
+     * @return null si se ha enviado; si no, el motivo
+     */
+    private String intentarDirecta(Long id) {
+        try {
+            return transaccion.execute(estado -> enviarDirecta(id));
+        } catch (IllegalArgumentException | IllegalStateException | java.util.NoSuchElementException rechazo) {
+            // El tipo, o el servicio al que llama, no lo admite: la transacción ya está deshecha.
+            return mensajeLimpio(rechazo.getMessage());
+        } catch (RuntimeException inesperado) {
+            LOG.error("Ha fallado el envío directo de la entrada {}", id, inesperado);
+            return "ha fallado el envío (error inesperado)";
+        }
+    }
+
+    private String enviarDirecta(Long id) {
+        EntradaPropuesta entrada = entradas.findById(id).orElse(null);
+        TipoPropuesta tipo = entrada == null ? null : tipos.porClave(entrada.getTipoPedido()).orElse(null);
+        if (tipo == null || entrada.getSolicitanteId() == null) {
+            return "no se sabe quién la manda o de qué tipo es";
+        }
+        List<DocumentoEntrada> suyos = documentos.findByEntradaIdOrderById(id);
+        Directo directo = tipo.directo(new ContextoEntrada(entrada.getInstruccion(), entrada.getSolicitanteNombre()),
+                suyos, new QuienAcepta(entrada.getSolicitanteId(), entrada.getSolicitanteNombre()));
+        if (!directo.enviado()) {
+            return mensajeLimpio(directo.motivo());
+        }
+        String datos = json(directo.datos());
+        PropuestaIa propuesta = propuestas.save(new PropuestaIa(id, tipo.clave(), directo.titulo(), datos, "[]"));
+        propuesta.aceptar(directo.resultado(), datos, entrada.getSolicitanteId());
+        suyos.forEach(documento -> enlaces.save(new PropuestaDocumento(propuesta.getId(), documento.getId())));
+        entrada.leidaSinIa(null);
+        return null;
+    }
+
+    /** Un motivo que va en mitad de una frase: sin el punto final y con algo que decir aunque venga vacío. */
+    private static String mensajeLimpio(String mensaje) {
+        String texto = mensaje == null || mensaje.isBlank() ? "no ha sido posible" : mensaje.strip();
+        return texto.endsWith(".") ? texto.substring(0, texto.length() - 1) : texto;
     }
 
     /** Dice a quien escuche (el canal de correo) que la entrada ha terminado. Un fallo de quien escucha no para el hilo. */
@@ -298,9 +361,14 @@ public class ProcesadorEntradas {
             return null;
         }
         entrada.empezarLectura();
+        // El envío directo se intenta UNA vez, acabe como acabe: la marca se quita aquí, al empezar, y no al
+        // terminar. Si el intento muere a medias (el programa se cae, se acaba la memoria), la entrada queda en
+        // error como cualquier otra y un «Reintentar» posterior la lee como propuesta, no la manda por su cuenta.
+        boolean directa = entrada.isDirecta();
+        entrada.yaNoEsDirecta();
         return new Trabajo(id, entrada.getAsunto(), entrada.getTexto(), entrada.getInstruccion(),
                 entrada.getTipoPedido(), entrada.getSolicitanteNombre(), entrada.getIntentos(),
-                documentos.findByEntradaIdOrderById(id));
+                documentos.findByEntradaIdOrderById(id), directa);
     }
 
     private Resultado leer(Trabajo trabajo, List<LlamadaIa> hechas) {
@@ -452,7 +520,7 @@ public class ProcesadorEntradas {
         return new DocumentoParaIa(indice, documento.getNombre(), "image/jpeg", jpeg);
     }
 
-    static boolean esPdf(DocumentoEntrada documento) {
+    public static boolean esPdf(DocumentoEntrada documento) {
         byte[] bytes = documento.getContenido();
         boolean cabecera = bytes != null && bytes.length > 4 && bytes[0] == '%' && bytes[1] == 'P'
                 && bytes[2] == 'D' && bytes[3] == 'F';
@@ -460,7 +528,7 @@ public class ProcesadorEntradas {
                 || documento.getNombre().toLowerCase(Locale.ROOT).endsWith(".pdf");
     }
 
-    static boolean esImagen(DocumentoEntrada documento) {
+    public static boolean esImagen(DocumentoEntrada documento) {
         String nombre = documento.getNombre().toLowerCase(Locale.ROOT);
         return documento.getMime().toLowerCase(Locale.ROOT).startsWith("image/")
                 || nombre.matches(".*\\.(jpe?g|png|gif|webp|bmp|heic|heif)$");

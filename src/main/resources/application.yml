@@ -353,3 +353,10 @@ propuestas:
   # los nuevos en la pantalla de ajustes. Solo avisa: no activa ninguno.
   modelos-nuevos:
     activo: true
+
+  # El MCP para sesiones de Claude (POST /mcp): buscar modelos y pieles y
+  # proponer altas desde una conversación. Se entra con un token por usuario y
+  # PC, que crea el admin en la pestaña «Usuarios» de /app. Solo se llega
+  # desde la red local, como al resto del programa. Con activo: false, 404.
+  mcp:
+    activo: true

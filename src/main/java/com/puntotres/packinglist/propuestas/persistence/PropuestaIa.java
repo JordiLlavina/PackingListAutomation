@@ -150,17 +150,21 @@ public class PropuestaIa {
         this.avisos = avisos;
     }
 
-    public void aceptar(String resultado, String datos) {
+    /** @param por el usuario de la app de modelos que acepta; null desde la pantalla del menú, que no tiene login */
+    public void aceptar(String resultado, String datos, Long por) {
         this.estado = EstadoPropuesta.ACEPTADA;
         this.resultado = resultado;
         this.datos = datos;
         this.resueltaEn = LocalDateTime.now();
+        this.resueltaPor = por;
     }
 
-    public void descartar(String motivo) {
+    /** @param por quien descarta, si se sabe */
+    public void descartar(String motivo, Long por) {
         this.estado = EstadoPropuesta.DESCARTADA;
         this.motivoDescarte = motivo;
         this.resueltaEn = LocalDateTime.now();
+        this.resueltaPor = por;
     }
 
     private static String recortar(String titulo) {

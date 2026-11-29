@@ -24,8 +24,14 @@ public class TiposPropuesta {
 
     private final Map<String, TipoPropuesta> porClave = new LinkedHashMap<>();
     private final Map<String, TipoPropuesta> porPalabra = new HashMap<>();
+    private final Map<String, TipoPropuesta> porPalabraDirecta = new HashMap<>();
 
     public TiposPropuesta(List<TipoPropuesta> tipos) {
+        registrarClaves(tipos);
+        registrarDirectas(tipos);
+    }
+
+    private void registrarClaves(List<TipoPropuesta> tipos) {
         for (TipoPropuesta tipo : tipos) {
             if (porClave.putIfAbsent(tipo.clave(), tipo) != null) {
                 throw new IllegalStateException("Hay dos tipos de propuesta con la clave " + tipo.clave());
@@ -39,6 +45,35 @@ public class TiposPropuesta {
                 }
             }
         }
+    }
+
+    /**
+     * Las frases de envío directo, después de conocer todas las palabras clave: una que fuera también palabra
+     * clave normal mandaría sin querer, así que no pueden coincidir.
+     */
+    private void registrarDirectas(List<TipoPropuesta> tipos) {
+        for (TipoPropuesta tipo : tipos) {
+            for (String palabra : tipo.palabrasClaveDirectas()) {
+                String normalizada = PalabraClave.normalizar(palabra);
+                if (normalizada.isEmpty()) {
+                    continue;
+                }
+                TipoPropuesta otro = porPalabraDirecta.putIfAbsent(normalizada, tipo);
+                if (porPalabra.containsKey(normalizada) || (otro != null && otro != tipo)) {
+                    throw new IllegalStateException("La frase de envío directo «" + palabra
+                            + "» ya es una palabra clave");
+                }
+            }
+        }
+    }
+
+    /**
+     * El tipo cuya frase de <b>envío directo</b> ES esa línea. Se mira antes que la palabra clave normal: quien
+     * escribe «orden directa» no quiere una propuesta.
+     */
+    public Optional<TipoPropuesta> porPalabraClaveDirecta(String linea) {
+        String normalizada = PalabraClave.normalizar(linea);
+        return normalizada.isEmpty() ? Optional.empty() : Optional.ofNullable(porPalabraDirecta.get(normalizada));
     }
 
     /** Todos, en el orden en que los da el contenedor. */

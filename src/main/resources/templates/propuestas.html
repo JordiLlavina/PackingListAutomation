@@ -17,7 +17,11 @@
             <a th:href="@{/propuestas(ver='descartadas')}" th:classappend="${ver == 'descartadas'} ? 'activo'">Descartadas</a>
             <a th:href="@{/propuestas(ver='todas')}" th:classappend="${ver == 'todas'} ? 'activo'">Todas</a>
         </nav>
-        <a class="boton secundario" th:href="@{/propuestas/ajustes}">Ajustes de la IA</a>
+        <!-- Un enlace con su rueda, sin forma de botón (decisión del usuario): es
+             un sitio al que se va de tarde en tarde, no una acción de la bandeja. -->
+        <a class="enlace-ajustes" th:href="@{/propuestas/ajustes}"><svg viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+                aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4z"/></svg>Ajustes de la IA</a>
     </div>
 
     <!-- El canal de fichero: soltar o elegir, decir el tipo si se sabe y, si
@@ -66,7 +70,9 @@
             <span class="texto-tenue">
                 <th:block th:if="${entrada.canal.name() == 'CORREO'}"
                           th:text="|Correo de ${entrada.solicitanteNombre ?: entrada.solicitanteCorreo}|">Correo de Marta</th:block>
-                <th:block th:unless="${entrada.canal.name() == 'CORREO'}">Fichero subido</th:block>
+                <th:block th:if="${entrada.canal.name() == 'CLAUDE'}"
+                          th:text="|Desde Claude · ${entrada.solicitanteNombre ?: 'sin nombre'}|">Desde Claude</th:block>
+                <th:block th:if="${entrada.canal.name() == 'FICHERO'}">Fichero subido</th:block>
                 · <span th:text="${#temporals.format(entrada.recibida, 'dd/MM/yyyy HH:mm')}">28/11/2026 10:31</span>
                 <th:block th:unless="${#lists.isEmpty(vista.documentos)}"
                           th:text="| · ${#lists.size(vista.documentos)} ${#lists.size(vista.documentos) == 1 ? 'fichero' : 'ficheros'}|"></th:block>

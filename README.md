@@ -273,6 +273,18 @@ La app de modelos y modificaciones (bloque `modelos` del yml: tipos de cambio, d
 
 Solo se acepta el correo de un usuario **activo de despacho o admin** de la app de modelos, y por la dirección que tenga puesta en la pestaña «Usuarios» de `/app/`: quien vaya a reenviar tiene que estar dado de alta allí con su correo.
 
+**Qué se puede proponer.** Cuatro cosas: una **ficha de piel** (se acepta en `/propuestas`), y un **prototipo**, un **modelo nuevo** y una **orden a Bachir**, que se aceptan en la pestaña «Propuestas» de la app de modelos (`/app`), con usuario, porque quedan a nombre de alguien. Al reenviar un correo, la primera línea de lo que escribas encima fija el tipo sin preguntar a la IA: `piel`, `prototipo`, `modelo nuevo`, `orden a bachir`. La bandeja se abre desde la estrella de arriba a la derecha del menú, que lleva en rojo cuántas esperan.
+
+**Orden directa a Bachir.** Si la primera línea de un correo nuevo, o de lo que escribas encima de un reenvío, es `orden directa` (o `orden directa a bachir`, `directa a bachir`, `directo a bachir`), la orden **se envía sin pasar por la bandeja**: sin IA, con tu texto tal cual, al final de la cola del taller y nunca como urgente. Solo vale por correo de un usuario de despacho, y solo si en el texto aparece la **referencia** de **un modelo y solo uno** (`Cambiar la cremallera del ULL027 por una dorada`; vale también `ULL027.AL0103`). Un prototipo que solo tiene nombre (`PROTO A`) no se identifica así: su orden queda como propuesta. Si no se puede (no nombra ningún modelo, nombra dos…), no se pierde: queda como propuesta y el correo de respuesta dice por qué.
+
+**Claude en un PC (MCP).** Una sesión de Claude Code de un PC de la oficina puede buscar modelos y pieles y **proponer** altas hablando con el programa; al confirmarlo tú en la conversación, la propuesta se acepta a tu nombre. El admin crea un token por persona y PC en `/app` → «Usuarios» → «Claude en un PC» (se enseña una sola vez) y en ese PC se ejecuta el comando que da la pantalla:
+
+```bash
+claude mcp add --transport http puntotres http://<servidor>:8080/mcp --header "Authorization: Bearer <token>"
+```
+
+Solo funciona desde la red local, no gasta API (quien lee es la propia sesión de Claude) y no viajan ficheros: el PDF se añade después desde la ficha. Se apaga con `propuestas.mcp.activo: false`. **No se ha probado todavía con un Claude de verdad**: la primera conexión hay que mirarla.
+
 **Añadir un modelo de IA** a los que se pueden elegir en `/propuestas/ajustes` es una entrada más en `propuestas.modelos` (id de la API, nombre y precio en dólares por millón de tokens de entrada y de salida) y reiniciar; antes de elegirlo conviene pasarlo por «Probar modelos» en esa misma pantalla, porque un modelo nuevo puede no aceptar la petición que hace el programa. Los precios de ese bloque son los de noviembre de 2026 y hay que actualizarlos cuando cambien: de ellos sale el coste que enseña la pantalla.
 
 Si la aplicación corre desde un `.jar` en otro ordenador, estos ajustes se pueden cambiar sin recompilar con un `application.yml` junto al jar: ver [Distribuir la aplicación](#distribuir-la-aplicación-un-jar-para-otro-ordenador).

@@ -4,6 +4,7 @@ import static com.puntotres.packinglist.propuestas.DoblesPropuestas.pdf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -110,14 +111,24 @@ class PropuestasControllerTest {
     // --- La bandeja ---
 
     @Test
-    void elMenuTieneLaTarjetaConLoQueHayPendiente() throws Exception {
+    void elMenuLlevaLaEstrellaArribaALaDerechaConLoQueHayPendiente() throws Exception {
         unaPropuestaDePiel("Propweb Menu", "Napa Menu", "");
 
-        mvc.perform(get("/menu"))
-                .andExpect(content().string(containsString("<a class=\"tarjeta menu-tarjeta\" href=\"/propuestas\">")))
-                .andExpect(content().string(containsString("Propuestas de la IA")))
-                .andExpect(content().string(containsString("class=\"menu-contador\"")))
-                .andExpect(content().string(containsString("pendientes de revisar")));
+        String menu = mvc.perform(get("/menu")).andReturn().getResponse().getContentAsString();
+
+        assertTrue(menu.contains("<a class=\"estrella-propuestas\" href=\"/propuestas\""), "la estrella lleva a la bandeja");
+        assertTrue(menu.contains("class=\"estrella-contador\""), "con el número de lo pendiente encima");
+        assertTrue(menu.contains("pendientes de revisar"));
+        assertTrue(menu.indexOf("estrella-propuestas") < menu.indexOf("</header>"), "va en la cabecera, no entre las tarjetas");
+        assertFalse(menu.contains("menu-tarjeta\" href=\"/propuestas\""), "ya no es una casilla del menú");
+    }
+
+    @Test
+    void losAjustesDeLaIaSonUnEnlaceConSuIconoYNoUnBoton() throws Exception {
+        String bandeja = mvc.perform(get("/propuestas")).andReturn().getResponse().getContentAsString();
+
+        assertTrue(bandeja.contains("<a class=\"enlace-ajustes\" href=\"/propuestas/ajustes\">"), bandeja);
+        assertFalse(bandeja.contains("class=\"boton secundario\" href=\"/propuestas/ajustes\""));
     }
 
     @Test
@@ -424,6 +435,36 @@ class PropuestasControllerTest {
                 .andExpect(jsonPath("$.enlace").value("/biblioteca-pieles/" + ficha));
         assertEquals(1.2, biblioteca.ficha(ficha).orElseThrow().getGruesoMinMm(), 1e-9, "el hueco se ha rellenado");
         assertTrue(biblioteca.proveedorLlamado("Propweb Toscana SRL").isEmpty(), "y no se ha creado el duplicado");
+    }
+
+    // --- Los tipos de la app de modelos, vistos desde el menú ---
+
+    @Test
+    void unTipoDeLaAppSeVeEnElMenuPeroSeAceptaEnLaApp() throws Exception {
+        ObjectNode elemento = mapper.createObjectNode();
+        elemento.putArray("documentos");
+        elemento.put("cliente", "AMI").put("referencia", "PROPWEB-APP-1").put("nombrePrototipo", "")
+                .put("nombre", "Bolso del menú").put("temporada", "").put("tipoArticulo", "").put("piel", "Napa")
+                .put("color", "").put("comentarios", "");
+        elemento.putArray("avisos");
+        Long id = servicio.proponer("MODELO_NUEVO", elemento,
+                new com.puntotres.packinglist.propuestas.tipo.QuienAcepta(null, "Marta"), "Propweb app");
+
+        String detalle = mvc.perform(get("/propuestas/" + id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(detalle.contains("PROPWEB-APP-1") && detalle.contains("Bolso del menú") && detalle.contains("Napa"),
+                "lo leído se enseña, para saber de qué va sin salir de la bandeja");
+        assertTrue(detalle.contains("href=\"/app/propuestas/" + id + "\""), "con el enlace a donde se acepta");
+        assertTrue(detalle.contains("Desde Claude") && !detalle.contains("Fichero subido"),
+                "y dice de dónde vino: no es un fichero que alguien haya soltado");
+        assertFalse(detalle.contains("id=\"aceptarPropuesta\""), "aquí no hay botón de aceptar: no se sabe quién es");
+
+        mvc.perform(post("/propuestas/" + id + "/aceptar").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje", containsString("app de modelos")));
+        assertEquals(EstadoPropuesta.PENDIENTE, propuestas.findById(id).orElseThrow().getEstado(),
+                "y saltándose la pantalla tampoco se acepta");
     }
 
     // --- Ayudas ---

@@ -36,7 +36,11 @@ import com.puntotres.packinglist.propuestas.persistence.PropuestaIa;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
 import com.puntotres.packinglist.propuestas.persistence.ResumenDocumento;
 import com.puntotres.packinglist.propuestas.tipo.AvisoPropuesta;
+import com.puntotres.packinglist.propuestas.tipo.Casado;
+import com.puntotres.packinglist.propuestas.tipo.ContextoAceptar;
+import com.puntotres.packinglist.propuestas.tipo.ContextoEntrada;
 import com.puntotres.packinglist.propuestas.tipo.FotoElegida;
+import com.puntotres.packinglist.propuestas.tipo.QuienAcepta;
 import com.puntotres.packinglist.propuestas.tipo.TipoPropuesta;
 
 /**
@@ -86,10 +90,21 @@ public class Propuestas {
      * @param texto       el cuerpo del correo (material a leer), o null
      * @param instruccion lo que la persona escribió: una indicación suya, no material
      * @param tipoPedido  la clave del tipo fijado por palabra clave o desplegable; null si decide la IA
+     * @param solicitanteId el usuario de la app de modelos que la manda, si se sabe quién es (el remitente
+     *                      validado de un correo); null desde la pantalla del menú
+     * @param directa     pidió con su frase clave el envío directo, sin pasar por la bandeja
      */
     public record NuevaEntrada(CanalEntrada canal, String idMensaje, String solicitanteNombre,
                                String solicitanteCorreo, String asunto, String texto, String instruccion,
-                               String tipoPedido, List<Adjunto> adjuntos) {
+                               String tipoPedido, List<Adjunto> adjuntos, Long solicitanteId, boolean directa) {
+
+        /** De nadie conocido y sin envío directo: la entrada de siempre. */
+        public NuevaEntrada(CanalEntrada canal, String idMensaje, String solicitanteNombre,
+                            String solicitanteCorreo, String asunto, String texto, String instruccion,
+                            String tipoPedido, List<Adjunto> adjuntos) {
+            this(canal, idMensaje, solicitanteNombre, solicitanteCorreo, asunto, texto, instruccion, tipoPedido,
+                    adjuntos, null, false);
+        }
     }
 
     /** Qué enseña la lista. */
@@ -200,11 +215,15 @@ public class Propuestas {
             throw new IllegalArgumentException("No hay nada que leer: ni texto ni ficheros.");
         }
         String tipoPedido = tipos.porClave(nueva.tipoPedido()).map(TipoPropuesta::clave).orElse(null);
-        EntradaPropuesta entrada = entradas.save(new EntradaPropuesta(nueva.canal(), idMensaje,
+        EntradaPropuesta nuevaEntrada = new EntradaPropuesta(nueva.canal(), idMensaje,
                 recortado(nueva.solicitanteNombre(), LARGO_PERSONA),
                 recortado(nueva.solicitanteCorreo(), LARGO_PERSONA), recortado(nueva.asunto(), LARGO_ASUNTO),
                 blanco(nueva.texto()) ? null : nueva.texto().strip(),
-                blanco(nueva.instruccion()) ? null : nueva.instruccion().strip(), tipoPedido));
+                blanco(nueva.instruccion()) ? null : nueva.instruccion().strip(), tipoPedido);
+        // Directa solo con un tipo fijado y alguien conocido a nombre de quien enviar: si falta algo, es una más.
+        nuevaEntrada.deParteDe(nueva.solicitanteId(),
+                nueva.directa() && tipoPedido != null && nueva.solicitanteId() != null);
+        EntradaPropuesta entrada = entradas.save(nuevaEntrada);
         for (Adjunto adjunto : adjuntos) {
             documentos.save(new DocumentoEntrada(entrada.getId(), recortado(soloNombre(adjunto.nombre()),
                     LARGO_NOMBRE), recortado(adjunto.mime(), LARGO_MIME), adjunto.bytes()));
@@ -273,6 +292,86 @@ public class Propuestas {
         return propuestas.countByEstado(EstadoPropuesta.PENDIENTE) + entradas.enErrorSinPropuestaPendiente();
     }
 
+    // --- La vista de /app: solo los tipos que se aceptan con usuario ---
+
+    /** Una propuesta de un tipo de la app de modelos, con la entrada de la que salió. */
+    public record DeLaApp(PropuestaVista vista, EntradaPropuesta entrada) {
+    }
+
+    /** Las pendientes de los tipos de la app de modelos, la más reciente primero. */
+    @Transactional(readOnly = true)
+    public List<DeLaApp> pendientesDeLaApp() {
+        List<String> claves = clavesDeLaApp();
+        return claves.isEmpty() ? List.of()
+                : conSuEntrada(propuestas.findByTipoInAndEstadoOrderByIdDesc(claves, EstadoPropuesta.PENDIENTE));
+    }
+
+    /** Las últimas ya aceptadas o descartadas de esos tipos (también las enviadas directas). */
+    @Transactional(readOnly = true)
+    public List<DeLaApp> resueltasDeLaApp(int cuantas) {
+        List<String> claves = clavesDeLaApp();
+        return claves.isEmpty() ? List.of()
+                : conSuEntrada(propuestas.findByTipoInAndEstadoNotOrderByResueltaEnDesc(claves,
+                        EstadoPropuesta.PENDIENTE, PageRequest.of(0, cuantas)));
+    }
+
+    /** Cuántas esperan al despacho en {@code /app}: el número de su pestaña. */
+    public long cuantasPendientesDeLaApp() {
+        List<String> claves = clavesDeLaApp();
+        return claves.isEmpty() ? 0 : propuestas.countByTipoInAndEstado(claves, EstadoPropuesta.PENDIENTE);
+    }
+
+    private List<String> clavesDeLaApp() {
+        return tipos.todos().stream().filter(TipoPropuesta::exigeUsuario).map(TipoPropuesta::clave).toList();
+    }
+
+    private List<DeLaApp> conSuEntrada(List<PropuestaIa> lasPropuestas) {
+        Map<Long, EntradaPropuesta> susEntradas = new LinkedHashMap<>();
+        entradas.findAllById(lasPropuestas.stream().map(PropuestaIa::getEntradaId).collect(Collectors.toSet()))
+                .forEach(entrada -> susEntradas.put(entrada.getId(), entrada));
+        return lasPropuestas.stream()
+                .filter(propuesta -> susEntradas.containsKey(propuesta.getEntradaId()))
+                .map(propuesta -> new DeLaApp(vista(propuesta), susEntradas.get(propuesta.getEntradaId())))
+                .toList();
+    }
+
+    // --- Proponer desde una sesión de Claude (MCP) ---
+
+    /**
+     * Una propuesta que llega ya leída: quien ha leído es la sesión de Claude
+     * de un usuario, así que aquí no se llama a la API ni se pasa por el hilo
+     * de las propuestas. Java casa igual que siempre ({@link TipoPropuesta#casar})
+     * y la propuesta queda <b>pendiente</b>: proponer no es aceptar.
+     *
+     * @param elemento lo leído, con la forma de un elemento del esquema del tipo
+     * @return el id de la propuesta
+     * @throws IllegalArgumentException si ese tipo no existe
+     */
+    @Transactional
+    public Long proponer(String claveTipo, JsonNode elemento, QuienAcepta quien, String asunto) {
+        TipoPropuesta tipo = tipos.porClave(claveTipo)
+                .orElseThrow(() -> new IllegalArgumentException("No hay ningún tipo de propuesta " + claveTipo + "."));
+        EntradaPropuesta nueva = new EntradaPropuesta(CanalEntrada.CLAUDE, null,
+                recortado(quien.nombre(), LARGO_PERSONA), null, recortado(asunto, LARGO_ASUNTO), null, null,
+                tipo.clave());
+        nueva.deParteDe(quien.usuarioId(), false);
+        nueva.leidaSinIa(null);
+        EntradaPropuesta entrada = entradas.save(nueva);
+        Casado casado = tipo.casar(elemento, new ContextoEntrada(null, quien.nombre()));
+        return propuestas.save(new PropuestaIa(entrada.getId(), tipo.clave(), casado.titulo(),
+                json(casado.datos()), json(casado.avisos()))).getId();
+    }
+
+    /** Si esa propuesta la creó ese usuario desde una sesión de Claude: las únicas que Claude puede aceptar o descartar. */
+    @Transactional(readOnly = true)
+    public boolean esDeClaudeDe(Long propuestaId, QuienAcepta quien) {
+        return propuestas.findById(propuestaId)
+                .flatMap(propuesta -> entradas.findById(propuesta.getEntradaId()))
+                .filter(entrada -> entrada.getCanal() == CanalEntrada.CLAUDE && quien != null
+                        && quien.usuarioId() != null && quien.usuarioId().equals(entrada.getSolicitanteId()))
+                .isPresent();
+    }
+
     /** Las entradas que se están leyendo o esperan su turno: mientras haya alguna, la pantalla se refresca sola. */
     public List<Long> leyendo() {
         return entradas.idsEnEstado(List.of(EstadoEntrada.PENDIENTE, EstadoEntrada.LEYENDO));
@@ -332,6 +431,16 @@ public class Propuestas {
      */
     @Transactional
     public String aceptar(Long id, ObjectNode datos, List<FotoElegida> fotos) {
+        return aceptar(id, datos, fotos, ContextoAceptar.SIN_USUARIO);
+    }
+
+    /**
+     * Acepta sabiendo quién lo hace (la sesión de {@code /app} o el token de
+     * Claude) y con lo que añade en ese momento. Un tipo que
+     * {@link TipoPropuesta#exigeUsuario} no se acepta sin saber quién.
+     */
+    @Transactional
+    public String aceptar(Long id, ObjectNode datos, List<FotoElegida> fotos, ContextoAceptar contexto) {
         if (propuestas.reclamar(id, LocalDateTime.now()) == 0) {
             throw new IllegalStateException(propuestas.findById(id)
                     .map(propuesta -> "Esa propuesta ya está "
@@ -344,17 +453,29 @@ public class Propuestas {
         }
         TipoPropuesta tipo = tipos.porClave(propuesta.getTipo()).orElseThrow(() -> new IllegalStateException(
                 "El tipo " + propuesta.getTipo() + " ya no existe en el programa."));
+        ContextoAceptar con = contexto == null ? ContextoAceptar.SIN_USUARIO : contexto;
+        if (tipo.exigeUsuario() && con.quien() == null) {
+            throw new IllegalArgumentException("«" + tipo.nombre() + "» se acepta en la app de modelos, con tu "
+                    + "usuario: queda apuntado quién lo hizo.");
+        }
         ObjectNode losDatos = datos == null ? objeto(propuesta.getDatos()) : datos;
-        String resultado = tipo.aceptar(losDatos, documentosDe(id), fotos == null ? List.of() : fotos);
-        propuesta.aceptar(resultado, json(losDatos));
+        String resultado = tipo.aceptar(losDatos, documentosDe(id), fotos == null ? List.of() : fotos, con);
+        propuesta.aceptar(resultado, json(losDatos), con.quien() == null ? null : con.quien().usuarioId());
         return tipo.enlace(resultado);
     }
 
     /** Descarta una propuesta pendiente. No escribe nada en el sistema y no borra nada: queda en el historial. */
     @Transactional
     public void descartar(Long id, String motivo) {
+        descartar(id, motivo, null);
+    }
+
+    /** Descarta apuntando quién lo hace, cuando se sabe. */
+    @Transactional
+    public void descartar(Long id, String motivo, QuienAcepta quien) {
         PropuestaIa propuesta = pendiente(id);
-        propuesta.descartar(blanco(motivo) ? null : recortado(motivo, LARGO_MOTIVO));
+        propuesta.descartar(blanco(motivo) ? null : recortado(motivo, LARGO_MOTIVO),
+                quien == null ? null : quien.usuarioId());
     }
 
     /** Borra del historial una propuesta descartada; su entrada y sus documentos se quedan. */
@@ -388,6 +509,13 @@ public class Propuestas {
         PropuestaIa propuesta = pendiente(id);
         TipoPropuesta tipo = tipos.porClave(claveTipo)
                 .orElseThrow(() -> new IllegalArgumentException("No hay ningún tipo de propuesta " + claveTipo + "."));
+        if (entradas.findById(propuesta.getEntradaId()).map(EntradaPropuesta::getCanal).orElse(null)
+                == CanalEntrada.CLAUDE) {
+            // Cambiar el tipo es volver a leer la entrada, y esta no tiene nada que leer: llegó ya leída. Releerla
+            // (o darle el formulario en blanco) sería perder lo que se propuso.
+            throw new IllegalStateException("Esta propuesta la mandó Claude ya leída y no se puede volver a leer con "
+                    + "otro tipo: descártala y que la proponga otra vez.");
+        }
         if (!lector.disponible()) {
             propuesta.cambiarTipo(tipo.clave(), tipo.nombre() + " · " + propuesta.getTitulo(),
                     json(tipo.datosVacios()), "[]");

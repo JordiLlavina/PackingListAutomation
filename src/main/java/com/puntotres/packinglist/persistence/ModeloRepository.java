@@ -20,4 +20,10 @@ public interface ModeloRepository extends JpaRepository<Modelo, Long> {
 
     Optional<Modelo> findByClienteAndNombrePrototipoAndTemporadaAltaId(String cliente, String nombrePrototipo,
                                                                        Long temporadaAltaId);
+
+    /** Los modelos con esa referencia, del cliente que sean: la misma puede repetirse entre clientes. */
+    List<Modelo> findByCodigo(String codigo);
+
+    /** Los modelos con ese nombre de prototipo: se repite entre clientes y entre temporadas. */
+    List<Modelo> findByNombrePrototipo(String nombrePrototipo);
 }

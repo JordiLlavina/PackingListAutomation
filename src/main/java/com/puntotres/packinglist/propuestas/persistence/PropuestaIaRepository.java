@@ -22,6 +22,15 @@ public interface PropuestaIaRepository extends JpaRepository<PropuestaIa, Long> 
 
     long countByEstado(EstadoPropuesta estado);
 
+    /** Las de esos tipos en ese estado, de la más reciente a la más antigua: la lista de {@code /app}. */
+    List<PropuestaIa> findByTipoInAndEstadoOrderByIdDesc(Collection<String> tipos, EstadoPropuesta estado);
+
+    /** Las ya resueltas de esos tipos, la última resuelta primero. */
+    List<PropuestaIa> findByTipoInAndEstadoNotOrderByResueltaEnDesc(Collection<String> tipos, EstadoPropuesta estado,
+                                                                    org.springframework.data.domain.Pageable pagina);
+
+    long countByTipoInAndEstado(Collection<String> tipos, EstadoPropuesta estado);
+
     /**
      * Pasa la propuesta a ACEPTADA solo si sigue PENDIENTE, en una sentencia:
      * de dos clics seguidos en «Aceptar», el segundo espera al primero y no

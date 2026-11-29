@@ -92,6 +92,34 @@ por terminado; no encontró ningún camino que escriba sin aceptar)
   pegadas en el cuerpo; y a un correo que no se puede recibir se le contesta una
   sola vez, después de sacarlo de la bandeja.
 
+**Las fases de §12, hechas el 2026-11-29** (el usuario pidió terminarlas; el plan, con las nueve
+decisiones que tomó el asistente, es `docs/superpowers/plans/2026-11-29-propuestas-fases-siguientes.md`)
+
+- **Prototipo y modelo nuevo** (§12.1), con la pestaña «Propuestas» en `/app`. Se aceptan allí,
+  con usuario: en la pantalla del menú se ven pero no se aceptan. Si el modelo ya existe, aceptar
+  solo le añade la ficha técnica y las fotos. La piel y el color de la ficha se enseñan pero no se
+  guardan: el modelo no tiene dónde.
+- **Orden a Bachir** (§12.2), en sus dos formas: la propuesta que el despacho acepta en `/app`
+  con su nota de voz y su puesto en la cola, y la **directa**, con las cuatro condiciones de §12
+  (frase clave escrita por la persona, texto literal, modelo identificado sin duda por Java, al
+  final de la cola y nunca urgente). Solo por correo de un usuario validado, y sin IA.
+- **MCP** (§12.3): un punto `/mcp` dentro del mismo programa, con un token por usuario y PC.
+  Proponer no gasta API; al confirmar la persona en la conversación, Claude acepta **solo lo que
+  esa conexión ha propuesto**. Sin ficheros en esta fase.
+- **Login de Microsoft** (§12.4): **no se ha hecho aquí**. Depende de Entra y del servidor y tiene
+  su propia rama (`login-microsoft`). Lo que sí se ha adelantado: `resuelta_por` ya se rellena
+  cuando se acepta desde `/app`, desde Claude o por una orden directa.
+- **Pantallas** (pedido del usuario): la bandeja se abre desde una estrella de siete puntas en la
+  cabecera del menú, con su contador rojo, y los ajustes de la IA son un enlace con su rueda.
+- **Lo que cambió la revisión independiente** (ningún hallazgo crítico): la referencia con la piel dentro
+  (`ULL027.AL0103`) se reconoce como la de su modelo; el prototipo que ya existía recibe la referencia
+  definitiva en vez de duplicarse; la orden directa solo identifica por referencia, nunca por nombre de
+  prototipo ni por palabras corrientes; un correo nuevo (no reenviado) vale para la orden directa; y en
+  `/app` la referencia se puede corregir aunque haya dado con un modelo que ya existe.
+- **Sin comprobar**: el MCP con un cliente de Claude de verdad; la orden directa saliendo de un
+  correo real (depende del buzón); y los tres tipos nuevos con material real: solo se han leído
+  mensajes inventados (los tres modelos aceptan los tres esquemas).
+
 **Hablado en la conversación y que no está en otro sitio**
 
 - **Dónde corre el «agente de Outlook»**: es una tarea programada dentro del mismo jar,
@@ -776,6 +804,8 @@ recorrido con la fecha de hoy.
   comprobar cuando exista. El núcleo, el tipo y el fichero soltado no dependen de él.
 
 ## 12. Lo que viene después (no es de esta fase)
+
+> Los puntos 1 a 3 se hicieron el 2026-11-29 (ver §0); el 4, el login, sigue pendiente.
 
 En el orden acordado con el usuario:
 

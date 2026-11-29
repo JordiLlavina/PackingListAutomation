@@ -54,6 +54,27 @@
             <span class="interruptor-etiqueta">Estilo Puntotres</span>
             <span class="interruptor-pista" aria-hidden="true"></span>
         </button>
+        <!-- La bandeja de propuestas de la IA, arriba a la derecha del todo
+             (decisión del usuario, noviembre de 2026: antes era una casilla
+             del pie del menú). El fondo es una estrella de siete puntas del
+             beige de las casillas; el icono, la bandeja de entrada de
+             siempre. Con algo pendiente lleva encima su número en rojo, como
+             en la app de modelos. Solo sale donde el controlador dice cuántas
+             hay (el menú). -->
+        <a class="estrella-propuestas" th:if="${propuestasPendientes != null}" th:href="@{/propuestas}"
+           th:title="${propuestasPendientes > 0} ? |Propuestas de la IA: ${propuestasPendientes} pendientes de revisar| : 'Propuestas de la IA'"
+           th:aria-label="${propuestasPendientes > 0} ? |Propuestas de la IA: ${propuestasPendientes} pendientes de revisar| : 'Propuestas de la IA'">
+            <svg class="estrella-fondo" viewBox="0 0 32 32" aria-hidden="true">
+                <polygon points="16.00,0.50 20.60,6.45 28.12,6.34 26.33,13.64 31.11,19.45 24.29,22.61 22.73,29.97 16.00,26.60 9.27,29.97 7.71,22.61 0.89,19.45 5.67,13.64 3.88,6.34 11.40,6.45"/>
+            </svg>
+            <svg class="estrella-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="M3.5 13.5 6 5h12l2.5 8.5v5.5h-17z"/>
+                <path d="M3.5 13.5h5l1.2 2.5h4.6l1.2-2.5h5"/>
+            </svg>
+            <span class="estrella-contador" th:if="${propuestasPendientes > 0}"
+                  th:text="${propuestasPendientes}">3</span>
+        </a>
     </div>
     <script>
         (function () {

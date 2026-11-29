@@ -79,4 +79,57 @@ public interface TipoPropuesta {
 
     /** Si al aceptar se pueden elegir fotos entre las imágenes de la entrada. */
     boolean admiteFotos();
+
+    // --- Lo que solo necesitan algunos tipos: por defecto, nada ---
+
+    /**
+     * Si aceptar exige saber quién acepta. Los tipos de la app de modelos
+     * escriben a nombre de alguien (quién dio de alta el modelo, quién mandó
+     * la orden), así que se aceptan en {@code /app}, con su sesión, y no en la
+     * pantalla del menú, que no tiene login.
+     */
+    default boolean exigeUsuario() {
+        return false;
+    }
+
+    /**
+     * Si entre las candidatas a foto entran también las páginas del PDF
+     * pintadas, y no solo las imágenes que lleva dentro: una ficha técnica de
+     * un modelo suele ser dibujo vectorial, sin imagen que extraer.
+     */
+    default boolean fotosDePaginas() {
+        return false;
+    }
+
+    /**
+     * Acepta sabiendo quién lo hace y con lo que añade en ese momento. Por
+     * defecto es el aceptar de siempre: solo lo redefinen los tipos que
+     * {@link #exigeUsuario}.
+     */
+    default String aceptar(ObjectNode datos, List<DocumentoEntrada> documentos, List<FotoElegida> fotos,
+                           ContextoAceptar contexto) {
+        return aceptar(datos, documentos, fotos);
+    }
+
+    /**
+     * Las frases que, como primera línea de lo que la persona escribe, piden
+     * el <b>envío directo</b>: sin IA y sin pasar por la bandeja. Solo valen
+     * escritas por la persona; la IA nunca decide que algo es directo.
+     */
+    default List<String> palabrasClaveDirectas() {
+        return List.of();
+    }
+
+    /**
+     * Intenta el envío directo. Es la única escritura de todo el centro de
+     * propuestas que no espera a que nadie pulse Aceptar, y por eso solo se
+     * hace cuando no hay nada que interpretar: si cabe una duda, devuelve
+     * {@link Directo#no} con el motivo y la entrada sigue el camino normal.
+     * Corre dentro de la transacción de quien llama.
+     *
+     * @param quien el usuario validado que la manda; nunca null
+     */
+    default Directo directo(ContextoEntrada contexto, List<DocumentoEntrada> documentos, QuienAcepta quien) {
+        return Directo.no("Este tipo no admite el envío directo.");
+    }
 }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Lo que se enseña en la pantalla del menú de una propuesta de un tipo de la
+     app de modelos (prototipo, modelo nuevo, orden a Bachir). Aquí no hay
+     formulario: esos tipos escriben a nombre de alguien y esta pantalla no
+     tiene login, así que se revisan y se aceptan en /app, con usuario. Lo
+     leído se enseña igual, para saber de qué va sin salir de la bandeja.
+     «resumen» y «existente» los pone el tipo en modeloDeRevision. -->
+<div th:fragment="resumen" class="resumen-app">
+    <p class="alerta" th:if="${pendiente}">
+        Esta propuesta se revisa y se acepta en la <strong>app de modelos</strong>, con tu usuario: queda
+        apuntado quién lo hizo.
+    </p>
+    <p class="ayuda" th:if="${existente != null}"
+       th:text="|Ya existe ${existente.texto}: al aceptar no se cambia, solo se le añaden la ficha técnica y las fotos elegidas.|">
+        Ya existe ese modelo.
+    </p>
+    <p class="ayuda" th:if="${asignaReferencia != null}"
+       th:text="|Es el prototipo que todavía no tenía referencia: al aceptar se le asigna ${asignaReferencia}.|">
+        Se le asigna la referencia.
+    </p>
+    <table class="tabla-resumen-app" th:unless="${#lists.isEmpty(resumen)}">
+        <tr th:each="fila : ${resumen}">
+            <th scope="row" th:text="${fila.etiqueta}">Cliente</th>
+            <td th:text="${fila.valor}">AMI</td>
+        </tr>
+    </table>
+    <p class="texto-tenue" th:if="${#lists.isEmpty(resumen)}">La IA no ha encontrado ningún dato: se rellena en la app.</p>
+</div>
+</body>
+</html>

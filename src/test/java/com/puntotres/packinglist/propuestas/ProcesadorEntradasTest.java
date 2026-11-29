@@ -21,6 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
+import com.puntotres.packinglist.modelos.ComoUsuario;
+import com.puntotres.packinglist.modelos.persistence.Rol;
+import com.puntotres.packinglist.modelos.persistence.Usuario;
+import com.puntotres.packinglist.modelos.service.Usuarios;
 import com.puntotres.packinglist.propuestas.Propuestas.Adjunto;
 import com.puntotres.packinglist.propuestas.Propuestas.NuevaEntrada;
 import com.puntotres.packinglist.propuestas.ia.AjustesIa;
@@ -80,6 +84,13 @@ class ProcesadorEntradasTest {
 
     @Autowired
     private LlamadaIaRepository llamadas;
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("tipoFalsoDeLaApp")
+    private TipoFalso tipoDeLaApp;
+
+    @Autowired
+    private Usuarios usuarios;
 
     @BeforeEach
     void iaDePartida() {
@@ -392,6 +403,76 @@ class ProcesadorEntradasTest {
     }
 
     /** Un PDF de una página con contraseña de propietario (restricción de copia e impresión): se abre sin clave, pero va cifrado. */
+    // --- El envío directo: sin IA y sin bandeja ---
+
+    @Test
+    void unaEntradaDirectaSeEnviaSinIaYQuedaAceptadaANombreDeQuienLaManda() {
+        Usuario marta = ComoUsuario.usuarioDePrueba(usuarios, Rol.DESPACHO);
+        int antes = tipoDeLaApp.directos.size();
+
+        Long id = recibirDirecta("Fwd: directa que sale", "haz esto tal cual", marta.getId());
+
+        assertTrue(ia.llamadas.isEmpty(), "el envío directo no gasta IA: " + ia.llamadas);
+        assertEquals(antes + 1, tipoDeLaApp.directos.size());
+        assertTrue(tipoDeLaApp.directos.get(antes).endsWith("haz esto tal cual"), "con el texto literal");
+        assertEquals(EstadoEntrada.LEIDA, entrada(id).getEstado());
+        PropuestaIa enviada = propuestas.findByEntradaIdOrderById(id).get(0);
+        assertEquals(EstadoPropuesta.ACEPTADA, enviada.getEstado(), "queda en el historial como ya aceptada");
+        assertTrue(enviada.getResultado().startsWith("falso:directo-"), enviada.getResultado());
+        assertEquals(marta.getId(), enviada.getResueltaPor(), "a nombre de quien la mandó");
+        assertEquals(1, documentosDe(enviada).size(), "con sus documentos");
+        assertTrue(terminadas.ids.contains(id), "y se avisa de que ha terminado, para contestar al remitente");
+    }
+
+    @Test
+    void siElEnvioDirectoNoPuedeSerQuedaComoPropuestaConElMotivoALaVista() {
+        Usuario marta = ComoUsuario.usuarioDePrueba(usuarios, Rol.DESPACHO);
+        int antes = tipoDeLaApp.directos.size();
+        ia.extractor = (material, tipo) -> "{\"elementos\": [{\"documentos\": [1], \"nombre\": \"LEIDA\"}]}";
+
+        Long id = recibirDirecta("Fwd: directa con duda", "DUDA: no se sabe cuál", marta.getId());
+
+        assertEquals(antes, tipoDeLaApp.directos.size(), "no se ha enviado nada");
+        PropuestaIa propuesta = propuestas.findByEntradaIdOrderById(id).get(0);
+        assertEquals(EstadoPropuesta.PENDIENTE, propuesta.getEstado(), "sigue el camino de todas: a esperar a alguien");
+        assertEquals(1, ia.llamadas.size(), "y entonces sí se lee con la IA");
+        assertTrue(entrada(id).getAvisos().contains("No se ha enviado directamente: no está claro a qué se refiere"),
+                entrada(id).getAvisos());
+        assertFalse(entrada(id).isDirecta(), "y ya no se vuelve a intentar: se le ha dicho que quedaba como propuesta");
+    }
+
+    @Test
+    void sinSaberQuienLaMandaNoHayEnvioDirecto() {
+        int antes = tipoDeLaApp.directos.size();
+        ia.extractor = (material, tipo) -> "{\"elementos\": [{\"documentos\": [1], \"nombre\": \"LEIDA\"}]}";
+
+        Long id = recibirDirecta("directa de nadie", "haz esto", null);
+
+        assertEquals(antes, tipoDeLaApp.directos.size());
+        assertFalse(entrada(id).isDirecta(), "un fichero soltado en el menú, que no tiene login, nunca es directo");
+        assertEquals(EstadoPropuesta.PENDIENTE, propuestas.findByEntradaIdOrderById(id).get(0).getEstado());
+    }
+
+    @Test
+    void unaDirectaQueRevientaNoSeVuelveAIntentarAlReintentar() {
+        Usuario marta = ComoUsuario.usuarioDePrueba(usuarios, Rol.DESPACHO);
+        int antes = tipoDeLaApp.directos.size();
+
+        Long id = recibirDirecta("Fwd: directa que revienta", "REVIENTA y luego haz esto", marta.getId());
+
+        assertEquals(antes, tipoDeLaApp.directos.size());
+        assertFalse(entrada(id).isDirecta(), "se intenta una sola vez, acabe como acabe: a la persona ya se le ha "
+                + "dicho que no salió, y un «Reintentar» posterior no puede mandarla por su cuenta");
+    }
+
+    private Long recibirDirecta(String asunto, String instruccion, Long solicitanteId) {
+        Long id = servicio.recibir(new NuevaEntrada(CanalEntrada.CORREO, null, "Marta", null, asunto, null,
+                instruccion, DoblesPropuestas.TIPO_APP, List.of(new Adjunto("uno.pdf", "application/pdf", pdf(1))),
+                solicitanteId, true));
+        DoblesPropuestas.esperar(procesador);
+        return id;
+    }
+
     private static byte[] pdfProtegido() throws Exception {
         try (org.apache.pdfbox.pdmodel.PDDocument documento = new org.apache.pdfbox.pdmodel.PDDocument();
              java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream()) {

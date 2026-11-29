@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
@@ -32,7 +33,10 @@ import com.puntotres.packinglist.propuestas.persistence.EstadoEntrada;
 import com.puntotres.packinglist.propuestas.persistence.EstadoPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIa;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
+import com.puntotres.packinglist.propuestas.tipo.ContextoAceptar;
+import com.puntotres.packinglist.propuestas.tipo.Extra;
 import com.puntotres.packinglist.propuestas.tipo.FotoElegida;
+import com.puntotres.packinglist.propuestas.tipo.QuienAcepta;
 
 /**
  * Lo que una persona hace con una propuesta: aceptarla (lo único que escribe
@@ -54,6 +58,10 @@ class PropuestasTest {
 
     @Autowired
     private TipoFalso tipoFalso;
+
+    @Autowired
+    @Qualifier("tipoFalsoDeLaApp")
+    private TipoFalso tipoDeLaApp;
 
     @Autowired
     private PropuestaIaRepository propuestas;
@@ -323,7 +331,72 @@ class PropuestasTest {
                 + "una vez, no dos");
     }
 
+    // --- Los tipos de la app de modelos: se aceptan sabiendo quién ---
+
+    @Test
+    void unTipoDeLaAppNoSeAceptaSinSaberQuien() {
+        PropuestaIa propuesta = unaPropuestaDeLaApp("sin usuario", "DE LA APP");
+        int antes = tipoDeLaApp.aceptadas.size();
+
+        IllegalArgumentException rechazo = assertThrows(IllegalArgumentException.class,
+                () -> servicio.aceptar(propuesta.getId(), null, List.of()));
+
+        assertTrue(rechazo.getMessage().contains("app de modelos"), rechazo.getMessage());
+        assertEquals(antes, tipoDeLaApp.aceptadas.size(), "no se ha escrito nada");
+        assertEquals(EstadoPropuesta.PENDIENTE, propuestas.findById(propuesta.getId()).orElseThrow().getEstado(),
+                "y sigue pendiente para quien sí tiene usuario");
+    }
+
+    @Test
+    void aceptarConUsuarioApuntaQuienYLeLlegaAlTipoConLoQueAnade() {
+        PropuestaIa propuesta = unaPropuestaDeLaApp("con usuario", "DE MARTA");
+        QuienAcepta marta = new QuienAcepta(4242L, "Marta");
+
+        servicio.aceptar(propuesta.getId(), null, List.of(), new ContextoAceptar(marta,
+                List.of(new Extra("nota.webm", "audio/webm", new byte[] {1, 2}, 12))));
+
+        PropuestaIa aceptada = propuestas.findById(propuesta.getId()).orElseThrow();
+        assertEquals(EstadoPropuesta.ACEPTADA, aceptada.getEstado());
+        assertEquals(4242L, aceptada.getResueltaPor(), "queda apuntado quién la aceptó");
+        ContextoAceptar llegado = tipoDeLaApp.contextos.get(tipoDeLaApp.contextos.size() - 1);
+        assertEquals(marta, llegado.quien());
+        assertEquals("nota.webm", llegado.extras().get(0).nombre(), "la nota de voz le llega al tipo");
+    }
+
+    @Test
+    void descartarApuntaQuienCuandoSeSabe() {
+        PropuestaIa propuesta = unaPropuestaDeLaApp("para descartar con usuario", "NO HACE FALTA");
+
+        servicio.descartar(propuesta.getId(), "ya estaba hecho", new QuienAcepta(4243L, "Pau"));
+
+        PropuestaIa descartada = propuestas.findById(propuesta.getId()).orElseThrow();
+        assertEquals(EstadoPropuesta.DESCARTADA, descartada.getEstado());
+        assertEquals(4243L, descartada.getResueltaPor());
+    }
+
+    @Test
+    void cambiarElTipoDeLoQuePropusoClaudeNoLoVacia() {
+        ObjectNode elemento = mapper.createObjectNode().put("nombre", "DE CLAUDE");
+        Long id = servicio.proponer(TIPO, elemento, new QuienAcepta(null, "Marta"), "desde Claude");
+
+        IllegalStateException rechazo = assertThrows(IllegalStateException.class,
+                () -> servicio.cambiarTipo(id, DoblesPropuestas.TIPO_APP));
+
+        assertTrue(rechazo.getMessage().contains("Claude"), rechazo.getMessage());
+        PropuestaIa sigue = propuestas.findById(id).orElseThrow();
+        assertEquals(TIPO, sigue.getTipo());
+        assertTrue(sigue.getDatos().contains("DE CLAUDE"), "no hay nada que releer: lo propuesto no se pierde");
+    }
+
     // --- Ayudas ---
+
+    /** Una propuesta pendiente del tipo de mentira que hace de tipo de la app de modelos. */
+    private PropuestaIa unaPropuestaDeLaApp(String asunto, String nombre) {
+        ia.reiniciar();
+        ia.extractor = (material, tipo) -> "{\"elementos\": [{\"documentos\": [1], \"nombre\": \"" + nombre + "\"}]}";
+        Long entrada = recibir(asunto, DoblesPropuestas.TIPO_APP);
+        return propuestas.findByEntradaIdOrderById(entrada).get(0);
+    }
 
     /** Una propuesta pendiente del tipo de mentira, leída de un PDF. */
     private PropuestaIa unaPropuesta(String asunto, String nombre) {

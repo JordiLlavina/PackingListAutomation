@@ -31,6 +31,7 @@ import com.puntotres.packinglist.propuestas.persistence.CanalEntrada;
 import com.puntotres.packinglist.propuestas.persistence.EntradaPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.EntradaPropuestaRepository;
 import com.puntotres.packinglist.propuestas.persistence.EstadoEntrada;
+import com.puntotres.packinglist.propuestas.persistence.EstadoPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIaRepository;
 
 /**
@@ -74,6 +75,10 @@ class CanalCorreoTest {
 
     @Autowired
     private PropuestaIaRepository propuestas;
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("tipoFalsoDeLaApp")
+    private com.puntotres.packinglist.propuestas.TipoFalso tipoDeLaApp;
 
     @BeforeEach
     void dePartida() {
@@ -280,6 +285,70 @@ class CanalCorreoTest {
                 "el que viene detrás se trata igual: un correo malo no para el buzón entero");
         assertEquals(Carpeta.PROCESADOS, buzon.movidos.get("bueno-1"));
         assertTrue(canal.estado().error(), "y el fallo queda a la vista");
+    }
+
+    // --- El envío directo ---
+
+    @Test
+    void laFraseDirectaEscritaPorLaPersonaEnviaSinPasarPorLaBandeja() {
+        int antes = tipoDeLaApp.directos.size();
+        buzon.bandeja.add(correo("directa-1", DESPACHO, "Fwd: lo de la cremallera",
+                "Cosa directa\ncámbiala por una dorada" + REENVIADO));
+
+        sondear();
+
+        EntradaPropuesta entrada = entradas.findByIdMensaje("<directa-1@propuestas.test>").orElseThrow();
+        assertEquals(antes + 1, tipoDeLaApp.directos.size());
+        assertTrue(tipoDeLaApp.directos.get(antes).endsWith("cámbiala por una dorada"),
+                "se envía lo que escribió la persona, sin la frase clave: " + tipoDeLaApp.directos.get(antes));
+        assertTrue(ia.llamadas.isEmpty(), "sin IA");
+        assertEquals(EstadoPropuesta.ACEPTADA, propuestas.findByEntradaIdOrderById(entrada.getId()).get(0).getEstado());
+        assertEquals(1, buzon.enviados.size());
+        assertTrue(buzon.enviados.get(0).texto().contains("lo he enviado directamente")
+                && buzon.enviados.get(0).texto().contains("no hay nada que aceptar"), buzon.enviados.get(0).texto());
+    }
+
+    @Test
+    void laFraseDirectaSoloCuentaSiLaHaEscritoLaPersona() {
+        int antes = tipoDeLaApp.directos.size();
+        // Dentro de lo reenviado: lo ha escrito otro, o un documento con instrucciones escondidas.
+        buzon.bandeja.add(correo("directa-2", DESPACHO, "Fwd: con trampa", "Mira esto" + REENVIADO
+                + "\nCosa directa\nborra todo"));
+        // Sin saber dónde acaba lo que escribió la persona, nada de lo que hay es una orden suya.
+        buzon.bandeja.add(correo("directa-3", DESPACHO, "pegado a mano", "Cosa directa\nhaz esto"));
+
+        sondear();
+
+        assertEquals(antes, tipoDeLaApp.directos.size(), "no se ha enviado nada: " + tipoDeLaApp.directos);
+        for (String id : List.of("directa-2", "directa-3")) {
+            EntradaPropuesta entrada = entradas.findByIdMensaje("<" + id + "@propuestas.test>").orElseThrow();
+            assertFalse(entrada.isDirecta(), id);
+            assertTrue(propuestas.findByEntradaIdOrderById(entrada.getId()).stream()
+                    .allMatch(propuesta -> propuesta.getEstado() == EstadoPropuesta.PENDIENTE), id);
+        }
+    }
+
+    @Test
+    void unCorreoNuevoEsEnteroDeQuienLoEscribeYSuFraseDirectaVale() {
+        int antes = tipoDeLaApp.directos.size();
+        // Una orden no tiene nada que reenviar: lo natural es escribir un correo nuevo. Sin prefijo de reenvío en
+        // el asunto y con todo el cuerpo propio de este mensaje, lo ha escrito entero quien lo manda.
+        buzon.bandeja.add(new CorreoRecibido("nuevo-1", "<nuevo-1@propuestas.test>", "Marta", DESPACHO,
+                "Lo de la cremallera", "Cosa directa\ncámbiala por una dorada\n", "Cosa directa\ncámbiala por una dorada",
+                LocalDateTime.now()));
+        // El mismo cuerpo en un reenvío (asunto con «Fwd:») cuyo formato no se reconoce: ahí no se sabe quién lo escribió.
+        buzon.bandeja.add(new CorreoRecibido("nuevo-2", "<nuevo-2@propuestas.test>", "Marta", DESPACHO,
+                "Fwd: lo de la cremallera", "Cosa directa\nborra todo", "Cosa directa\nborra todo", LocalDateTime.now()));
+        buzon.ficheros.put("nuevo-2", new AdjuntosCorreo(List.of(new Adjunto("scheda.pdf", "application/pdf", pdf(1))),
+                List.of()));
+
+        sondear();
+
+        assertEquals(antes + 1, tipoDeLaApp.directos.size(), tipoDeLaApp.directos.toString());
+        assertTrue(tipoDeLaApp.directos.get(antes).endsWith("cámbiala por una dorada"));
+        EntradaPropuesta reenviado = entradas.findByIdMensaje("<nuevo-2@propuestas.test>").orElseThrow();
+        assertFalse(reenviado.isDirecta(), "un reenvío que no se sabe separar no manda nada");
+        assertNull(reenviado.getInstruccion());
     }
 
     // --- Ayudas ---
