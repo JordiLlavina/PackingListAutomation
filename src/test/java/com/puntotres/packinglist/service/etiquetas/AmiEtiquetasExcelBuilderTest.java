@@ -543,6 +543,24 @@ class AmiEtiquetasExcelBuilderTest {
     }
 
     @Test
+    void laFilaDeSeparacionDeCadaPaletVaA70PuntosEnLasTresDestinaciones() throws IOException {
+        // Fila 8 de Excel, el hueco tras cada etiqueta: la plantilla la trae a
+        // 21 y el usuario la quiere a 70, en cada palet y no solo en el primero.
+        for (AmiEtiquetaLayout layout : List.of(AmiEtiquetaLayout.CHINA,
+                AmiEtiquetaLayout.JAPAN, AmiEtiquetaLayout.FRANCE)) {
+            try (XSSFWorkbook libro = abrir(conPalets(layout, List.of(PALET_1, PALET_2, PALET_3)))) {
+                XSSFSheet hoja = libro.getSheet(layout.nombreHojaPalets());
+                for (int i = 0; i < 3; i++) {
+                    int fila = AmiEtiquetaLayout.FILA_PALET_SEPARACION
+                            + i * AmiEtiquetaLayout.ALTURA_BLOQUE_PALET;
+                    assertEquals(70f, hoja.getRow(fila).getHeightInPoints(), 0.01,
+                            layout.nombreHojaPalets() + ", palet " + (i + 1));
+                }
+            }
+        }
+    }
+
+    @Test
     void separaLasPaginasCadaDosPalets() throws IOException {
         // Media página por etiqueta: el salto va tras el segundo palet, no
         // tras cada uno.

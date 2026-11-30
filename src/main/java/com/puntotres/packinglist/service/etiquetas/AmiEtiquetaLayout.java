@@ -71,6 +71,15 @@ public record AmiEtiquetaLayout(
     public static final int FILA_PALET_COLIS = 5;
     public static final int FILA_PALET_PESO = 6;
     /**
+     * Fila 8 de Excel: la última del bloque, el hueco en blanco tras cada
+     * etiqueta de palet. La plantilla la trae a 21 puntos y el usuario la
+     * pidió a 70 viendo la etiqueta impresa (2026-11-30), en las tres
+     * destinaciones. Como las alturasFila de las etiquetas de caja, se
+     * aplica ANTES de capturar el bloque modelo para que la herede cada palet.
+     */
+    public static final int FILA_PALET_SEPARACION = 7;
+    public static final float ALTO_PALET_SEPARACION = 70f;
+    /**
      * La D: última columna del área de impresión de la hoja de palets
      * ($A$1:$D$15). Ahí, en la primera fila de cada bloque, va el número del
      * palet ("Nº3"), arriba a la derecha de su etiqueta.

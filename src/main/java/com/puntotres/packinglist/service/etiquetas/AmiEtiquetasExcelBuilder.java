@@ -243,6 +243,11 @@ public class AmiEtiquetasExcelBuilder {
         }
         int altura = AmiEtiquetaLayout.ALTURA_BLOQUE_PALET;
         int primera = AmiEtiquetaLayout.FILA_PRIMER_PALET;
+        // Antes de capturar el modelo: así el alto viaja a cada palet copiado.
+        XSSFRow separacion = hoja.getRow(AmiEtiquetaLayout.FILA_PALET_SEPARACION) != null
+                ? hoja.getRow(AmiEtiquetaLayout.FILA_PALET_SEPARACION)
+                : hoja.createRow(AmiEtiquetaLayout.FILA_PALET_SEPARACION);
+        separacion.setHeightInPoints(AmiEtiquetaLayout.ALTO_PALET_SEPARACION);
         BloqueEtiquetaModelo modelo = BloqueEtiquetaModelo.capturar(hoja, primera, altura);
         for (int i = 1; i < palets.size(); i++) {
             modelo.copiarEn(hoja, primera + i * altura);
