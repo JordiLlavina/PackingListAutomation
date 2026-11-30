@@ -199,15 +199,33 @@ class TemporadasControllerTest {
     }
 
     @Test
-    void unClienteConPedidoNoSeGuardaSoloConElDeProduccion() throws Exception {
+    void unClienteConPedidoSeGuardaSoloConElDeProduccion() throws Exception {
+        // El excel de pedido ya no es obligatorio: una temporada de prototipos
+        // y muestras no lo tiene hasta más adelante.
         mvc.perform(multipart("/temporadas")
                         .file(produccion("prod.xlsx", "x".getBytes()))
                         .param("cliente", "AMI")
                         .param("temporada", "SIN-PEDIDO"))
                 .andExpect(redirectedUrl("/temporadas"))
-                .andExpect(flash().attribute("mensajeError", containsString("obligatorio")));
+                .andExpect(flash().attribute("mensaje", containsString("Guardada")));
 
-        assertTrue(archivo.de("AMI").stream().noneMatch(t -> t.temporada().equals("SIN-PEDIDO")));
+        TemporadaGuardada guardada = archivo.conFichero(idDe("AMI", "SIN-PEDIDO")).orElseThrow();
+        assertFalse(guardada.tienePedido());
+        assertTrue(guardada.tieneProduccion());
+    }
+
+    @Test
+    void unaTemporadaSinPedidoNoSaleEnElDesplegableDelPacking() throws Exception {
+        // Guardarla sin pedido está bien; lo que no puede es colarse donde se
+        // lee el pedido: el de producción leído como pedido daría un documento
+        // plausible y equivocado.
+        mvc.perform(multipart("/temporadas")
+                        .param("cliente", "APC")
+                        .param("temporada", "PROTOS-SIN-PEDIDO"))
+                .andExpect(flash().attribute("mensaje", containsString("Guardada")));
+
+        assertTrue(archivo.paraElDesplegable().getOrDefault("APC", List.of()).stream()
+                .noneMatch(entrada -> "PROTOS-SIN-PEDIDO".equals(entrada.get("temporada"))));
     }
 
     @Test
@@ -239,15 +257,35 @@ class TemporadasControllerTest {
     }
 
     @Test
-    void unaTemporadaSinExcelNoSeDaDeAlta() throws Exception {
-        mvc.perform(multipart("/temporadas")
-                        .param("cliente", "AMI")
-                        .param("temporada", "SIN FICHERO"))
-                .andExpect(redirectedUrl("/temporadas"));
+    void unaTemporadaDePrototiposSeDaDeAltaSinNingunExcel() throws Exception {
+        // Prototipos y muestras: ni pedido ni producción todavía, en ningún
+        // tipo de cliente. Los excels se adjuntan después editándola.
+        for (String cliente : List.of("AMI", "ACKERMANN")) {
+            mvc.perform(multipart("/temporadas")
+                            .param("cliente", cliente)
+                            .param("temporada", "SIN FICHERO"))
+                    .andExpect(redirectedUrl("/temporadas"))
+                    .andExpect(flash().attribute("mensaje", containsString("Guardada")));
 
-        assertTrue(archivo.de("AMI").stream()
-                .noneMatch(temporada -> temporada.temporada().equals("SIN FICHERO")),
-                "una temporada sin excel no ahorra nada y el desplegable no diría por qué");
+            TemporadaGuardada guardada = archivo.conFichero(idDe(cliente, "SIN FICHERO")).orElseThrow();
+            assertFalse(guardada.tienePedido(), cliente);
+            assertFalse(guardada.tieneProduccion(), cliente);
+        }
+    }
+
+    @Test
+    void laListaLlevaElFiltroPorClienteConTodosLosClientesPrimero() throws Exception {
+        alta("APC", "FILTRO-27", "APC FILTRO.xlsx");
+
+        String pagina = mvc.perform(get("/temporadas"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int filtro = pagina.indexOf("id=\"filtroClienteTemporadas\"");
+        assertTrue(filtro > pagina.indexOf("Temporadas guardadas"), "el filtro va al lado del título de la lista");
+        int todos = pagina.indexOf("<option value=\"\">Todos los Clientes</option>", filtro);
+        assertTrue(todos > filtro, "la primera opción es «Todos los Clientes»");
+        assertTrue(pagina.indexOf("value=\"AMI\"", filtro) > todos, "después, los clientes");
+        assertTrue(pagina.contains("data-cliente=\"APC\""), "cada fila dice de qué cliente es, para filtrarla");
     }
 
     @Test
@@ -409,14 +447,8 @@ class TemporadasControllerTest {
         catalogo.vincularTemporada(catalogo.asegurarModelo("AMI", "CMT901", "").getId(), id);
         assertTrue(!catalogo.codigosDeModeloEn("AMI", id).isEmpty());
 
-        // Un genérico no tiene pedido: pide el excel de producción, y el de
-        // pedido no se queda (su packing list lo leería como pedido).
-        mvc.perform(multipart("/temporadas")
-                        .param("id", String.valueOf(id))
-                        .param("cliente", "KAMI")
-                        .param("temporada", "CAT-MUDA"))
-                .andExpect(redirectedUrl("/temporadas?editar=" + id))
-                .andExpect(flash().attribute("mensajeError", containsString("obligatorio")));
+        // Un genérico no tiene pedido: el de pedido no se queda (su packing
+        // list lo leería como pedido).
         mvc.perform(multipart("/temporadas")
                         .file(produccion("prod.xlsx", recurso("/ejemplos/corte/PROD_APC_SPRING27.xlsx")))
                         .param("id", String.valueOf(id))

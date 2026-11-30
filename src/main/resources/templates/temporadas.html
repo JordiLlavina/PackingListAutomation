@@ -49,7 +49,7 @@
 
             <div class="excels-temporada">
                 <div class="fila-excel" id="filaPedido">
-                    <span class="marca-campo obligatorio">Obligatorio</span>
+                    <span class="marca-campo">Opcional</span>
                     <label for="excelPedido">Excel de Pedido de Cliente</label>
                     <input type="file" id="excelPedido" name="pedido" accept=".xlsx">
                     <span class="ayuda excel-guardado" th:if="${editando != null and editando.conPedido()}">
@@ -60,7 +60,7 @@
                     </span>
                 </div>
                 <div class="fila-excel" id="filaProduccion">
-                    <span class="marca-campo" id="marcaProduccion">Opcional</span>
+                    <span class="marca-campo">Opcional</span>
                     <label for="excelProduccion">Excel de Producción de Puntotres</label>
                     <input type="file" id="excelProduccion" name="produccion" accept=".xlsx">
                     <span class="ayuda excel-guardado" th:if="${editando != null and editando.conProduccion()}">
@@ -87,6 +87,13 @@
                     Este cliente no tiene excel de pedido: se trabaja con el excel de producción, que
                     trae los modelos con su nombre y sus colores.
                 </p>
+                <!-- Ninguno es obligatorio: una temporada de prototipos y muestras
+                     no tiene pedido ni producción hasta más adelante. -->
+                <p class="ayuda texto-cliente-todos">
+                    Los dos excels son opcionales: una temporada de prototipos o muestras se puede
+                    guardar sin ninguno y adjuntarlos después con «Editar». El packing list, las
+                    etiquetas y los colores solo ofrecen las temporadas que tienen excel de pedido.
+                </p>
             </div>
 
             <button type="submit" id="botonGuardar"
@@ -99,13 +106,29 @@
     </section>
 
     <section class="tarjeta">
-        <h3 class="titulo-seccion">Temporadas guardadas</h3>
+        <!-- El filtro solo esconde filas en el navegador: no recarga nada. Ofrece
+             los clientes activos (los de todos los desplegables); las temporadas
+             de un inactivo solo salen con «Todos los Clientes». -->
+        <div class="cabecera-cliente cabecera-temporadas">
+            <h3 class="titulo-seccion" id="tituloTemporadas">Temporadas guardadas</h3>
+            <select id="filtroClienteTemporadas" class="selector-cliente"
+                    aria-label="Filtrar las temporadas por cliente"
+                    th:unless="${#lists.isEmpty(temporadas)}">
+                <option value="">Todos los Clientes</option>
+                <option th:each="entrada : ${clientes}"
+                        th:value="${entrada.key}" th:text="${entrada.value.nombre}"></option>
+            </select>
+        </div>
 
         <p class="ayuda" th:if="${#lists.isEmpty(temporadas)}">
             Todavía no hay ninguna. Añade la primera aquí arriba.
         </p>
+        <p class="ayuda" id="sinTemporadasDelCliente" hidden>
+            Este cliente no tiene ninguna temporada guardada.
+        </p>
 
         <div class="temporada-guardada" th:each="temporada : ${temporadas}"
+             th:attr="data-cliente=${temporada.cliente}"
              th:classappend="${editando != null and editando.id == temporada.id} ? 'editandose'">
             <span class="temporada-nombre">
                 <strong th:text="${temporada.temporada}">H26</strong>
@@ -129,7 +152,7 @@
                     <a class="fichero-guardado" th:if="${temporada.conPedido()}"
                        th:href="@{/temporadas/descargar/{id}(id=${temporada.id})}"
                        th:text="${temporada.nombreFicheroPedido}">pedido.xlsx</a>
-                    <span th:unless="${temporada.conPedido()}">falta</span>
+                    <span th:unless="${temporada.conPedido()}">sin adjuntar</span>
                 </span>
                 <span>Producción:
                     <a class="fichero-guardado" th:if="${temporada.conProduccion()}"
@@ -146,34 +169,23 @@
     </p>
 
     <script>
-        // Qué excel es obligatorio y qué texto de ayuda sale lo dice el
-        // cliente: con excel de pedido (AMI, APC) el obligatorio es el pedido
-        // y el de producción es opcional; sin él (genéricos) el obligatorio es
-        // el de producción y el del pedido no se ofrece. El servidor lo vuelve
-        // a comprobar; esto solo lo enseña.
+        // Qué excels se ofrecen y qué texto de ayuda sale lo dice el cliente:
+        // con excel de pedido (AMI, APC) se ofrecen los dos; sin él
+        // (genéricos) solo el de producción. Ninguno es obligatorio. El
+        // servidor vuelve a rechazar un pedido para un genérico; esto solo lo
+        // enseña.
         (function () {
             const formulario = document.getElementById('formTemporada');
             const cliente = document.getElementById('clienteTemporada');
             const pedido = document.getElementById('excelPedido');
-            const produccion = document.getElementById('excelProduccion');
-            const marcaProduccion = document.getElementById('marcaProduccion');
-            const guardadoPedido = formulario.dataset.guardadoPedido === 'true';
-            const guardadoProduccion = formulario.dataset.guardadoProduccion === 'true';
-            const clienteInicial = cliente.value;
 
             function ajustar() {
                 const opcion = cliente.options[cliente.selectedIndex];
                 const conPedido = opcion && opcion.dataset.pedido === 'true';
-                // Lo guardado vale si sigue siendo del mismo cliente.
-                const mismoCliente = cliente.value === clienteInicial;
                 document.getElementById('filaPedido').hidden = !conPedido;
                 if (!conPedido) {
                     pedido.value = '';
                 }
-                pedido.required = conPedido && !(guardadoPedido && mismoCliente);
-                produccion.required = !conPedido && !(guardadoProduccion && mismoCliente);
-                marcaProduccion.textContent = conPedido ? 'Opcional' : 'Obligatorio';
-                marcaProduccion.classList.toggle('obligatorio', !conPedido);
                 const texto = conPedido ? cliente.value : 'GENERICO';
                 document.querySelectorAll('.texto-cliente').forEach(function (parrafo) {
                     parrafo.hidden = parrafo.dataset.textoCliente !== texto;
@@ -186,6 +198,34 @@
             formulario.addEventListener('submit', function () {
                 document.getElementById('avisoSubiendo').hidden = false;
             });
+        })();
+
+        // Filtro de la lista por cliente: esconde las filas de los demás. La
+        // temporada que se está editando sigue a la vista aunque sea de otro
+        // cliente, para no perder de vista dónde se está.
+        (function () {
+            const filtro = document.getElementById('filtroClienteTemporadas');
+            if (!filtro) {
+                return;
+            }
+            const filas = document.querySelectorAll('.temporada-guardada');
+            const vacio = document.getElementById('sinTemporadasDelCliente');
+
+            function filtrar() {
+                let visibles = 0;
+                filas.forEach(function (fila) {
+                    const ver = filtro.value === '' || fila.dataset.cliente === filtro.value
+                        || fila.classList.contains('editandose');
+                    fila.hidden = !ver;
+                    if (ver) {
+                        visibles++;
+                    }
+                });
+                vacio.hidden = visibles > 0;
+            }
+
+            filtro.addEventListener('change', filtrar);
+            filtrar();
         })();
     </script>
 </main>

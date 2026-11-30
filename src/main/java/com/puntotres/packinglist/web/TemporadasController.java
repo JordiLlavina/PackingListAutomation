@@ -35,15 +35,14 @@ import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
  * quitó: los modelos y sus fotos entran por la Carga de modelos
  * (/carga-modelos), donde se revisan uno a uno.
  *
- * Cada temporada guarda dos excels, y cuál es obligatorio lo decide el
- * cliente ({@code pedido-cliente} en application.yml):
- * <ul>
- *   <li>AMI y APC: el excel de PEDIDO del cliente es obligatorio y el de
- *       PRODUCCIÓN de Puntotres, opcional (trae lo que el pedido no dice: el
- *       nombre de la piel, y en AMI el del bolso).</li>
- *   <li>Los genéricos no tienen excel de pedido: el de producción es el
- *       obligatorio.</li>
- * </ul>
+ * Cada temporada guarda dos excels, el de PEDIDO del cliente (solo AMI y
+ * APC, {@code pedido-cliente} en application.yml; los genéricos no lo
+ * tienen) y el de PRODUCCIÓN de Puntotres, y los dos son OPCIONALES
+ * (noviembre de 2026, decisión del usuario): una temporada puede nacer para
+ * prototipos y muestras, que no tienen pedido ni producción hasta más
+ * adelante, y los excels se adjuntan después editándola. Las pantallas que
+ * leen el pedido solo ofrecen las temporadas que lo tienen
+ * ({@link ArchivoTemporadas#paraElDesplegable()}).
  */
 @Controller
 public class TemporadasController {
@@ -124,20 +123,6 @@ public class TemporadasController {
             return error(redirect, config.getNombre() + " no trabaja con excel de pedido: su temporada "
                     + "se guarda con el " + ROTULO_PRODUCCION.toLowerCase() + ".", id);
         }
-        // El obligatorio tiene que quedar guardado: subido ahora o de antes.
-        boolean tendraPedido = excelPedido != null
-                || (clienteConPedido && anterior.map(TemporadaGuardada::tienePedido).orElse(false));
-        boolean tendraProduccion = excelProduccion != null
-                || anterior.map(TemporadaGuardada::tieneProduccion).orElse(false);
-        if (clienteConPedido && !tendraPedido) {
-            return error(redirect, "Sube el " + ROTULO_PEDIDO.toLowerCase() + ": para "
-                    + config.getNombre() + " es obligatorio, es el que leen el packing list y las etiquetas.", id);
-        }
-        if (!clienteConPedido && !tendraProduccion) {
-            return error(redirect, "Sube el " + ROTULO_PRODUCCION.toLowerCase() + ": para "
-                    + config.getNombre() + " es obligatorio, porque no tiene excel de pedido.", id);
-        }
-
         // Si una temporada cambia de cliente, sus vínculos con los modelos del
         // cliente viejo no pueden quedarse: se sueltan. Los del nuevo se hacen
         // en la carga de modelos, como todos.
@@ -190,7 +175,7 @@ public class TemporadasController {
                 .body(excel);
     }
 
-    /** Clave de cliente → si trabaja con excel de pedido, para que la pantalla pinte el obligatorio. */
+    /** Clave de cliente → si trabaja con excel de pedido, para que la pantalla ofrezca o esconda su fila. */
     private Map<String, Boolean> conPedidoPorCliente() {
         Map<String, Boolean> conPedido = new LinkedHashMap<>();
         catalogoClientes.getClientes().forEach((clave, config) -> conPedido.put(clave, config.isPedidoCliente()));
