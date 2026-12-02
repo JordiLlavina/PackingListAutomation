@@ -38,7 +38,7 @@ import com.puntotres.packinglist.service.VolcadoExcel;
 
 /**
  * Lee con Claude el pedido de SMS (muestras de venta) de un cliente que no
- * tiene lector propio: todos menos APC, que tiene {@link ApcSmsExcel}. Cada
+ * tiene lector propio: todos menos APC y AMI ({@link LectoresSms}). Cada
  * cliente lo manda a su manera, en excel o en PDF, y escribir un lector por
  * cliente no compensa.
  *

@@ -46,7 +46,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import com.puntotres.packinglist.persistence.Etapa;
-import com.puntotres.packinglist.persistence.MemoriaPieles;
 import com.puntotres.packinglist.persistence.Modelo;
 import com.puntotres.packinglist.persistence.TablaColores;
 import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
@@ -68,9 +67,6 @@ class CorteSmsControllerTest {
 
     @Autowired
     private CatalogoModelos catalogo;
-
-    @Autowired
-    private MemoriaPieles memoriaPieles;
 
     @Autowired
     private TablaColores tablaColores;
@@ -102,14 +98,17 @@ class CorteSmsControllerTest {
     }
 
     @Test
-    void laEntradaOfreceTodosLosClientesYArrancaEnApcSinPedirFotos() throws Exception {
+    void laEntradaOfreceTodosLosClientesYArrancaEnElPrimeroConLectorSinPedirFotos() throws Exception {
         String pagina = mvc.perform(get("/documentos-corte/sms"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertTrue(pagina.matches("(?s).*<option value=\"APC\"[^>]*data-con-lector=\"true\"[^>]*selected[^>]*>"
+        assertTrue(pagina.matches("(?s).*<option value=\"APC\"[^>]*data-con-lector=\"true\"[^>]*>"
                 + "A\\.P\\.C\\.</option>.*"), pagina);
-        assertTrue(pagina.matches("(?s).*<option value=\"AMI\"[^>]*data-con-lector=\"false\"[^>]*>AMI</option>.*"),
+        // Arranca en el primero con lector propio, que es AMI: va antes que APC en la lista.
+        assertTrue(pagina.matches("(?s).*<option value=\"AMI\"[^>]*data-con-lector=\"true\"[^>]*selected[^>]*>"
+                + "AMI</option>.*"), pagina);
+        assertTrue(pagina.matches("(?s).*<option value=\"KAMI\"[^>]*data-con-lector=\"false\"[^>]*>Kami</option>.*"),
                 pagina);
         assertFalse(pagina.matches("(?s).*<option[^>]*disabled.*") || pagina.contains("en desarrollo"),
                 "ya no hay clientes apagados: los que no tienen lector van por la IA");
@@ -181,6 +180,35 @@ class CorteSmsControllerTest {
         }
     }
 
+    @Test
+    void amiTieneLectorPropioYVaDirectoALaDescargaConLoNuevoAlPie() throws Exception {
+        byte[] ami;
+        try (InputStream entrada = getClass().getResourceAsStream("/ejemplos/corte/SMS_AMI_AH27.xlsx")) {
+            ami = entrada.readAllBytes();
+        }
+
+        mvc.perform(generar("AMI", "AH27", ami)).andExpect(redirectedUrl("/documentos-corte/sms/resultados"));
+
+        String pagina = mvc.perform(get("/documentos-corte/sms/resultados").session(sesion))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(pagina.contains("AMI AH27 - Hojas de Corte.xlsx") && pagina.contains("Hojas de corte (12 hojas)"),
+                pagina);
+        assertTrue(pagina.contains("Nuevos en el sistema") && pagina.contains("ULL814"), pagina);
+        byte[] excel = mvc.perform(get("/documentos-corte/sms/descargar").session(sesion))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (Workbook libro = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
+            assertEquals(12, libro.getNumberOfSheets());
+            Sheet primera = libro.getSheetAt(0);
+            assertEquals("ULL814.AL0245 - 001 NOIR", primera.getSheetName());
+            List<String> textos = textos(primera);
+            assertTrue(textos.contains("AMI | Temporada AH27 | SMS"), textos.toString());
+            assertTrue(textos.contains("SAC AMI CANDY"), textos.toString());
+            assertTrue(textos.contains("Cantidad  2"), "«1+1»: una SMS y un TAP " + textos);
+            assertTrue(textos.stream().anyMatch(texto -> texto.contains("BARON")), textos.toString());
+            assertTrue(textos.contains("COLOR\n001 NOIR"), "el color del bolso en la piel " + textos);
+        }
+    }
+
     // --- Clientes sin lector propio: lectura con IA (simulada) y revisión ---
 
     private static LecturaSmsIa.Linea leida(int fila, String referencia, String codigo, String color,
@@ -190,21 +218,21 @@ class CorteSmsControllerTest {
     }
 
     private void simularLectura(Boolean esDelCliente, LecturaSmsIa.Linea... lineas) {
-        when(lectorIa.leer(any(), any(), eq("AMI"), any())).thenReturn(new LecturaSmsIa("SANDRO", esDelCliente,
+        when(lectorIa.leer(any(), any(), eq("KAMI"), any())).thenReturn(new LecturaSmsIa("SANDRO", esDelCliente,
                 "logo SANDRO en la cabecera", true, "", List.of(lineas), List.of("hoja SMS, fila 9: dudosa")));
     }
 
     @Test
     void unClienteSinLectorSeLeeConIaYVaALaRevisionConLaAlertaDeOtroCliente() throws Exception {
-        simularLectura(false, leida(2, "ULL9S01.AL9S01", "9S1", "NOIR", 2), leida(3, "ULL9S01.AL9S01", "9S2",
+        simularLectura(false, leida(2, "KS9S01", "9S1", "NOIR", 2), leida(3, "KS9S01", "9S2",
                 "ROUGE", null));
 
-        mvc.perform(generar("AMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
+        mvc.perform(generar("KAMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
 
         String pagina = mvc.perform(get("/documentos-corte/sms/revision").session(sesion))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertTrue(pagina.contains("Este documento parece de SANDRO, no de AMI: logo SANDRO en la cabecera"), pagina);
-        assertTrue(pagina.contains("value=\"ULL9S01.AL9S01\"") && pagina.contains("hoja SMS, fila 9: dudosa"));
+        assertTrue(pagina.contains("Este documento parece de SANDRO, no de Kami: logo SANDRO en la cabecera"), pagina);
+        assertTrue(pagina.contains("value=\"KS9S01\"") && pagina.contains("hoja SMS, fila 9: dudosa"));
         assertTrue(casilla(pagina, 0).contains("checked"), "con muestras: " + casilla(pagina, 0));
         assertFalse(casilla(pagina, 1).isEmpty() || casilla(pagina, 1).contains("checked"),
                 "sin muestras viene desmarcada: " + casilla(pagina, 1));
@@ -212,35 +240,36 @@ class CorteSmsControllerTest {
 
     @Test
     void unaFilaIncluidaSinMuestrasVuelveALaRevisionConSuError() throws Exception {
-        simularLectura(true, leida(2, "ULL9S01.AL9S01", "9S1", "NOIR", 2));
-        mvc.perform(generar("AMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
+        simularLectura(true, leida(2, "KS9S01", "9S1", "NOIR", 2));
+        mvc.perform(generar("KAMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
 
-        mvc.perform(revisar(fila(0, "ULL9S01.AL9S01", "9S1", "NOIR", "")))
+        mvc.perform(revisar(fila(0, "KS9S01", "9S1", "NOIR", "")))
                 .andExpect(redirectedUrl("/documentos-corte/sms/revision"))
-                .andExpect(flash().attribute("errores", List.of("ULL9S01.AL9S01 (SMS, fila 2): faltan las muestras")));
+                .andExpect(flash().attribute("errores", List.of("KS9S01 (SMS, fila 2): faltan las muestras")));
     }
 
     @Test
     void generarDesdeLaRevisionDescargaYEnsenaLoNuevoQueSePuedeEntrarEnElSistema() throws Exception {
-        simularLectura(true, leida(2, "ULL9S02.AL9S02", "9S3", "NOIR", 2));
-        mvc.perform(generar("AMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
+        simularLectura(true, leida(2, "KS9S02", "9S3", "NOIR", 2));
+        mvc.perform(generar("KAMI", "SS27", real())).andExpect(redirectedUrl("/documentos-corte/sms/revision"));
 
-        mvc.perform(revisar(fila(0, "ULL9S02.AL9S02", "9S3", "NOIR", "2"),
-                        fila(1, "ULL9S02.AL9S02", "9S4", "BLEU", "1 SMS")))
+        mvc.perform(revisar(fila(0, "KS9S02", "9S3", "NOIR", "2"),
+                        fila(1, "KS9S02", "9S4", "BLEU", "1 SMS")))
                 .andExpect(redirectedUrl("/documentos-corte/sms/resultados"));
 
         String pagina = mvc.perform(get("/documentos-corte/sms/resultados").session(sesion))
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(pagina.contains("Nuevos en el sistema") && pagina.contains("ULL9S02")
-                && pagina.contains("AL9S02") && pagina.contains("9S4"), pagina);
+        assertTrue(pagina.contains("Nuevos en el sistema") && pagina.contains("KS9S02") && pagina.contains("9S4"),
+                pagina);
         byte[] excel = mvc.perform(get("/documentos-corte/sms/descargar").session(sesion))
                 .andReturn().getResponse().getContentAsByteArray();
         try (Workbook libro = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
             assertEquals(2, libro.getNumberOfSheets());
-            assertTrue(textos(libro.getSheetAt(1)).contains("AMI | Temporada SS27 | SMS"));
+            assertTrue(textos(libro.getSheetAt(1)).contains("KAMI | Temporada SS27 | SMS"));
         }
 
-        // Entrar el modelo sin nombre no deja; con nombre entra en Muestras con su piel y su forro.
+        // Entrar el modelo sin nombre no deja; con nombre entra en Muestras con su forro (un genérico:
+        // el modelo es su artículo y no hay lista de pieles).
         mvc.perform(post("/documentos-corte/sms/novedades/m0").session(sesion).param("m0.nombre", " "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje", containsString("falta el nombre")));
@@ -248,18 +277,16 @@ class CorteSmsControllerTest {
                         .param("m0.a0.forro", "STILLA 999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.entrados[0]").value("m0"));
-        Modelo modelo = catalogo.modelo("AMI", "ULL9S02").orElseThrow();
+        Modelo modelo = catalogo.modelo("KAMI", "KS9S02").orElseThrow();
         assertEquals(Etapa.SMS, modelo.getEtapa());
         assertEquals("BOLSO PRUEBA", modelo.getNombre());
-        assertEquals("STILLA 999", catalogo.articulo("AMI", "ULL9S02.AL9S02").orElseThrow().getForro());
+        assertEquals("STILLA 999", catalogo.articulo("KAMI", "KS9S02").orElseThrow().getForro());
 
-        // «Entrar todo» entra lo que queda: la piel y los colores.
-        mvc.perform(post("/documentos-corte/sms/novedades").session(sesion).param("p0.nombre", "alpaca"))
+        // «Entrar todo» entra lo que queda: los colores.
+        mvc.perform(post("/documentos-corte/sms/novedades").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pendientes").value(0));
-        assertEquals("ALPACA", memoriaPieles.pielesDe("AMI").stream()
-                .filter(p -> p.getRefPiel().equals("AL9S02")).findFirst().orElseThrow().getNombre());
-        assertEquals("BLEU", tablaColores.buscar("AMI", "9S4").orElseThrow().getDescripcion());
+        assertEquals("BLEU", tablaColores.buscar("KAMI", "9S4").orElseThrow().getDescripcion());
     }
 
     /** La etiqueta <input> de la casilla de incluir de la fila i. */

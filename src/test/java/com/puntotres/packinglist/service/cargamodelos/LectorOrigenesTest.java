@@ -102,11 +102,26 @@ class LectorOrigenesTest {
     }
 
     @Test
-    void soloApcTieneLectorDeSms() {
+    void apcYAmiTienenLectorDeSms() {
         assertTrue(lector.admite(OrigenCarga.SMS, "APC"));
-        assertFalse(lector.admite(OrigenCarga.SMS, "AMI"));
+        assertTrue(lector.admite(OrigenCarga.SMS, "AMI"));
+        assertFalse(lector.admite(OrigenCarga.SMS, "KAMI"));
         assertFalse(lector.admite(OrigenCarga.TEMPORADA, "KAMI"));
         assertTrue(lector.admite(OrigenCarga.PRODUCCION, "KAMI"));
-        assertThrows(IllegalArgumentException.class, () -> lector.deSms("AMI", new byte[0]));
+        assertThrows(IllegalArgumentException.class, () -> lector.deSms("KAMI", new byte[0]));
+    }
+
+    @Test
+    void elExcelDeSmsDeAmiDaUnArticuloPorModeloYTejidoConSusColores() throws Exception {
+        LecturaOrigen lectura = lector.deSms("AMI", recurso("/ejemplos/corte/SMS_AMI_AH27.xlsx"));
+
+        assertEquals(List.of("ULL814.AL0245", "ULL815.AL0245", "ULL820.AL0245", "USL760.AL0245"),
+                lectura.articulos().stream().map(ArticuloLeido::referencia).toList());
+        ArticuloLeido articulo = lectura.articulos().get(0);
+        assertEquals("ULL814", articulo.modelo());
+        assertEquals("AL0245", articulo.refPiel());
+        assertEquals("SAC AMI CANDY", articulo.nombreModelo());
+        assertEquals("BARON", articulo.nombrePiel());
+        assertEquals(3, articulo.colores().size());
     }
 }

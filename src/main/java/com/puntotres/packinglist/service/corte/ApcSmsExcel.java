@@ -58,7 +58,10 @@ import org.openxmlformats.schemas.drawingml.x2006.main.CTSolidColorFillPropertie
  *   <li>CODIGO: la referencia entera, piel + modelo ("PXCBC-F67008"). El
  *       cliente la escribe a veces con un tabulador delante o con espacios
  *       alrededor del guion ("PXCBC -H63044"), y una referencia no lleva
- *       espacios: se quitan todos.</li>
+ *       espacios: se quitan todos. Cada temporada la titula a su manera
+ *       (PREFALL 27: «CODIGO PIEL + MODELO» en FEMME, «REF» en SUZANNE) y
+ *       una hoja sin ninguno de esos títulos (HOMME de PREFALL 27) la forma
+ *       con CODE MATIERE + «-» + CODE MODELE.</li>
  *   <li>CODE MODELE (opcional): el modelo, que también va dentro de la
  *       referencia; si no cuadran, manda la referencia y se avisa.</li>
  *   <li>MODELE (opcional): el nombre del bolso ("LE NEIGE").</li>
@@ -74,7 +77,7 @@ import org.openxmlformats.schemas.drawingml.x2006.main.CTSolidColorFillPropertie
  *       tantos colores como pieles.</li>
  *   <li>COLORIS DOUBLURE en FEMME, FORRO en HOMME (opcionales): el forro, tal
  *       cual ("STILLA 999").</li>
- *   <li>Commande SMS: las muestras. Un número, o un número con texto detrás
+ *   <li>Commande SMS (CANTIDAD en PREFALL 27): las muestras. Un número, o un número con texto detrás
  *       ("4 SMS"): manda el número del principio. «PAS DE SMS» o un cero no
  *       se cortan, sin aviso; cualquier otra cosa no se corta y se avisa.</li>
  *   <li>CROQUIS (opcional): las imágenes ancladas en esa celda. La misma imagen
@@ -83,11 +86,23 @@ import org.openxmlformats.schemas.drawingml.x2006.main.CTSolidColorFillPropertie
  */
 public final class ApcSmsExcel {
 
-    static final String TITULO_REFERENCIA = "CODIGO";
     static final String TITULO_COLOR = "COLORIS A.P.C.";
     static final String TITULO_PIEL = "ARTICLE";
-    static final String TITULO_MUESTRAS = "Commande SMS";
+    /** Los títulos de las muestras, tal como los escribe el cliente, para los mensajes. */
+    public static final String TITULOS_MUESTRAS ="«Commande SMS» o «CANTIDAD»";
 
+    /**
+     * La referencia: «CODIGO» en FALL 27; en PREFALL 27, «CODIGO PIEL +
+     * MODELO» en FEMME y «REF» en SUZANNE. HOMME de PREFALL 27 no trae
+     * ninguna (su fórmula va bajo un segundo «CODE MATIERE») y se forma con
+     * {@link #CODE_MATIERE} + «-» + {@link #CODE_MODELE}, que es lo que
+     * calculan esas fórmulas.
+     */
+    private static final List<String> REFERENCIA = List.of(clave("CODIGO"), clave("CODIGO PIEL + MODELO"),
+            clave("REF"));
+    /** Las muestras: «Commande SMS» en FALL 27, «CANTIDAD» en PREFALL 27. */
+    private static final List<String> MUESTRAS = List.of(clave("Commande SMS"), clave("CANTIDAD"));
+    private static final String CODE_MATIERE = clave("CODE MATIERE");
     private static final String CODE_MODELE = clave("CODE MODELE");
     private static final String MODELE = clave("MODELE");
     private static final String COLOR_PIEL = clave("COLORIS FOURNISSEURS");
@@ -109,8 +124,15 @@ public final class ApcSmsExcel {
         }
     }
 
-    private record Columnas(int filaTitulos, int referencia, int color, int piel, int muestras,
-                            int modelo, int nombreModelo, int colorPiel, int forro, int croquis) {
+    /**
+     * Dónde está cada cosa en una hoja. Sin columna de referencia
+     * ({@code referencia} -1), la referencia es {@code codigoPiel} + «-» +
+     * {@code modelo}. {@code tituloMuestras} es el título tal como lo escribe
+     * la hoja, para los avisos.
+     */
+    private record Columnas(int filaTitulos, int referencia, int codigoPiel, int color, int piel, int muestras,
+                            String tituloMuestras, int modelo, int nombreModelo, int colorPiel, int forro,
+                            int croquis) {
     }
 
     private ApcSmsExcel() {
@@ -123,11 +145,16 @@ public final class ApcSmsExcel {
      * su protección contra «zip bombs» rechaza algunos dibujos incrustados.
      */
     public static Lectura leer(byte[] excel, ClienteCorte cliente) throws IOException {
+        return abrir(excel, libro -> leer(libro, cliente));
+    }
+
+    /** Abre el excel desde un fichero temporal (ver {@link #leer(byte[], ClienteCorte)}) y lo lee. */
+    static Lectura abrir(byte[] excel, java.util.function.Function<Workbook, Lectura> lector) throws IOException {
         Path temporal = Files.createTempFile("excel-sms-", ".xlsx");
         try {
             Files.write(temporal, excel);
             try (Workbook libro = WorkbookFactory.create(temporal.toFile(), null, true)) {
-                return leer(libro, cliente);
+                return lector.apply(libro);
             }
         } finally {
             Files.deleteIfExists(temporal);
@@ -172,19 +199,18 @@ public final class ApcSmsExcel {
                 continue;
             }
             String donde = hoja.getSheetName() + ", fila " + (numero + 1);
-            String referencia = texto(fila, columnas.referencia()).replaceAll("\\s+", "")
-                    .toUpperCase(Locale.ROOT);
+            String referencia = referencia(fila, columnas);
             String encargo = texto(fila, columnas.muestras());
             if (referencia.isEmpty()) {
                 if (muestras(encargo) > 0) {
-                    avisos.add(donde + ": tiene «" + TITULO_MUESTRAS + "» pero no «" + TITULO_REFERENCIA
-                            + "»: no se corta");
+                    avisos.add(donde + ": tiene «" + columnas.tituloMuestras() + "» pero no referencia: no se "
+                            + "corta");
                 }
                 continue;
             }
             int muestras = muestras(encargo);
             if (muestras < 0) {
-                avisos.add(donde + " (" + referencia + "): «" + TITULO_MUESTRAS + "» "
+                avisos.add(donde + " (" + referencia + "): «" + columnas.tituloMuestras() + "» "
                         + (encargo.isEmpty() ? "está vacía" : "dice «" + encargo + "», que no es un número")
                         + ": no se corta");
                 continue;
@@ -222,7 +248,24 @@ public final class ApcSmsExcel {
     }
 
     /**
-     * Las muestras de «Commande SMS»: el número del principio ("4 SMS" = 4),
+     * La referencia de la fila, sin espacios ("PXCBC -H63044" → "PXCBC-H63044"):
+     * la de su columna o, sin ella, código de piel + «-» + modelo; "" si
+     * falta alguno de los dos (en el real, una fila sin código de piel).
+     */
+    private static String referencia(Row fila, Columnas columnas) {
+        String referencia;
+        if (columnas.referencia() >= 0) {
+            referencia = texto(fila, columnas.referencia());
+        } else {
+            String piel = texto(fila, columnas.codigoPiel());
+            String modelo = texto(fila, columnas.modelo());
+            referencia = piel.isEmpty() || modelo.isEmpty() ? "" : piel + "-" + modelo;
+        }
+        return referencia.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * Las muestras de «Commande SMS» o «CANTIDAD»: el número del principio ("4 SMS" = 4),
      * 0 si no hay que cortar ninguna («PAS DE SMS», "0") y -1 si no se sabe
      * (vacía o un texto que no empieza por un número).
      */
@@ -303,27 +346,35 @@ public final class ApcSmsExcel {
             for (Cell celda : fila) {
                 titulos.putIfAbsent(clave(texto(fila, celda.getColumnIndex())), celda.getColumnIndex());
             }
-            Integer referencia = titulos.get(clave(TITULO_REFERENCIA));
+            int referencia = primera(titulos, REFERENCIA);
+            int codigoPiel = titulos.getOrDefault(CODE_MATIERE, -1);
+            int modelo = titulos.getOrDefault(CODE_MODELE, -1);
             Integer color = titulos.get(clave(TITULO_COLOR));
             Integer piel = titulos.get(clave(TITULO_PIEL));
-            Integer muestras = titulos.get(clave(TITULO_MUESTRAS));
-            if (referencia == null || color == null || piel == null || muestras == null) {
+            int muestras = primera(titulos, MUESTRAS);
+            boolean hayReferencia = referencia >= 0 || (codigoPiel >= 0 && modelo >= 0);
+            if (!hayReferencia || color == null || piel == null || muestras < 0) {
                 continue;
             }
-            int forro = FORRO.stream().filter(titulos::containsKey).map(titulos::get).findFirst().orElse(-1);
-            return Optional.of(new Columnas(numero, referencia, color, piel, muestras,
-                    titulos.getOrDefault(CODE_MODELE, -1), titulos.getOrDefault(MODELE, -1),
-                    titulos.getOrDefault(COLOR_PIEL, -1), forro, titulos.getOrDefault(CROQUIS, -1)));
+            return Optional.of(new Columnas(numero, referencia, codigoPiel, color, piel, muestras,
+                    texto(fila, muestras), modelo, titulos.getOrDefault(MODELE, -1),
+                    titulos.getOrDefault(COLOR_PIEL, -1), primera(titulos, FORRO),
+                    titulos.getOrDefault(CROQUIS, -1)));
         }
         return Optional.empty();
     }
 
-    private static String titulosObligatorios() {
-        return "«" + TITULO_REFERENCIA + "», «" + TITULO_COLOR + "», «" + TITULO_PIEL + "» y «"
-                + TITULO_MUESTRAS + "»";
+    /** La columna del primero de esos títulos que tenga la fila; -1 si ninguno. */
+    private static int primera(Map<String, Integer> titulos, List<String> claves) {
+        return claves.stream().filter(titulos::containsKey).map(titulos::get).findFirst().orElse(-1);
     }
 
-    private static boolean tieneDatos(Sheet hoja) {
+    private static String titulosObligatorios() {
+        return "«CODIGO» (o «CODIGO PIEL + MODELO», «REF», o «CODE MATIERE» y «CODE MODELE»), «" + TITULO_COLOR
+                + "», «" + TITULO_PIEL + "» y " + TITULOS_MUESTRAS;
+    }
+
+    static boolean tieneDatos(Sheet hoja) {
         for (Row fila : hoja) {
             for (Cell celda : fila) {
                 if (!texto(fila, celda.getColumnIndex()).isEmpty()) {
@@ -606,7 +657,7 @@ public final class ApcSmsExcel {
     }
 
     /** El texto de la celda, sin tabuladores ni espacios de más; "" si no hay columna o celda. */
-    private static String texto(Row fila, int columna) {
+    static String texto(Row fila, int columna) {
         if (columna < 0) {
             return "";
         }

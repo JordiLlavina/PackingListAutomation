@@ -15,6 +15,7 @@ import com.puntotres.packinglist.service.cargamodelos.LecturaOrigen.ArticuloLeid
 import com.puntotres.packinglist.service.cargamodelos.LecturaOrigen.ColorLeido;
 import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
 import com.puntotres.packinglist.service.corte.ApcSmsExcel;
+import com.puntotres.packinglist.service.corte.LectoresSms;
 import com.puntotres.packinglist.service.corte.ArticuloCorte;
 import com.puntotres.packinglist.service.corte.ClienteCorte;
 import com.puntotres.packinglist.service.corte.ColorCorte;
@@ -139,7 +140,7 @@ public class LectorOrigenes {
             throw new IllegalArgumentException("el excel de SMS de " + cliente + " todavía está en desarrollo");
         }
         ClienteCorte lector = reglas.clientePara(cliente).orElseThrow();
-        ApcSmsExcel.Lectura lectura = ApcSmsExcel.leer(excel, lector);
+        ApcSmsExcel.Lectura lectura = LectoresSms.leer(cliente, excel, lector);
         Map<String, List<LineaSms>> porReferencia = new LinkedHashMap<>();
         Map<String, List<Imagen>> croquis = new LinkedHashMap<>();
         for (LineaSms linea : lectura.lineas()) {

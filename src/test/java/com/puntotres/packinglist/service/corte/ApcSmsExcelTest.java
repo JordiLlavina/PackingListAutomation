@@ -236,6 +236,87 @@ class ApcSmsExcelTest {
         assertEquals("", lineas.get(3).colorMuestra());
     }
 
+    // --- El de PREFALL 27: cada hoja titula la referencia y las muestras a su manera ---
+
+    private static byte[] prefall() throws IOException {
+        try (InputStream entrada = ApcSmsExcelTest.class
+                .getResourceAsStream("/ejemplos/corte/COMMANDE_SMS_APC_PREFALL27.xlsx")) {
+            return entrada.readAllBytes();
+        }
+    }
+
+    @Test
+    void elDePrefallSeLeeEnSusTresHojas() throws IOException {
+        ApcSmsExcel.Lectura lectura = ApcSmsExcel.leer(prefall(), apc);
+
+        // FEMME: 36 filas con cantidad, la 2 sin referencia. HOMME: 9, cuatro «PAS DE SMS».
+        // SUZANNE: 5, una con 0.
+        assertEquals(35, lectura.lineas().stream().filter(linea -> linea.hoja().equals("SMS FEMME")).count());
+        assertEquals(5, lectura.lineas().stream().filter(linea -> linea.hoja().equals("SMS HOMME")).count());
+        assertEquals(4, lectura.lineas().stream().filter(linea -> linea.hoja().equals("SMS SUZANNE")).count());
+        assertTrue(lectura.avisos().contains("SMS FEMME, fila 2: tiene «CANTIDAD» pero no referencia: no se "
+                + "corta"), lectura.avisos().toString());
+    }
+
+    @Test
+    void laReferenciaSaleDeCodigoPielMasModeloDeRefODeCodeMatiereYCodeModele() throws IOException {
+        Map<String, LineaSms> lineas = porDonde(ApcSmsExcel.leer(prefall(), apc));
+
+        // FEMME: «CODIGO PIEL + MODELO», una fórmula.
+        LineaSms femme = lineas.get("SMS FEMME, fila 3");
+        assertEquals("PXCBC-F67008", femme.referencia());
+        assertEquals("F67008", femme.modelo());
+        assertEquals(3, femme.muestras());
+        assertEquals("BAJ", femme.color().codigo());
+        assertEquals(new PielCorte("ALPACA TOUCH", "CACCIA"), femme.pieles().principal());
+        // HOMME: ni CODIGO ni REF; «PXCBC » con un espacio detrás en el real.
+        assertEquals("PXCBC-H63044", lineas.get("SMS HOMME, fila 6").referencia());
+        assertEquals("PXCBC-M67115", lineas.get("SMS HOMME, fila 3").referencia());
+        // SUZANNE: «REF».
+        assertEquals("PXBVV-F67104", lineas.get("SMS SUZANNE, fila 3").referencia());
+        assertEquals(4, lineas.get("SMS SUZANNE, fila 3").muestras());
+        assertEquals("STILLA 175", lineas.get("SMS SUZANNE, fila 3").pieles().forro().nombre());
+    }
+
+    @Test
+    void sinColumnaDeReferenciaSeFormaConCodeMatiereYCodeModele() throws IOException {
+        byte[] excel;
+        try (XSSFWorkbook libro = new XSSFWorkbook()) {
+            XSSFSheet hoja = libro.createSheet("HOMME");
+            fila(hoja, 0, "CODE MODELE", "CODE MATIERE", "COLORIS A.P.C.", "ARTICLE", "CANTIDAD");
+            fila(hoja, 1, "H63044", " PXCBC ", "LZZ NOIR", "ALPACA TOUCH", "2");
+            // Sin código de piel no hay referencia: se avisa como una fila sin CODIGO.
+            fila(hoja, 2, "H63044", "", "LZZ NOIR", "ALPACA TOUCH", "1");
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            libro.write(salida);
+            excel = salida.toByteArray();
+        }
+
+        ApcSmsExcel.Lectura lectura = ApcSmsExcel.leer(excel, apc);
+
+        assertEquals(1, lectura.lineas().size());
+        assertEquals("PXCBC-H63044", lectura.lineas().get(0).referencia());
+        assertEquals("H63044", lectura.lineas().get(0).modelo());
+        assertTrue(lectura.avisos().contains("HOMME, fila 3: tiene «CANTIDAD» pero no referencia: no se corta"),
+                lectura.avisos().toString());
+    }
+
+    @Test
+    void losAvisosDeLasMuestrasDicenElTituloDeSuHoja() throws IOException {
+        byte[] excel;
+        try (XSSFWorkbook libro = new XSSFWorkbook()) {
+            XSSFSheet hoja = libro.createSheet("SMS FEMME");
+            fila(hoja, 0, "CODIGO PIEL + MODELO", "COLORIS A.P.C.", "ARTICLE", "CANTIDAD");
+            fila(hoja, 1, "PXCBC-F67008", "LZZ NOIR", "ALPACA TOUCH", "TBC");
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            libro.write(salida);
+            excel = salida.toByteArray();
+        }
+
+        assertTrue(ApcSmsExcel.leer(excel, apc).avisos().contains("SMS FEMME, fila 2 (PXCBC-F67008): «CANTIDAD» "
+                + "dice «TBC», que no es un número: no se corta"));
+    }
+
     @Test
     void unExcelSinLasColumnasNoEsElDeSms() throws IOException {
         byte[] excel;

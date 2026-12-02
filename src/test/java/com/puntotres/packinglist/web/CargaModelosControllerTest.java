@@ -276,7 +276,7 @@ class CargaModelosControllerTest {
                 .andExpect(flash().attribute("origen", "TEMPORADA"));
         mvc.perform(multipart("/carga-modelos/origen")
                         .file(new MockMultipartFile("excel", "sms.xlsx", TIPO_XLSX, "x".getBytes()))
-                        .param("origen", "SMS").param("cliente", "AMI"))
+                        .param("origen", "SMS").param("cliente", "KAMI"))
                 .andExpect(redirectedUrl("/carga-modelos"))
                 .andExpect(flash().attribute("error", containsString("en desarrollo")));
         mvc.perform(multipart("/carga-modelos/origen").param("origen", "GRUPO").param("cliente", "AMI"))

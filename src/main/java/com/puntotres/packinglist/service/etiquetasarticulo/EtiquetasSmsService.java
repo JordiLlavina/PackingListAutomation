@@ -87,7 +87,7 @@ public class EtiquetasSmsService {
             }
         }
         if (etiquetas.isEmpty()) {
-            throw new IllegalArgumentException("ninguna fila tiene muestras en «Commande SMS»: no hay "
+            throw new IllegalArgumentException("ninguna fila tiene muestras en " + ApcSmsExcel.TITULOS_MUESTRAS + ": no hay "
                     + "ninguna etiqueta que imprimir");
         }
         // Con la clave y no con el nombre: "APC FALL 27 - Etiquetas SMS.docx", no "A.P.C. FALL 27 …".

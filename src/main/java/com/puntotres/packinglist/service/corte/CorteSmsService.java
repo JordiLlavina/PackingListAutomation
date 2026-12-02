@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
@@ -20,7 +19,7 @@ import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
  * maquetación que las órdenes de corte de producción
  * ({@link OrdenCorteExcelBuilder}), en un solo Excel.
  *
- * APC tiene lector propio ({@link ApcSmsExcel}, {@link #generar}); los demás
+ * APC y AMI tienen lector propio ({@link LectoresSms}, {@link #generar}); los demás
  * clientes se leen con IA ({@link LectorSmsIa}) y se revisan en pantalla
  * antes de llegar aquí ({@link #generarDesdeRevision}). Generar no guarda
  * nada: lo nuevo entra en el catálogo solo desde la zona de novedades
@@ -34,8 +33,6 @@ import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
 @Service
 public class CorteSmsService {
 
-    /** Los clientes cuyo excel de SMS se sabe leer. */
-    private static final Set<String> CON_LECTOR = Set.of("APC");
     private static final Pattern CARACTERES_INSEGUROS = Pattern.compile("[\\\\/:*?\"<>|]");
 
     private final DocumentosCorteService documentosCorte;
@@ -62,8 +59,7 @@ public class CorteSmsService {
     }
 
     public boolean admite(String claveCliente) {
-        return claveCliente != null && CON_LECTOR.contains(claveCliente)
-                && documentosCorte.clientePara(claveCliente).isPresent();
+        return LectoresSms.tieneLector(claveCliente) && documentosCorte.clientePara(claveCliente).isPresent();
     }
 
     /**
@@ -77,7 +73,7 @@ public class CorteSmsService {
                     + " todavía están en desarrollo");
         }
         ClienteCorte cliente = documentosCorte.clientePara(claveCliente).orElseThrow();
-        ApcSmsExcel.Lectura lectura = ApcSmsExcel.leer(excel, cliente);
+        ApcSmsExcel.Lectura lectura = LectoresSms.leer(claveCliente, excel, cliente);
         return generar(claveCliente, nombreCliente, temporada, lectura.lineas(), lectura.avisos(), true);
     }
 
@@ -152,7 +148,8 @@ public class CorteSmsService {
         }
         if (fichas.isEmpty()) {
             throw new IllegalArgumentException(colorDelBolsoEnLaPiel
-                    ? "ninguna fila tiene muestras que cortar en «" + ApcSmsExcel.TITULO_MUESTRAS + "»"
+                    ? "ninguna fila tiene muestras que cortar"
+                            + ("APC".equals(claveCliente) ? " en " + ApcSmsExcel.TITULOS_MUESTRAS : "")
                     : "no hay ninguna línea incluida que cortar");
         }
         long sinImagen = fichas.stream().filter(ficha -> ficha.fotos().isEmpty()).count();

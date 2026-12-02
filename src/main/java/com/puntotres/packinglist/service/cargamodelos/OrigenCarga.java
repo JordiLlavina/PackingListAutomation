@@ -10,7 +10,7 @@ public enum OrigenCarga {
 
     /** Una temporada guardada: su excel de pedido del cliente (AMI y APC). */
     TEMPORADA(Etapa.PRODUCCION, true),
-    /** El excel de pedido de SMS del cliente (de momento solo APC tiene lector). */
+    /** El excel de pedido de SMS del cliente (tienen lector APC y AMI, ver LectoresSms). */
     SMS(Etapa.SMS, true),
     /** El excel de producción de Puntotres: todos los clientes. */
     PRODUCCION(Etapa.PRODUCCION, true),

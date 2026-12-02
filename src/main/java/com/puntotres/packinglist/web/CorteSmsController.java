@@ -42,7 +42,7 @@ import com.puntotres.packinglist.service.corte.NovedadesSms.PielNueva;
 /**
  * Hojas de corte de las SMS (muestras de venta). Dos caminos según el cliente:
  * <ul>
- *   <li><b>APC</b>, con su lector ({@code ApcSmsExcel}): entrada → descarga,
+ *   <li><b>APC y AMI</b>, con su lector ({@code LectoresSms}): entrada → descarga,
  *       como siempre.</li>
  *   <li><b>Los demás</b>: el excel o PDF se lee con IA ({@link LectorSmsIa}) y
  *       pasa por una pantalla de revisión editable antes de generar; arriba,
