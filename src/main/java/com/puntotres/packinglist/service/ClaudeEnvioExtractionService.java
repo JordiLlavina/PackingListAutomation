@@ -22,7 +22,6 @@ import com.anthropic.models.messages.DocumentBlockParam;
 import com.anthropic.models.messages.ImageBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
-import com.anthropic.models.messages.Model;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.models.messages.StopReason;
@@ -73,15 +72,25 @@ public class ClaudeEnvioExtractionService {
      * max_tokens}: descifrar siete páginas de caligrafía consume MUCHO
      * razonamiento, y con el techo de 16.000 que había antes se lo comía
      * entero y la respuesta llegaba cortada ("se ha cortado por longitud"),
-     * sin JSON. La solución NO es fijar un presupuesto de razonamiento:
-     * Opus 4.8 solo admite {@code thinking.adaptive} y rechaza
-     * {@code thinking.enabled} con un 400. Se controla con
-     * {@code output_config.effort} y se le da techo de sobra.
+     * sin JSON; con 32.000 volvió a pasar con un envío largo (diciembre de
+     * 2026). La solución NO es fijar un presupuesto de razonamiento: Opus 5.5
+     * solo admite {@code thinking.adaptive} y rechaza {@code thinking.enabled}
+     * con un 400. Se controla con {@code output_config.effort} y se le da
+     * techo de sobra: solo se paga lo que se usa, así que un envío corto no
+     * cuesta más por tener el techo alto.
      */
-    private static final long TOKENS_MAXIMOS = 32_000L;
+    private static final long TOKENS_MAXIMOS = 64_000L;
 
     /**
-     * Cuánto razona el modelo. HIGH y no MAX porque esto es transcripción
+     * El mismo modelo que el resto de lecturas de la aplicación (corte SMS,
+     * conversión del taller). Como texto y no con la constante {@code Model}
+     * del SDK, que va por detrás de los modelos nuevos.
+     */
+    static final String MODELO = "claude-opus-5-5";
+
+    /**
+     * Cuánto razona el modelo. Se fija explícitamente: en Opus 5.5 el valor
+     * por defecto es MEDIUM, y leer caligrafía es donde un error sale caro. HIGH y no MAX porque esto es transcripción
      * cuidadosa, no un problema abierto: subirlo más solo gastaría techo en
      * releer la misma caligrafía.
      */
@@ -497,7 +506,7 @@ public class ClaudeEnvioExtractionService {
         bloques.add(ContentBlockParam.ofText(TextBlockParam.builder()
                 .text(MENSAJE_USUARIO).build()));
         return MessageCreateParams.builder()
-                .model(Model.CLAUDE_OPUS_4_8)
+                .model(MODELO)
                 .maxTokens(TOKENS_MAXIMOS)
                 .thinking(ThinkingConfigAdaptive.builder().build())
                 .outputConfig(OutputConfig.builder().effort(ESFUERZO).build())
