@@ -310,7 +310,11 @@ sudo journalctl -u packinglist -f        # comprobar que arranca sin errores
 
 El script para el servicio, copia `datos` a `datos-copia-<fecha>`, guarda el jar
 que había como `packinglist.jar.anterior`, pone el nuevo con su propietario y
-arranca. Si un paso falla se detiene ahí. A mano, lo que hace es esto:
+arranca. Si un paso falla se detiene ahí. Después espera hasta 3 minutos a que
+`http://localhost:8080/menu` conteste y, **solo si contesta**, limpia: borra las
+copias `datos-copia-*` anteriores (queda solo la que acaba de hacer) y borra el
+jar de `/tmp`, que en Ubuntu vive en la RAM. Si no contesta, no borra nada y
+termina con error. A mano, lo que hace es esto:
 
 ```bash
 sudo systemctl stop packinglist
@@ -318,6 +322,9 @@ sudo cp -r /opt/packinglist/datos /opt/packinglist/datos-copia-$(date +%F)
 sudo cp /tmp/packing-list-ami-1.0.0-SNAPSHOT.jar /opt/packinglist/packinglist.jar
 sudo chown packinglist:packinglist /opt/packinglist/packinglist.jar
 sudo systemctl start packinglist
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/menu   # cuando dé 200:
+sudo rm -rf /opt/packinglist/datos-copia-<las anteriores>
+sudo rm /tmp/packing-list-ami-1.0.0-SNAPSHOT.jar
 ```
 
 - **Por qué la copia**: si la versión nueva trae un cambio de esquema (una
