@@ -360,3 +360,11 @@ propuestas:
   # desde la red local, como al resto del programa. Con activo: false, 404.
   mcp:
     activo: true
+
+# El programa web de expediciones del ERP (wicketmagaprod, de Inducontrol), al
+# que la pantalla /expediciones habla como un navegador: no tiene API. Solo se
+# llega desde la red local. Ver .claude/rules/expediciones.md.
+expediciones:
+  magaprod-url: ${MAGAPROD_URL:http://192.168.0.8:8080/wicketmagaprod/wicketmagaprod/}
+  tiempo-conexion: 5s
+  tiempo-peticion: 20s

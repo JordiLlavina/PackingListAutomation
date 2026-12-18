@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head('Expediciones')}"></head>
+<body class="exp-pagina">
+<header th:replace="~{fragmentos :: cabecera('Expediciones al taller')}"></header>
+<!-- La pantalla nueva del programa de expediciones del ERP (wicketmagaprod).
+     Todo va por /expediciones/api (expediciones.js): cada botón de aquí son
+     uno o varios clics en el programa viejo. Ver .claude/rules/expediciones.md. -->
+<main class="exp" id="exp" th:data-api="@{/expediciones/api}">
+
+    <div id="exp-mensaje" class="alerta exp-mensaje" role="status" aria-live="polite" hidden></div>
+
+    <!-- 1. Entrar en el ERP -->
+    <section class="tarjeta exp-paso" id="paso-entrar" hidden>
+        <h2 class="exp-titulo">Entrar en el ERP</h2>
+        <form id="form-entrar" autocomplete="on">
+            <label for="usuario">Usuario</label>
+            <input type="text" id="usuario" name="usuario" autocomplete="username" required
+                   autocapitalize="none" spellcheck="false">
+            <label for="password">Contraseña</label>
+            <input type="password" id="password" name="password" autocomplete="current-password">
+            <p class="ayuda">El mismo usuario del programa de expediciones. Solo funciona desde la red de la oficina.</p>
+            <button type="submit" class="exp-ancho">Entrar</button>
+        </form>
+    </section>
+
+    <!-- 2. Abrir la expedición -->
+    <section class="tarjeta exp-paso" id="paso-expedicion" hidden>
+        <h2 class="exp-titulo">Expedición</h2>
+        <form id="form-expedicion">
+            <label for="numero-expedicion">Número de expedición</label>
+            <input type="number" id="numero-expedicion" inputmode="numeric" min="1" required
+                   class="exp-grande">
+            <p class="ayuda" id="ultima-expedicion" hidden></p>
+            <button type="submit" class="exp-ancho">Abrir expedición</button>
+        </form>
+        <button type="button" class="neutro exp-salir" data-accion="salir">Salir del ERP</button>
+    </section>
+
+    <!-- 3. Elegir la caja -->
+    <section class="tarjeta exp-paso" id="paso-caja" hidden>
+        <h2 class="exp-titulo">Caja <span class="exp-subtitulo" id="caja-expedicion"></span></h2>
+        <form id="form-caja">
+            <div class="exp-fila-campos">
+                <div>
+                    <label for="numero-caja">Nº de caja</label>
+                    <input type="number" id="numero-caja" inputmode="numeric" min="1" required class="exp-grande">
+                </div>
+                <div>
+                    <label for="numero-palet">Palet</label>
+                    <input type="number" id="numero-palet" inputmode="numeric" min="1" required class="exp-grande">
+                </div>
+            </div>
+            <div class="exp-atajos" id="atajos-caja"></div>
+
+            <label for="filtro-tipos">Tipo de caja</label>
+            <input type="search" id="filtro-tipos" placeholder="Buscar medida: 60 40…" autocomplete="off"
+                   inputmode="search">
+            <div class="exp-recientes" id="tipos-recientes" hidden></div>
+            <div class="exp-tipos" id="lista-tipos" role="radiogroup" aria-label="Tipo de caja"></div>
+
+            <button type="submit" class="exp-ancho">Abrir caja</button>
+        </form>
+        <div class="exp-botones-pie">
+            <button type="button" class="neutro" data-accion="volver-trabajo" id="volver-trabajo" hidden>Volver sin cambiar</button>
+            <button type="button" class="neutro" data-accion="otra-expedicion">Otra expedición</button>
+        </div>
+    </section>
+
+    <!-- 4. Meter artículos en la caja -->
+    <section class="exp-paso" id="paso-trabajo" hidden>
+        <div class="exp-barra" id="barra-estado">
+            <div class="exp-barra-datos">
+                <span><small>EXP</small> <strong id="estado-expedicion">–</strong></span>
+                <span><small>CAJA</small> <strong id="estado-caja">–</strong></span>
+                <span><small>PALET</small> <strong id="estado-palet">–</strong></span>
+            </div>
+            <div class="exp-barra-tipo" id="estado-tipo"></div>
+            <button type="button" class="mini" data-accion="cambiar-caja">Cambiar caja</button>
+        </div>
+
+        <section class="tarjeta exp-entrada">
+            <form id="form-articulo" autocomplete="off">
+                <label for="codigo">Artículo</label>
+                <div class="exp-codigo">
+                    <input type="text" id="codigo" class="exp-grande" maxlength="40"
+                           placeholder="Código o descripción" autocapitalize="characters" spellcheck="false"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugerencias">
+                    <button type="button" id="boton-camara" class="secundario exp-camara" title="Leer código con la cámara"
+                            aria-label="Leer código con la cámara" hidden>📷</button>
+                    <button type="submit" class="exp-buscar">Buscar</button>
+                </div>
+                <ul class="exp-sugerencias" id="sugerencias" role="listbox" hidden></ul>
+                <label class="exp-casilla"><input type="checkbox" id="forzar" checked> Forzar entrega (artículos que no son de la expedición)</label>
+            </form>
+
+            <form id="form-ficha" class="exp-ficha" hidden>
+                <div class="exp-ficha-codigo" id="ficha-codigo"></div>
+                <div class="exp-ficha-descripcion" id="ficha-descripcion"></div>
+                <div class="exp-ficha-pendiente" id="ficha-pendiente"></div>
+                <label for="cantidad">Cantidad</label>
+                <input type="text" id="cantidad" inputmode="decimal" class="exp-grande exp-cantidad" required
+                       autocomplete="off">
+                <div class="exp-botones">
+                    <button type="submit" id="boton-anadir">Añadir a la caja</button>
+                    <button type="button" class="neutro" data-accion="cancelar-ficha">Cancelar</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="exp-pestanas" role="tablist">
+            <button type="button" role="tab" class="exp-pestana activa" data-pestana="pendiente" aria-selected="true">Material</button>
+            <button type="button" role="tab" class="exp-pestana" data-pestana="cajas" aria-selected="false">En cajas</button>
+        </div>
+        <section class="tarjeta exp-panel" id="panel-pendiente">
+            <label class="exp-casilla"><input type="checkbox" id="ver-servido"> Ver también lo ya servido</label>
+            <ul class="exp-lista" id="lista-material"></ul>
+            <p class="ayuda" id="material-vacio" hidden>Nada pendiente en esta expedición.</p>
+        </section>
+        <section class="tarjeta exp-panel" id="panel-cajas" hidden>
+            <div id="lista-cajas"></div>
+            <p class="ayuda" id="cajas-vacio" hidden>Todavía no hay nada en las cajas.</p>
+        </section>
+
+        <div class="exp-botones-pie">
+            <button type="button" class="neutro" data-accion="otra-expedicion">Otra expedición</button>
+            <button type="button" class="neutro" data-accion="salir">Salir del ERP</button>
+        </div>
+    </section>
+
+    <p class="ayuda exp-pie">
+        Autocompletado con <strong th:text="${articulosCatalogo}">0</strong> artículos de ICSUITE ·
+        <a th:href="@{/expediciones/articulos}">actualizar la lista</a>
+    </p>
+
+    <dialog id="dialogo-camara" class="exp-dialogo-camara">
+        <video id="video-camara" playsinline muted></video>
+        <p class="ayuda">Apunta al código de barras del artículo.</p>
+        <button type="button" class="neutro" data-accion="cerrar-camara">Cerrar</button>
+    </dialog>
+</main>
+<script th:src="@{/expediciones.js}"></script>
+</body>
+</html>

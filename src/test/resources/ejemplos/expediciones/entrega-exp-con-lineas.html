@@ -1,0 +1,229 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+  <link rel="stylesheet" type="text/css" href="../styleGlobal.css">
+
+  <meta http-equiv="content-type" content="text/html; charset=ISO-8859-1">
+  <title>Entrega Material</title>
+
+
+  <script type="text/javascript">
+function fInici(){
+document.entrega.txArticle.focus(); }
+function fVeure(){
+document.entrega.submit(); }
+  </script>
+</head>
+
+
+<body onload="fInici()">
+
+<form method="post" action="?wicket:interface=:7:entregaMaterialExpForm::IFormSubmitListener::" name="entrega" id="id20"><div style="width:0px;height:0px;position:absolute;left:-100px;top:-100px;overflow:hidden"><input type="hidden" name="id20_hf_0" id="id20_hf_0" /></div>
+  <table class="taula1" style="width: 100%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="0" cellspacing="0">
+
+    <tbody align="center">
+
+      <tr>
+
+        <td style="text-align: left;" colspan="1">
+        <table style="width: 100%; text-align: left;" border="0" cellpadding="0" cellspacing="0">
+
+          <tbody align="center">
+
+            <tr>
+
+              <td style="width: 386px;"> <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id21"></span> </td>
+
+              <td style="text-align: right; width: 86px;">
+              <input name="btConsultaPendents" value="Pend." class="buttons" type="submit" id="id22"> </td>
+
+            </tr>
+
+          </tbody>
+        </table>
+
+        </td>
+
+        <td><input name="btConsultaTots" value="Tots" class="buttons" type="submit" id="id23"></td>
+
+      </tr>
+
+      <tr>
+
+        <td style="width: 30%;" colspan="1">
+        <table style="text-align: left; width: 325px; height: 48px;" border="0" cellpadding="0" cellspacing="0">
+
+          <tbody>
+
+            <tr>
+
+              <td style="text-align: left;" colspan="5" rowspan="1"> <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id24"></span> </td>
+
+            </tr>
+
+            <tr>
+
+              <td style="text-align: center; width: 30%;"><input name="btIniciExpedicio" value="I.Exp." class="buttons" type="submit" id="id25"></td>
+
+              <td style="text-align: center;"><br>
+
+              </td>
+
+              <td style="text-align: center;"><input name="btIniciCaixa" value="I.Cai." class="buttons" type="submit" id="id26"></td>
+
+<!-- <td style="text-align: center;"><input -->
+<!--wicket:id="btEliminar" name="eliminar" value="Del." -->
+<!-- class="buttons" type="submit"></td> -->
+              <td style="text-align: center;"><br>
+
+              </td>
+
+            </tr>
+
+          </tbody>
+        </table>
+
+        </td>
+
+        <td>
+        <table style="text-align: left; width: 100%;" border="0" cellpadding="0" cellspacing="0">
+
+          <tbody>
+
+            <tr align="center">
+
+              <td><input name="btConsultaCaixes" value="Caixes" class="buttons" type="submit" id="id27"></td>
+
+            </tr>
+
+            <tr align="center">
+
+              <td class="text1"><a href="?wicket:interface=:7:entregaMaterialExpForm:linkLogout::ILinkListener::">Logout</a></td>
+
+            </tr>
+
+          </tbody>
+        </table>
+
+        </td>
+
+      </tr>
+
+      <tr>
+
+      </tr>
+
+    </tbody>
+  </table>
+
+  <table class="taula1" style="width: 100%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="0" cellspacing="0">
+
+    <tbody align="center">
+
+      <tr>
+
+        <td style="text-align: left;" colspan="1"> <font color="#ff0000"> <span style="font-size: 10px; height: 17px; color: rgb(255, 0, 0); font-weight: bold;">EXPEDICI0:1532 CAIXA:1 PALET:1</span> </font> </td>
+
+        <td></td>
+
+      </tr>
+
+      <tr>
+
+        <td>
+        <table style="text-align: left; width: 100%;" border="0" cellpadding="0" cellspacing="0">
+
+          <tbody>
+
+            <tr>
+
+              <td style="text-align: right; width: 50%;" text-align="" right="" colspan="1" class="text1">Article:<input name="txArticle" style="font-size: 10px; height: 17px;" size="8" maxlength="12" onchange="fVeure();" value=""> </td>
+
+              <td style="width: 3%;"></td>
+
+              <td style="" text-align="" right="" colspan="1" class="text1"><input name="Acceptar" value="Acceptar" class="buttons100" type="submit">
+              </td>
+
+              <td class="text1" style="width: 70%;"><input type="checkbox" checked="checked" name="ckForsar">For&ccedil;ar
+entrega</td>
+
+            </tr>
+
+            <tr>
+
+              <td colspan="2" rowspan="1" class="text1"><br>
+
+              </td>
+
+              <td colspan="1" rowspan="1"><br>
+
+              </td>
+
+              <td></td>
+
+            </tr>
+
+          </tbody>
+        </table>
+
+        </td>
+
+        <td></td>
+
+      </tr>
+
+      <tr>
+
+        <td>
+        <table style="width: 100%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="0" cellspacing="0">
+
+          <tbody>
+
+            <tr>
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Article</small></th>
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Quant.</small></th>
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Tip
+C.</small></th>
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Caixa</small></th>
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Palet</small></th>
+
+            </tr>
+
+            <tr>
+
+              <td class="text1"><span>F-PD1507</span></td>
+
+              <td class="text1"><span>12,00</span></td>
+
+              <td class="text1"><span>5</span></td>
+
+              <td class="text1"><span>1</span></td>
+
+              <td class="text1"><span>1</span></td>
+
+            </tr>
+
+          </tbody>
+        </table>
+
+        </td>
+
+        <td></td>
+
+      </tr>
+
+    </tbody>
+  </table>
+
+</form>
+
+<span style="text-align: left; color: rgb(255, 0, 0);">
+  
+</span>
+</body>
+</html>

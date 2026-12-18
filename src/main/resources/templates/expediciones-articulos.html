@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head('Artículos del ERP')}"></head>
+<body>
+<header th:replace="~{fragmentos :: cabecera('Artículos del ERP para autocompletar')}"></header>
+<main class="exp">
+    <div class="alerta error" th:if="${error}" th:text="${error}"></div>
+    <div class="alerta ok" th:if="${resultado}">
+        <strong>Excel importado.</strong>
+        <span th:text="|${resultado.nuevos} nuevos, ${resultado.actualizados} actualizados, ${resultado.iguales} iguales.|">10 nuevos</span>
+        <span th:if="${resultado.repetidos > 0}" th:text="|${resultado.repetidos} códigos repetidos (manda la última fila).|"></span>
+    </div>
+    <div class="alerta" th:if="${resultado != null and resultado.fechas > 0}">
+        <strong th:text="|${resultado.fechas} códigos que Excel convirtió en fecha se han saltado|">5 fechas</strong>:
+        el código de verdad ya no se puede saber desde el excel. Si hacen falta, se aprenden solos la
+        primera vez que se teclean en una expedición.
+    </div>
+    <details class="avisos-plegables" th:if="${resultado != null and !resultado.avisos.isEmpty()}">
+        <summary>Detalle de las filas saltadas</summary>
+        <div class="alerta" th:each="aviso : ${resultado.avisos}" th:text="${aviso}"></div>
+    </details>
+
+    <section class="tarjeta">
+        <p>
+            Hay <strong th:text="${total}">0</strong> artículos en la lista,
+            <span th:text="${aprendidos}">0</span> de ellos aprendidos del ERP al teclearlos.
+            <span th:if="${ultimaImportacion}">Último excel:
+                <strong th:text="${#temporals.format(ultimaImportacion, 'dd/MM/yyyy HH:mm')}"></strong>.</span>
+        </p>
+        <p class="ayuda">
+            Sube el excel de artículos que exporta ICSUITE (columnas <code>CODI</code> y
+            <code>DENOMINACIO</code>). Lo que ya estaba se actualiza y no se borra nada. Los
+            códigos que falten en el excel se aprenden solos cuando el ERP los reconoce en una
+            expedición, con la descripción que da el ERP.
+        </p>
+        <form th:action="@{/expediciones/articulos}" method="post" enctype="multipart/form-data">
+            <input type="file" name="excel" accept=".xlsx,.xls" required>
+            <button type="submit">Importar excel</button>
+            <a class="boton neutro" th:href="@{/expediciones}">Volver a expediciones</a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

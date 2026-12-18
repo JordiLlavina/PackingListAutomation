@@ -1,0 +1,47 @@
+---
+paths:
+  - "src/**/packinglist/service/expediciones/**"
+  - "src/**/packinglist/config/ExpedicionesProperties*"
+  - "src/**/packinglist/persistence/ArticuloErp*"
+  - "src/**/packinglist/web/Expedicion*"
+  - "src/main/resources/templates/expediciones*.html"
+  - "src/main/resources/static/expediciones.js"
+  - "src/main/resources/db/migration/V21__articulo_erp.sql"
+  - "src/test/resources/ejemplos/expediciones/**"
+---
+
+# Expediciones al taller
+
+> Creado el 2026-12-18. Se carga solo al leer o editar un fichero de los `paths` de arriba. No se cruza con ninguna otra función: solo comparte el menú (`menu.html`, pie, segunda columna).
+
+**Qué es** (`/expediciones`, tarjeta «Expediciones al taller» del pie del menú): una pantalla nueva, pensada para el móvil, para el **programa web de expediciones del ERP** (`wicketmagaprod` de Inducontrol, «Entrega Material Expedició», `ver.1.3c`), que es viejo, no se adapta al móvil, no autocompleta el código del material y enseña los tipos de caja desordenados. No sustituye el programa: **le habla por detrás como un navegador** y graba en el ERP exactamente lo mismo que se grabaría con él. URL en `expediciones.magaprod-url` (`MAGAPROD_URL`, por defecto `http://192.168.0.8:8080/wicketmagaprod/wicketmagaprod/`); solo se llega desde la red local.
+
+**No hay API** (se comprobó con los HAR del usuario, diciembre de 2026): es **Apache Wicket 1.x** y cada acción es un formulario que contesta un 302 a la página siguiente, con el estado en la sesión del servidor (`JSESSIONID`). Por eso el adaptador es un robot (`service/expediciones/`):
+
+- `TransporteMagaprod` (interfaz) / `TransporteHttpMagaprod`: `HttpClient` con su **propio** gestor de cookies (una instancia = una sesión del ERP) y **sin seguir redirecciones**: las sigue `ConexionMagaprod` para saber siempre en qué página está.
+- `PaginaMagaprod` (jsoup): la pantalla se reconoce por el **nombre del formulario** dentro de la `action` (`?wicket:interface=:7:entregaMaterialExpForm::IFormSubmitListener::`); el número es la versión de la página y cambia en cada respuesta, así que **siempre se envía a la `action` de la última página leída**. Cada formulario lleva un campo oculto cuyo nombre cambia (`id20_hf_0`) y que se manda vacío. Las `action`, los `href` y los `Location` son **solo una query** y se resuelven a mano (`PaginaMagaprod.resolver`): `URI.resolve` sigue la RFC 2396 con ellas. Las tablas se leen **por el texto de sus cabeceras**: la de la pantalla de entrega trae `Caixa, Palet` y la de la consulta «Caixes» `Palet, Caixa`.
+- **Codificación**: la cabecera HTTP dice UTF-8, la página dice ISO-8859-1 y las descripciones llegan en Latin-1 (`Nº` como un byte). Se prueba UTF-8 estricto y, si falla, la página entera se lee como windows-1252. Los formularios se envían en UTF-8. Números con **coma decimal** (`12,00`, `0,582`).
+- `ConexionMagaprod`: el recorrido, con los nombres de campo reales. Entrar (`loginForm`: `txUser`, `txPassword`, `Login=Acceptar`) → menú (`btEntregaExp`) → entrega (`btIniciExpedicio` con `txArticle=""` y `ckForsar=on`) → selección (`txExpedicio` + `Acceptar`) → cajas (`cbTipusCaixa`, `txtNumCaixa`, `txtNumPalet`, `Acceptar`) → entrega. Consultar un artículo es mandar **`txArticle` sin botón** (el programa lo hace en el `onchange`), con `ckForsar=on` si «Forçar entrega» está marcada (lo está de partida en el programa) → «Entrada article» con la cantidad propuesta (`txQuantitat`) y la descripción → `Acceptar` **graba la línea**. `txArticle` va desactivado en esa pantalla y por eso no se manda. «Tots» (`btConsultaTots`) da el material de la expedición con necesario (`Qtt.`) y servido (`Q.S.`); «Caixes» (`btConsultaCaixes`), las líneas ya grabadas. Se vuelve de las tres pantallas secundarias con el enlace `linkTornar` (comprobado: Tornar en «Entrada article» **no graba**).
+
+**Lo que no se puede deshacer**: cada línea se graba en el ERP al aceptar la cantidad y **el programa no deja borrarla** (el botón `Del.` está comentado en su HTML). Por eso:
+
+- `confirmarCantidad` **nunca se reintenta**. Si la conexión se corta o la sesión había caducado, contesta `RESPUESTA_INCIERTA` y la pantalla abre «En cajas» para mirar si se grabó. Todo lo demás (navegar, consultar, Tots, Caixes) es de lectura y **se rehace solo una vez** si la sesión del ERP se ha perdido (`recuperar`: vuelve a entrar, reabre la expedición y **acepta otra vez la misma caja**, que solo la reabre).
+- **Nunca se acepta una caja que no haya elegido el usuario**: aceptar un número nuevo la crea. Abrir la expedición deja el programa en la pantalla de cajas y la pantalla nueva pregunta. Desde esa pantalla se sale **aceptando otra vez la caja que se tenía**, porque no se sabe a dónde lleva su «Cancel.lar».
+- El botón «Añadir a la caja» se apaga mientras se envía (doble toque).
+- **Probar contra el ERP de verdad solo leyendo**: entrar, abrir una expedición, Tots, Caixes y consultar un artículo y salir con «Cancelar» no graban nada. **No pulsar «Añadir» ni aceptar cajas nuevas sin preguntar al usuario.**
+
+**Errores** (`ErrorMagaprod.Motivo`, en la API `{motivo, mensaje}`): `DATOS` (400, el ERP lo rechaza con su mensaje del `feedbackPanel`, o falta un dato; se corrige y se repite), `SESION` (409, no se ha podido rehacer: la pantalla vuelve a «Entrar»), `SIN_CONEXION` y `RESPUESTA_INCIERTA` (502). Límites del programa que se comprueban **antes** de enviar: código de hasta 12 caracteres (`maxlength`), cantidad de hasta 6 caracteres y 3 decimales.
+
+**El número de la última expedición no se puede saber** desde el programa: el botón «Exp.» lista 14 expediciones abiertas de 2014-2019, que no sirven. La pantalla recuerda la última **en el navegador** (`localStorage`), igual que el usuario y los cinco tipos de caja usados; sin `localStorage` todo funciona igual.
+
+**Tipos de caja** (`TipoCaja`): unos cien, en orden de alta y escritos cada uno a su manera (`44 x 36,5 x 21`, `60 x 26 X 42`, `35 x 35 x 13.3`). Se leen las tres medidas como números, se **ordenan por la primera, la segunda y la tercera** y se enseñan todos igual (`60 x 26 x 42`, coma decimal); uno que no son tres números va al final tal cual. Al ERP se le devuelve el `id` de la opción.
+
+**Catálogo de artículos para autocompletar** (`articulo_erp`, V21; `CatalogoArticulosErp`, `LectorArticulosExcel`, `BuscadorArticulos`; pantalla `/expediciones/articulos`): el excel que exporta ICSUITE (`articulos_ICSUITE.xlsx`: hoja `Hoja1`, `CODI` y `DENOMINACIO`, ~19.760 filas; **no se sube al repositorio**, los tests generan uno pequeño). Lo que no se ve en el excel: ~4.000 códigos son solo cifras y llegan como número (se escriben como entero, sin `.0`); unos pocos los convirtió **Excel en fecha** al exportar y se **saltan y se cuentan**, nunca se adivinan; hay códigos repetidos y **manda la última fila**. Reimportar **actualiza y no borra**. Como el excel se queda viejo, un código que el ERP reconoce y no estaba **se aprende solo** (origen `ERP`, con la descripción recortada por el programa a ~35 caracteres); lo aprendido nunca pisa lo del excel y el excel sí pisa lo aprendido. La búsqueda va en memoria (índice que se rehace tras el commit de cada cambio), sin mayúsculas ni acentos: código exacto, empieza por, empieza por sin guiones ni puntos (`fpd15` → `F-PD1507`), contiene, y al final todas las palabras en la denominación; 20 como mucho. En la pantalla salen **primero los artículos del material de la expedición** (con lo que falta), y luego los del catálogo. Lo tecleado se manda al ERP como está en el catálogo si coincide sin mirar mayúsculas, y si no, en mayúsculas. Hay un código de más de 12 caracteres en el excel (`QULL027.AL216`): sale en el autocompletado pero el programa no lo admite, y se dice.
+
+**Cámara** (📷): solo sale si el navegador tiene `BarcodeDetector` y `getUserMedia` (Chrome de Android sí; el de PC normalmente no). Además el navegador **solo deja usar la cámara en HTTPS** o en `localhost`: por `http://<ip>:8080` desde la tablet no saldrá el permiso; ver el truco de `chrome://flags` del CLAUDE.md o servirlo por HTTPS.
+
+**Sesión**: una conexión al ERP por sesión del navegador (`ExpedicionEnCurso`, `@SessionScope`); al caducar se hace Logout. La contraseña vive solo en memoria, para rehacer la sesión. El usuario `1` del ERP **entra con la contraseña vacía** (se vio en los HAR).
+
+**Tests**: `PaginaMagaprodTest` (las páginas reales, recortadas de los HAR en `src/test/resources/ejemplos/expediciones/`; los `�` de los HAR se cambiaron por `Nº`/`Ó`), `ConexionMagaprodTest` (recorrido con `TransporteFalso`, que contesta un 302 a cada POST y la página siguiente de una cola a cada GET, y apunta los campos enviados), `LectorArticulosExcelTest`, `BuscadorArticulosTest` y `ExpedicionesControllerTest` (MockMvc con la fábrica de conexiones sustituida por una `@Primary` sobre el transporte falso). Ningún test llega al ERP: `application-test.yml` apunta a una IP reservada. Para ver la pantalla sin ERP se usó un servidor de mentira en Python que contesta con esas mismas páginas según los campos del POST.
+
+**Sin probar contra el ERP de verdad** (la sesión que lo programó no llegaba a la red local): el primer uso real tiene que ser de solo lectura (ver arriba) y vigilar sobre todo qué contesta el programa a una expedición que no existe, a un artículo que no reconoce con y sin «Forçar», y a la sesión caducada (página «Page Expired» o vuelta al login).
