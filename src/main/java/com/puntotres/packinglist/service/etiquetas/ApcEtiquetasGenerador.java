@@ -162,11 +162,17 @@ public class ApcEtiquetasGenerador implements GeneradorEtiquetasCliente {
         // así que cada artículo de la caja lleva el suyo y quedarse con el de
         // la línea líder ponía en la etiqueta un pedido que no era el de los
         // demás. Por lo mismo, el mismo artículo que va a WHOLESALE y a
-        // AUSTRALIA son dos artículos: cada destinación tiene su pedido.
-        List<ArticuloEtiqueta> articulos = ArticulosDeCaja.de(caja, false, true);
+        // AUSTRALIA son dos artículos: cada destinación tiene su pedido. Y el
+        // mismo modelo con dos pedidos distintos en la caja, también.
+        List<ArticuloConPedido> conPedido = articulosConPedido(caja);
+        List<ArticuloEtiqueta> articulos = conPedido.stream()
+                .map(ArticuloConPedido::articulo)
+                .toList();
         String referencia = ArticulosDeCaja.unir(articulos, ArticuloEtiqueta::referencia);
         String colour = ArticulosDeCaja.unir(articulos, ArticuloEtiqueta::codigoColor);
-        String orderNumber = ArticulosDeCaja.unirValores(pedidosDe(caja, articulos));
+        String orderNumber = ArticulosDeCaja.unirValores(conPedido.stream()
+                .map(articulo -> oNoDisponible(articulo.pedido()))
+                .toList());
 
         String size;
         String piezas;
@@ -234,29 +240,55 @@ public class ApcEtiquetasGenerador implements GeneradorEtiquetasCliente {
         return destino.trim().toUpperCase(Locale.ROOT);
     }
 
-    /**
-     * El número de pedido de cada artículo, en el orden en que los devuelve
-     * {@link ArticulosDeCaja}. Un artículo sin pedido deja "NOT FOUND" en SU
-     * posición, no un hueco: la etiqueta se lee en paralelo y un hueco haría
-     * dudar de a qué referencia le falta el pedido.
-     */
-    private static List<String> pedidosDe(CajaFisica caja, List<ArticuloEtiqueta> articulos) {
-        Map<String, String> porArticulo = new LinkedHashMap<>();
-        for (CajaData linea : caja.lineas()) {
-            if (linea.getNumeroPedido() != null && !linea.getNumeroPedido().isBlank()) {
-                porArticulo.putIfAbsent(claveArticulo(linea.getReferencia(),
-                        linea.getCodigoColor(), linea.getCanal()), linea.getNumeroPedido());
-            }
-        }
-        return articulos.stream()
-                .map(articulo -> oNoDisponible(porArticulo.get(claveArticulo(
-                        articulo.referencia(), articulo.codigoColor(), articulo.canal()))))
-                .toList();
+    /** Un artículo de la etiqueta y su número de pedido (null si no lo trae). */
+    private record ArticuloConPedido(ArticuloEtiqueta articulo, String pedido) {
     }
 
-    /** Referencia + color + destinación hija: lo que identifica un pedido de APC. */
-    private static String claveArticulo(String referencia, String color, String canal) {
-        return referencia + "|" + color + "|" + canal;
+    /**
+     * Los artículos de la caja con su número de pedido, en el orden del
+     * packing list. Un artículo es referencia + color + destinación hija
+     * + PEDIDO: el mismo modelo con dos pedidos distintos en la caja son dos
+     * artículos, cada uno con sus unidades, porque juntarlos dejaba en la
+     * etiqueta solo el primer pedido.
+     *
+     * Una línea sin pedido no abre un artículo aparte si otra línea del
+     * mismo modelo y destinación sí lo trae: se junta con la primera de esas,
+     * como se hacía antes. Solo si ninguna lo trae el artículo sale sin
+     * pedido, y entonces deja "NOT FOUND" en SU posición, no un hueco: la
+     * etiqueta se lee en paralelo y un hueco haría dudar de a qué referencia
+     * le falta el pedido.
+     */
+    private static List<ArticuloConPedido> articulosConPedido(CajaFisica caja) {
+        Map<String, String> primerPedido = new LinkedHashMap<>();
+        for (CajaData linea : caja.lineas()) {
+            if (tienePedido(linea)) {
+                primerPedido.putIfAbsent(claveModelo(linea), linea.getNumeroPedido());
+            }
+        }
+        Map<String, ArticuloConPedido> porClave = new LinkedHashMap<>();
+        for (CajaData linea : caja.lineas()) {
+            String pedido = tienePedido(linea)
+                    ? linea.getNumeroPedido()
+                    : primerPedido.get(claveModelo(linea));
+            porClave.merge(claveModelo(linea) + "|" + pedido,
+                    new ArticuloConPedido(new ArticuloEtiqueta(linea.getReferencia(),
+                            linea.getCodigoColor(), null, linea.getCantidad(),
+                            linea.getCanal()), pedido),
+                    (previo, nuevo) -> new ArticuloConPedido(new ArticuloEtiqueta(
+                            previo.articulo().referencia(), previo.articulo().codigoColor(),
+                            null, previo.articulo().cantidad() + nuevo.articulo().cantidad(),
+                            previo.articulo().canal()), previo.pedido()));
+        }
+        return List.copyOf(porClave.values());
+    }
+
+    private static boolean tienePedido(CajaData linea) {
+        return linea.getNumeroPedido() != null && !linea.getNumeroPedido().isBlank();
+    }
+
+    /** Referencia + color + destinación hija: el modelo, sin contar el pedido. */
+    private static String claveModelo(CajaData linea) {
+        return linea.getReferencia() + "|" + linea.getCodigoColor() + "|" + linea.getCanal();
     }
 
     private static String oNoDisponible(String valor) {

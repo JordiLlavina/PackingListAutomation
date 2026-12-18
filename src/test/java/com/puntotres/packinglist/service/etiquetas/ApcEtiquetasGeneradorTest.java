@@ -312,6 +312,51 @@ class ApcEtiquetasGeneradorTest {
     }
 
     /**
+     * El mismo modelo (referencia + color) con dos pedidos distintos en la
+     * misma caja son DOS artículos: la etiqueta lleva los dos Order N° y
+     * repite la referencia y el color para seguir leyéndose en paralelo.
+     * Antes se juntaban en uno y solo salía el primer pedido.
+     */
+    @Test
+    void elMismoModeloConDosPedidosLlevaLosDosPedidos() throws IOException {
+        CajaData primero = caja(1, "PXCBC-F63024", "LIQUEN", null, 3, 7.96, 1);
+        primero.setNumeroPedido("4100128710");
+        CajaData segundo = caja(1, "PXCBC-F63024", "LIQUEN", null, 5, null, 1);
+        segundo.setNumeroPedido("4100128712");
+
+        ResultadoEtiquetas resultado = generador.generar(
+                List.of(destino("JAPAN", List.of(palet(1, 1, 1, null)), primero, segundo)),
+                envio(), Map.of());
+
+        XSSFSheet hoja = hojaCajas(resultado.getExcels().get(0).getContenido());
+        assertEquals("4100128710 / 4100128712", texto(hoja, J.filaOrder(), 2));
+        assertEquals("PXCBC-F63024 / PXCBC-F63024", texto(hoja, J.filaReferencia(), 2));
+        assertEquals("LIQUEN / LIQUEN", texto(hoja, J.filaColor(), 2));
+        assertEquals("3 / 5", texto(hoja, J.filaPiezas(), 2));
+    }
+
+    /**
+     * Una línea del mismo modelo SIN pedido no es un artículo aparte: se
+     * junta con la que sí lo trae, como hasta ahora, en vez de sumar un
+     * "NOT FOUND" que no corresponde a ningún pedido distinto.
+     */
+    @Test
+    void unaLineaSinPedidoDelMismoModeloSeJuntaConLaQueLoTrae() throws IOException {
+        CajaData sinPedido = caja(1, "PXCBC-F63024", "LIQUEN", null, 3, 7.96, 1);
+        CajaData conPedido = caja(1, "PXCBC-F63024", "LIQUEN", null, 5, null, 1);
+        conPedido.setNumeroPedido("4100128710");
+
+        ResultadoEtiquetas resultado = generador.generar(
+                List.of(destino("JAPAN", List.of(palet(1, 1, 1, null)), sinPedido, conPedido)),
+                envio(), Map.of());
+
+        XSSFSheet hoja = hojaCajas(resultado.getExcels().get(0).getContenido());
+        assertEquals("4100128710", texto(hoja, J.filaOrder(), 2));
+        assertEquals("PXCBC-F63024", texto(hoja, J.filaReferencia(), 2));
+        assertEquals("8", texto(hoja, J.filaPiezas(), 2));
+    }
+
+    /**
      * La referencia se escribe en la fila que de verdad se ve: en la
      * plantilla de USA la celda de valor está combinada y su rótulo cae una
      * fila más abajo, así que escribir en la del rótulo dejaba a la vista la
