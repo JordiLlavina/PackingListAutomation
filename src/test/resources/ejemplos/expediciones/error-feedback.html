@@ -1,0 +1,903 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <link rel="stylesheet" type="text/css" href="../styleGlobal.css">
+
+
+
+
+
+
+
+
+
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <meta http-equiv="content-type" content="text/html; charset=ISO-8859-1">
+
+
+
+
+
+
+
+
+
+  
+
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <title>Recepci&oacute; per Article</title>
+  <script type="text/javascript">
+      function fInici(){
+      
+      if (document.recepcio.txArticle.value.length >0)
+        document.recepcio.txQuantitat.focus();            
+      else
+        document.recepcio.txArticle.focus();            
+      }
+      
+
+      function fSeleccionar(){
+        document.recepcio.txQuantitat.select();      
+      }
+      
+      function fVeure(){
+         document.recepcio.submit(); 
+      }
+      
+        
+  </script>
+</head>
+
+
+<body style="width: 815px;" onload="fInici()">
+
+
+
+
+
+
+
+
+
+
+<form method="post" action="?wicket:interface=:3:recepcioArticleForm::IFormSubmitListener::" name="recepcio" id="ide"><div style="width:0px;height:0px;position:absolute;left:-100px;top:-100px;overflow:hidden"><input type="hidden" name="ide_hf_0" id="ide_hf_0" /></div>
+  
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <table class="taula1" style="width: 100%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="0" cellspacing="0">
+
+
+
+
+
+
+
+
+
+
+    <tbody align="center">
+
+
+
+
+
+
+
+
+
+        
+        
+      <tr>
+
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 414px;" colspan="1" rowspan="1">
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        <div style="margin-left: 10px; text-align: left; width: 610px;"><span class="texttitol" style="font-weight: bold;">Recepci&oacute; per article</span></div>
+
+
+
+
+
+
+
+
+
+
+
+        </td>
+
+
+
+
+
+
+
+
+
+
+       <td style="width: 393px;" class="text1"><a href="?wicket:interface=:3:recepcioArticleForm:linkTornar::ILinkListener::">Tornar</a></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+   
+
+      <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 414px;">
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        <table style="text-align: left; width: 595px; height: 48px;" border="0" cellpadding="0" cellspacing="0">
+
+
+
+
+
+
+
+
+
+
+          <tbody>
+
+
+
+
+
+
+
+
+
+
+            <tr>
+
+
+
+
+
+
+
+
+
+
+              <td style="width: 24px;"></td>
+
+
+
+
+              <td style="text-align: right; width: 185px;" text-align="" right="" colspan="1" class="text1">Article
+              <input name="txArticle" style="font-size: 10px; height: 17px;" size="8" maxlength="15" onchange="fVeure();" value="" id="idf">
+              </td>
+
+
+
+
+
+
+
+
+
+
+              <td style="width: 58px;"></td>
+
+
+
+
+
+
+
+
+
+
+              <td style="width: 116px;" text-align="" right="" colspan="1" class="text1">Quant<input maxlength="6" size="4" style="font-size: 10px; height: 17px;" name="txQuantitat" onfocus="fSeleccionar();" value="" id="id10"> </td>
+
+
+
+
+
+
+
+
+
+              <td colspan="1" rowspan="1" style="width: 73px;"> </td>
+
+
+
+
+
+
+
+
+              
+
+
+
+            </tr>
+
+
+
+
+
+
+
+
+
+
+            <tr>
+
+
+
+
+
+
+
+
+
+                <td style="width: 24px;"></td>
+
+
+
+
+              <td style="text-align: right; width: 116px;" colspan="3"><input name="Acceptar" value="Acceptar" class="buttons100" type="submit">
+
+              </td>
+
+
+
+
+
+
+
+
+              <td colspan="1" rowspan="1" style="width: 73px;"> 
+                  <br>
+
+
+
+
+
+
+
+              </td>
+
+
+
+
+
+
+
+
+              
+
+
+
+            </tr>
+
+
+
+
+
+
+
+
+
+
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          </tbody>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        </table>
+
+
+
+
+
+
+
+
+
+
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td class="text1" style="vertical-align: middle; text-align: center; width: 393px;" valign="bottom"><input type="checkbox" name="ckForsar">For&ccedil;ar entrega</td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+       <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="text-align: left; width: 414px;" colspan="1">         
+              <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id11"></span>
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 393px;"></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+        <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="text-align: left; width: 414px;" colspan="1">         
+              <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id12"></span>
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 393px;"></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+      
+       <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="text-align: left; width: 414px;" colspan="1">         
+              <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id13"></span>
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 393px;"></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+      
+        <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="text-align: left; width: 414px;" colspan="1">         
+              <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id14"></span>
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 393px;"></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+      
+       <tr>
+
+
+
+
+
+
+
+
+
+
+        <td style="text-align: left; width: 414px;" colspan="1">         
+              <span style="font-size: 10px; height: 17px; font-weight: bold;" id="id15"></span>
+        </td>
+
+
+
+
+
+
+
+
+
+
+        <td style="width: 393px;"></td>
+
+
+
+
+
+
+
+
+
+
+      </tr>
+
+
+
+
+
+
+
+
+
+      
+      <tr>
+
+
+
+
+
+
+
+
+
+          
+          <td style="width: 393px;" colspan="2">
+              
+              
+        
+        
+        
+        
+        
+        
+        
+        
+        <table style="width: 100%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="0" cellspacing="0">
+
+
+
+
+
+
+
+
+
+
+          <tbody>
+
+
+
+
+
+
+
+
+
+
+            <tr>
+
+
+
+
+
+
+
+
+
+
+              <th class="texttitol" style="vertical-align: top; text-align: left;"><small>Ordre</small></th>
+
+
+
+
+
+
+
+
+
+
+              <th class="texttitol" style="vertical-align: top; text-align: center;"><small>Article</small></th>
+
+
+
+
+
+
+
+
+
+
+              <th class="texttitol" style="vertical-align: top; text-align: left;"><small>Talla/Color</small></th>
+
+
+
+
+
+
+
+
+
+
+              <th class="texttitol" style="vertical-align: top; text-align: left;"><small>Q.Entrada</small></th>
+
+
+
+
+
+
+
+
+
+              
+            </tr>
+
+
+
+
+
+
+
+
+
+
+            
+
+
+
+
+
+
+
+
+
+
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          </tbody>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        </table>
+
+
+
+
+
+
+
+
+
+              
+              
+              
+              
+          
+              
+              
+          </td>
+
+
+
+
+
+
+
+
+
+          
+          
+      </tr>
+
+
+
+
+
+
+
+
+
+          
+      
+      
+       
+  
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    </tbody>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  </table>
+
+
+
+
+
+
+
+
+
+
+</form>
+
+
+
+
+
+
+
+
+
+
+<span style="text-align: left; color: rgb(255, 0, 0);">
+  <ul class="feedbackPanel">
+    <li class="feedbackPanelERROR">
+      <span class="feedbackPanelERROR">Codi de Barres Incorrecte</span>
+    </li>
+  </ul>
+</span>
+</body>
+</html>

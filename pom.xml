@@ -103,6 +103,15 @@
             <version>3.0.8</version>
         </dependency>
 
+        <!-- Jsoup: lee el HTML del programa web de expediciones del ERP
+             (wicketmagaprod), que no tiene API y solo devuelve páginas con
+             formularios (service/expediciones). No la gestiona Boot. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.3</version>
+        </dependency>
+
         <!-- Barcode4J: generación de códigos de barras Code 128 para las
              etiquetas de caja (imagen PNG con el número legible debajo). -->
         <dependency>

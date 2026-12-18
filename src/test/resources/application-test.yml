@@ -67,3 +67,11 @@ propuestas:
     activo: false
   modelos-nuevos:
     activo: false
+
+# Ningún test habla con el ERP de verdad aunque la máquina esté en la red del
+# almacén: una dirección reservada que no contesta. Los tests de expediciones
+# ponen su propio transporte falso.
+expediciones:
+  magaprod-url: http://192.0.2.1:9/wicketmagaprod/wicketmagaprod/
+  tiempo-conexion: 1s
+  tiempo-peticion: 1s

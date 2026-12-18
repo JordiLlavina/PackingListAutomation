@@ -1,0 +1,107 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<link rel="stylesheet" type="text/css" href="../styleGlobal.css"/>  
+  <meta content="text/html; charset=ISO-8859-1" http-equiv="content-type">
+  <title>Caixes</title>
+
+
+ 
+  <script type="text/javascript">
+function fInici(){
+    if (document.caixes.txCaixa!=null){
+        document.caixes.txCaixa.focus();
+    };
+}
+  </script>
+</head>
+<body onload="fInici()">
+<form method="post" action="?wicket:interface=:8:caixesForm::IFormSubmitListener::" name="caixes" id="id23"><div style="width:0px;height:0px;position:absolute;left:-100px;top:-100px;overflow:hidden"><input type="hidden" name="id23_hf_0" id="id23_hf_0" /></div>
+  <table class="taula1" align="center" style="width: 40%; text-align: left; margin-left: auto; margin-right: auto;" border="0" cellpadding="2" cellspacing="2">
+
+    <tbody>
+
+      <tr style="font-weight: bold;">
+
+        <td class="texttitol" colspan="3">Entrada Caixes</td>
+
+      </tr>
+      
+      
+      <tr>
+
+        <td class="text1" style="white-space: nowrap; text-align: right;">Tipus
+Caixa</td>
+
+      <td ><select style="font-size: 11px;" name="cbTipusCaixa">
+<option value="1">85 x 52 x 48</option>
+<option value="4">60 x 40 x 40</option>
+<option value="5">35 x 35 x 30</option>
+<option value="6">44 x 36,5 x 21</option>
+<option value="7">35 x 35 x 13.3</option>
+<option selected="selected" value="26">160 x 16 x 16</option>
+<option value="61">60 x 26 X 42</option>
+<option value="105">80 x 80 x 160</option>
+</select></td>
+
+
+      </tr>
+
+      <tr>
+
+        <td class="text1" style="text-align: right;">N&uacute;mero
+Caixa</td>
+
+        <td><input name="txtNumCaixa" style="font-size: 9px; height: 15px;" size="8" maxlength="15" value="6"></td>
+
+
+      </tr>
+
+      <tr>
+
+        <td class="text1" style="text-align: right;">N&uacute;mero
+Palet</td>
+
+        <td><input name="txtNumPalet" style="font-size: 9px; height: 15px;" size="8" maxlength="15" value="1"></td>
+
+
+      </tr>
+
+      <tr>
+
+        <td></td>
+
+        <td></td>
+
+
+      </tr>
+
+      <tr>
+
+        <td align="right"><input name="Acceptar" value="Acceptar" class="buttons100" type="submit"></td>
+
+        <td><input name="btCancel" value="Cancel.lar" class="buttons100" type="submit" id="id24"></td>
+
+
+      </tr>
+       <tr align="right">
+
+        <td></td>
+
+         <td class="text1"><a href="?wicket:interface=:8:caixesForm:linkLogout::ILinkListener::">Logout</a></td>
+
+
+      </tr>
+      
+
+    </tbody>
+  </table>
+
+</form>
+
+<br>
+<span style="text-align:center; color: rgb(255, 0, 0);">
+  
+</span>
+</body>
+</html>

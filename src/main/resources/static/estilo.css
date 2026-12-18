@@ -899,6 +899,12 @@ ul.menu-entrada {
 }
 /* La tarjeta de ClickUp, en la primera columna del pie, del alto que pida su texto. */
 .menu-pie > .menu-tarjeta { grid-column: 1 / span 1; }
+/* La de Expediciones, en la segunda (en una sola columna, debajo: con el 2
+   la rejilla se inventaría una columna más y la página tendría scroll de lado). */
+.menu-pie > .menu-tarjeta.menu-pie-segunda { grid-column: 2 / span 1; }
+@media (max-width: 36rem) {
+    .menu-pie > .menu-tarjeta.menu-pie-segunda { grid-column: 1 / span 1; }
+}
 .menu-pie > .menu-panel {
     grid-column: -2 / -1;
     height: calc((var(--menu-fila) - 4 * var(--menu-hueco-paneles)) / 5);
@@ -2830,3 +2836,177 @@ dialog.emergente-instrucciones #textoInstrucciones { max-height: 62vh; overflow-
 .tabla-resumen-app th { width: 11rem; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
 .tabla-resumen-app td { white-space: pre-wrap; overflow-wrap: anywhere; }
 .acciones-propuesta .fila-acciones a.boton { margin-top: 0; }
+
+/* ------------------------------------------------------------------------
+   Expediciones al taller (/expediciones, expediciones.js). Pensada para el
+   móvil primero: campos de 1.15rem como mínimo (iOS hace zoom en uno de menos
+   de 16 px), botones de 44 px de alto y una sola columna. En el PC es la
+   misma columna centrada: cabe todo y el ojo no salta de lado a lado.
+   ------------------------------------------------------------------------ */
+main.exp { max-width: 46rem; padding-top: 1rem; }
+.exp [hidden] { display: none !important; }
+.exp .tarjeta { margin-top: 0.75rem; }
+.exp-titulo { margin: 0 0 0.4rem; font-size: 1.2rem; }
+.exp-subtitulo { font-weight: 400; color: var(--texto-suave); font-size: 0.95rem; }
+.exp-mensaje { margin: 0 0 0.5rem; font-weight: 600; }
+.exp label { margin-top: 0.7rem; }
+.exp input[type="text"], .exp input[type="number"], .exp input[type="password"], .exp input[type="search"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--borde);
+    border-radius: 6px;
+    background: var(--campo);
+    color: var(--tinta);
+    font: inherit;
+    font-size: 1.05rem;
+}
+.exp input.exp-grande { font-size: 1.25rem; padding: 0.6rem 0.7rem; }
+.exp button { min-height: 2.75rem; }
+.exp button.mini { min-height: 2.2rem; }
+.exp button.exp-ancho { width: 100%; margin-right: 0; }
+.exp .exp-casilla { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 0.95rem; }
+.exp .exp-casilla input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.exp-salir { width: 100%; margin-right: 0; }
+.exp-botones, .exp-botones-pie { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.exp-botones button, .exp-botones-pie button { flex: 1 1 10rem; margin: 0; }
+.exp-botones { margin-top: 0.8rem; }
+.exp-botones-pie { margin-top: 1rem; }
+.exp-pie { margin-top: 1.5rem; text-align: center; }
+
+/* Caja: número y palet uno al lado del otro, atajos y la lista de tipos. */
+.exp-fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
+.exp-atajos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.exp-atajos button { margin: 0; }
+.exp-recientes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.exp-rotulo { font-size: 0.85rem; color: var(--texto-suave); }
+.exp-tipos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.4rem;
+    max-height: 17rem;
+    overflow-y: auto;
+    margin-top: 0.5rem;
+    padding: 0.15rem;
+}
+.exp button.exp-tipo, .exp button.exp-chip {
+    margin: 0;
+    background: var(--campo);
+    color: var(--tinta);
+    border: 1px solid var(--borde-tarjeta-fuerte);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.exp button.exp-tipo { padding: 0.5rem 0.4rem; text-align: center; }
+.exp button.exp-chip { min-height: 2.2rem; padding: 0.2rem 0.75rem; border-radius: 999px; font-size: 0.9rem; }
+.exp button.exp-tipo.elegido, .exp button.exp-chip.elegido {
+    background: var(--acento);
+    border-color: var(--acento);
+    color: #fff;
+}
+
+/* Barra de la caja abierta: siempre a la vista al bajar por las listas. */
+.exp-barra {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.8rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: 6px;
+    background: var(--cabecera);
+    color: var(--texto-cabecera);
+}
+.exp-barra-datos { display: flex; gap: 1rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.exp-barra-datos small { font-size: 0.7rem; opacity: 0.75; letter-spacing: 0.04em; }
+.exp-barra-tipo { flex: 1 1 auto; font-size: 0.85rem; opacity: 0.85; }
+.exp-barra button.mini { margin: 0; }
+
+/* Artículo: el campo, la cámara y Buscar en una fila; las sugerencias encima del resto. */
+.exp-entrada form { position: relative; }
+.exp-entrada label:first-child { margin-top: 0; }
+.exp-codigo { display: flex; gap: 0.4rem; }
+.exp-codigo input { flex: 1 1 auto; min-width: 0; }
+.exp-codigo button { margin: 0; flex: none; }
+.exp button.exp-camara { padding: 0 0.7rem; font-size: 1.3rem; }
+.exp-sugerencias {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    margin: 0.2rem 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 55vh;
+    overflow-y: auto;
+    background: var(--campo);
+    border: 1px solid var(--borde-tarjeta-fuerte);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(var(--sombra-rgb), 0.18);
+}
+.exp-sugerencia {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 0.6rem;
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--borde);
+    cursor: pointer;
+}
+.exp-sugerencia:last-child { border-bottom: 0; }
+.exp-sugerencia.activa, .exp-sugerencia:hover { background: var(--acento-suave-ini); }
+.exp-sugerencia.de-expedicion .exp-item-codigo { color: var(--acento); }
+.exp-sugerencia .exp-item-desc { grid-column: 1 / -1; }
+.exp-sugerencia .exp-item-cant { grid-row: 1; grid-column: 2; justify-self: end; }
+
+.exp-ficha {
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed var(--borde-tarjeta-fuerte);
+}
+.exp-ficha-codigo { font-size: 1.35rem; font-weight: 700; }
+.exp-ficha-descripcion { color: var(--texto-suave); margin-top: 0.1rem; }
+.exp-ficha-pendiente { margin-top: 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--ok-borde); }
+.exp-ficha-pendiente.fuera { color: var(--aviso-borde); }
+.exp input.exp-cantidad { font-size: 1.6rem; font-weight: 700; text-align: right; max-width: 12rem; }
+
+/* Material y cajas. */
+.exp-pestanas { display: flex; gap: 0.4rem; margin-top: 1rem; }
+.exp button.exp-pestana {
+    flex: 1;
+    margin: 0;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    border: 1px solid var(--borde);
+}
+.exp button.exp-pestana.activa { background: var(--acento); border-color: var(--acento); color: #fff; }
+.exp-panel { margin-top: 0.4rem; }
+.exp-lista { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.exp-lista > li + li { border-top: 1px solid var(--borde); }
+.exp button.exp-item, .exp-linea {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 0.6rem;
+    width: 100%;
+    margin: 0;
+    padding: 0.55rem 0.2rem;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    color: var(--tinta);
+    font-weight: 400;
+    text-align: left;
+}
+.exp button.exp-item:hover { background: var(--acento-suave-fin); }
+.exp button.exp-item.servido { color: var(--texto-tenue); }
+.exp-item-codigo { font-weight: 700; font-variant-numeric: tabular-nums; }
+.exp-item-desc { grid-column: 1 / -1; font-size: 0.85rem; color: var(--texto-suave); overflow-wrap: anywhere; }
+.exp-item-cant { grid-row: 1; grid-column: 2; justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.exp-caja h3 { margin: 0.8rem 0 0; font-size: 1rem; }
+.exp-caja:first-child h3 { margin-top: 0; }
+.exp-caja.actual h3 { color: var(--acento); }
+
+.exp-dialogo-camara { max-width: min(30rem, 92vw); padding: 0.8rem; border: 0; border-radius: 8px; }
+.exp-dialogo-camara video { width: 100%; border-radius: 6px; background: #000; }
+.exp-dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.6); }
