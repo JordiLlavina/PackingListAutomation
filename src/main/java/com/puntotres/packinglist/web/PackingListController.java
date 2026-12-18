@@ -881,8 +881,30 @@ public class PackingListController {
                 aplicarA(cajas.get(indice), edicion);
             }
         }
+        destinos.forEach(destino -> heredarPaletDelMismoBulto(destino.getDestino().getCajas()));
         reinferirTodoElEnvio();
         recalcularCajasSinPalet();
+    }
+
+    /**
+     * Una línea sin palet que comparte número de caja con otra que sí lo tiene
+     * toma el suyo: es el mismo cartón y va en el mismo palet. Es lo que pasa
+     * cuando se teclea la caja de un artículo que llegó sin número
+     * ({@link CajaData#SIN_NUMERO_CAJA}): sin esto, después de poner la caja
+     * habría que poner además el palet, que ya se sabe.
+     */
+    private static void heredarPaletDelMismoBulto(List<CajaData> cajas) {
+        for (CajaData caja : cajas) {
+            if (caja.getNumeroPalet() != null || caja.getNumeroCaja() == CajaData.SIN_NUMERO_CAJA) {
+                continue;
+            }
+            cajas.stream()
+                    .filter(otra -> otra.getNumeroCaja() == caja.getNumeroCaja())
+                    .map(CajaData::getNumeroPalet)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .ifPresent(caja::setNumeroPalet);
+        }
     }
 
     private static void aplicarA(CajaData caja, RevisionForm.CajaEditada edicion) {

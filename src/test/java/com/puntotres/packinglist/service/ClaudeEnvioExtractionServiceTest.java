@@ -166,6 +166,26 @@ class ClaudeEnvioExtractionServiceTest {
      * toca cantidades, que es lo que la regla 4 manda dejar descuadrado a la
      * vista del operario.
      */
+    /**
+     * Un bloque de artículo sin ningún "Nº" (el cinturón escrito debajo de
+     * otro artículo en la hoja 1 de Wholesale) se dejaba "sin cajas" y no
+     * llegaba a la revisión. El prompt tiene que pedir que no se omita, que
+     * se meta en la caja de la que se deduce que va (caja mixta, sin repetir
+     * el peso) avisando, y que si no se deduce no se invente un número.
+     */
+    @Test
+    void elPromptNoDejaFueraUnArticuloSinNumeroDeCaja() {
+        for (TipoPlantilla plantilla : TipoPlantilla.values()) {
+            String prompt = ClaudeEnvioExtractionService.promptPara(plantilla);
+            assertTrue(prompt.contains("SIN NINGÚN \"Nº\""),
+                    plantilla + ": no dice qué hacer con un artículo sin número de caja");
+            assertTrue(prompt.contains("no lo omitas nunca"), plantilla.name());
+            assertTrue(prompt.contains("ponlo EN ESA CAJA"), plantilla.name());
+            assertTrue(prompt.contains("NO inventes un número de caja"), plantilla.name());
+            assertTrue(prompt.contains("\"cajas\" vacío"), plantilla.name());
+        }
+    }
+
     @Test
     void elPromptAcotaParaQueSirveElCatalogoDelPedido() {
         for (TipoPlantilla plantilla : TipoPlantilla.values()) {

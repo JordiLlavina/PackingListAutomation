@@ -61,6 +61,20 @@ public class EnvioImportService {
                                          EnvioInput.ReferenciaInput referencia,
                                          EnvioImportado resultado) {
         List<CajaData> cajas = new ArrayList<>();
+        // Un artículo sin ninguna caja (un bloque de la hoja sin "Nº" que la
+        // lectura no ha sabido colocar) no se descarta: sus unidades van en
+        // algún bulto. Llega a la revisión con todas sus unidades y sin número,
+        // para teclearlo allí; descartarlo lo dejaba fuera del packing list
+        // con un aviso como única pista.
+        if (referencia.getCajas() == null || referencia.getCajas().isEmpty()) {
+            int unidades = referencia.getCantidadTotal() != null ? referencia.getCantidadTotal() : 0;
+            cajas.add(crearCaja(referencia, CajaData.SIN_NUMERO_CAJA, unidades, null));
+            resultado.getAvisos().add(String.format(
+                    "%s / %s %s%s: sin número de caja en la hoja; teclea en la revisión la caja en la que va",
+                    destinoInput.getDestino(), referencia.getReferencia(), referencia.getColor(),
+                    referencia.getTalla() != null ? " talla " + referencia.getTalla() : ""));
+            return cajas;
+        }
         for (EnvioInput.CajaRangoInput entrada : referencia.getCajas()) {
             if (entrada.esRango()) {
                 for (int numero = entrada.getCajaInicio(); numero <= entrada.getCajaFin(); numero++) {

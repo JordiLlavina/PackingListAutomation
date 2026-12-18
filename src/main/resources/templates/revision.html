@@ -29,7 +29,9 @@
         <div class="alerta error" th:each="aviso : ${avisosInferencia}"
              th:text="|Pesos: ${aviso}|"></div>
         <div class="alerta error" th:each="caja : ${cajasSinPalet}"
-             th:text="|Sin palet: la caja ${caja.numeroCaja} (${caja.referencia} ${caja.codigoColor}) no cae en ningún rango de palet|"></div>
+             th:text="${caja.numeroCaja > 0}
+                     ? |Sin palet: la caja ${caja.numeroCaja} (${caja.referencia} ${caja.codigoColor}) no cae en ningún rango de palet|
+                     : |Sin número de caja: ${caja.referencia} ${caja.codigoColor} no lleva caja ni palet; teclea su caja y su palet|"></div>
     </section>
 
     <!-- action por defecto: generar. Los botones de recálculo usan formaction. -->
@@ -149,10 +151,16 @@
                                th:value="${fila.caja.numeroPedido}"></td>
                     <td class="c-caja">
                         <!-- Un tramo compactado ("4-8") no tiene un número que
-                             teclear: hay que desplegarlo primero. -->
+                             teclear: hay que desplegarlo primero.
+                             Un artículo que la hoja no asociaba a ninguna caja
+                             llega con el 0 (CajaData.SIN_NUMERO_CAJA): la casilla
+                             sale vacía, porque un 0 con min="1" impediría enviar
+                             el formulario entero, y vacío es "no tocar". -->
                         <input th:if="${fila.numeroCajaEditable}" type="number" min="1"
                                th:name="|cajas[${fila.indiceGlobal}].numeroCaja|"
-                               th:value="${fila.caja.numeroCaja}">
+                               th:value="${fila.caja.numeroCaja > 0 ? fila.caja.numeroCaja : ''}"
+                               th:placeholder="${fila.caja.numeroCaja > 0 ? null : '?'}"
+                               th:title="${fila.caja.numeroCaja > 0 ? null : 'Sin número de caja en la hoja: teclea la caja en la que va'}">
                         <span th:unless="${fila.numeroCajaEditable}" th:text="${fila.rangoCajas}"></span>
                     </td>
                     <!-- El tamaño manda la tara con la que se infiere el neto,

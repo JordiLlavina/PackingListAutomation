@@ -600,6 +600,62 @@ class PackingListControllerTest {
         assertEquals(9, caja.getNumeroPalet());
     }
 
+    /**
+     * Un artículo que la hoja no asociaba a ninguna caja (cinturón escrito
+     * debajo de otro artículo, sin "Nº") llega a la revisión sin número, en
+     * vez de desaparecer. La casilla sale vacía —un 0 con min="1" no dejaría
+     * enviar el formulario— y una alerta roja lo señala. Al teclear la caja,
+     * toma el palet de las otras líneas de ese bulto: es el mismo cartón.
+     */
+    private static final String JSON_ARTICULO_SIN_CAJA = """
+            {"cliente": "AMI", "destinos": [{"destino": "PARIS",
+              "palets": [{"palet": 1, "cajaInicio": 1, "cajaFin": 4}],
+              "referencias": [
+                {"referencia": "ULL163.AL217", "color": "NOIR", "medidaCaja": "60x40x40",
+                 "pedido": "07685",
+                 "cajas": [{"cajaInicio": 1, "cajaFin": 4, "unidadesPorCaja": 5}]},
+                {"referencia": "UBL029.AL0216", "color": "2221", "talla": "85",
+                 "medidaCaja": "60x40x40", "pedido": "07686", "cantidadTotal": 6,
+                 "cajas": []}]}]}
+            """;
+
+    @Test
+    void unArticuloSinNumeroDeCajaLlegaALaRevisionYTomaElPaletDeSuBulto() throws Exception {
+        MockHttpSession sesion = new MockHttpSession();
+        mvc.perform(post("/importar").session(sesion)
+                        .param("cliente", "AMI").param("json", JSON_ARTICULO_SIN_CAJA)
+                        .param("temporada", "H26").param("numeroFactura", "FA-1")
+                        .param("fechaFactura", "10/07/2026").param("fechaEnvio", "24/07/2026"))
+                .andExpect(redirectedUrl("/revision"));
+
+        EnvioEnCurso envio = (EnvioEnCurso) sesion.getAttribute("scopedTarget.envioEnCurso");
+        var cajas = envio.getImportado().getDestinos().get(0).getDestino().getCajas();
+        assertEquals(5, cajas.size(), "el cinturón sin caja no desaparece");
+        var cinturon = cajas.get(0);
+        assertEquals("UBL029.AL0216", cinturon.getReferencia());
+        assertEquals(0, cinturon.getNumeroCaja());
+        assertEquals(6, cinturon.getCantidad());
+
+        String html = mvc.perform(get("/revision").session(sesion))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(html.contains("Sin número de caja: UBL029.AL0216"), "alerta roja");
+        assertTrue(java.util.regex.Pattern
+                        .compile("name=\"cajas\\[0\\]\\.numeroCaja\"\\s+value=\"\"\\s+placeholder=\"\\?\"")
+                        .matcher(html).find(),
+                "la casilla sale vacía para poder enviar el formulario");
+
+        mvc.perform(post("/recalcular").session(sesion)
+                        .param("cajas[0].indiceDestino", "0")
+                        .param("cajas[0].indicesCaja", "0")
+                        .param("cajas[0].numeroCaja", "2"))
+                .andExpect(redirectedUrl("/revision"));
+
+        assertEquals(2, cinturon.getNumeroCaja());
+        assertEquals(1, cinturon.getNumeroPalet(), "toma el palet de la caja 2");
+        assertTrue(envio.getCajasSinPalet().isEmpty());
+    }
+
     @Test
     void elPaletCeroSePuedeTeclearPorqueEsElDeLasCajasSueltas() throws Exception {
         // De 1 a 3 cajas de una destinación van sueltas, y su palet es el 0:

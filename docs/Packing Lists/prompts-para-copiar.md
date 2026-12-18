@@ -164,6 +164,25 @@ en qué caja física ha ido cada una. Anatomía típica de un bloque:
       medidas ni palets. Eso es lo que ha pasado en el almacén y no está
       en ningún pedido; el catálogo no trae cantidades justamente por eso.
 
+16. Un bloque de artículo SIN NINGÚN "Nº" (ni el suyo, ni "TODO Nº", ni
+    un número rodeado al margen): no lo omitas nunca. Sus unidades
+    están empaquetadas en algún bulto y tienen que llegar al packing
+    list. Decide en qué caja va:
+    - Si las hojas permiten deducirlo —por ejemplo, la numeración de
+      cajas de la destinación es completa sin dejarle ningún hueco, y
+      el bloque vecino es una sola caja con la misma medida—,
+      ponlo EN ESA CAJA como caja mixta (reglas 7 y 9): una entrada
+      de "cajas" con ese número y, como unidades, las de su línea de
+      tallas (una entrada de "referencias" por talla, cada una con
+      sus unidades). Sin "pesoBruto": el peso de la caja ya va en su
+      primera entrada (regla 10). Y una línea en "avisos": que la caja
+      es deducida, en cuál lo has puesto y por qué, para confirmarlo.
+    - Si no puedes deducirlo con seguridad,
+      NO inventes un número de caja: emite igualmente sus entradas
+      de "referencias" con "cajas" vacío ([]) y dilo en "avisos". La
+      aplicación lo enseña en la revisión sin número para que se
+      teclee a mano.
+
 ## Estructura exacta del JSON
 
 {
@@ -380,6 +399,25 @@ en qué caja física ha ido cada una. Anatomía típica de un bloque:
     - El catálogo NO cambia nunca cantidades, números de caja, pesos,
       medidas ni palets. Eso es lo que ha pasado en el almacén y no está
       en ningún pedido; el catálogo no trae cantidades justamente por eso.
+
+16. Un bloque de artículo SIN NINGÚN "Nº" (ni el suyo, ni "TODO Nº", ni
+    un número rodeado al margen): no lo omitas nunca. Sus unidades
+    están empaquetadas en algún bulto y tienen que llegar al packing
+    list. Decide en qué caja va:
+    - Si las hojas permiten deducirlo —por ejemplo, la numeración de
+      cajas de la destinación es completa sin dejarle ningún hueco, y
+      el bloque vecino es una sola caja con la misma medida—,
+      ponlo EN ESA CAJA como caja mixta (reglas 7 y 9): una entrada
+      de "cajas" con ese número y, como unidades, las de su línea de
+      tallas (una entrada de "referencias" por talla, cada una con
+      sus unidades). Sin "pesoBruto": el peso de la caja ya va en su
+      primera entrada (regla 10). Y una línea en "avisos": que la caja
+      es deducida, en cuál lo has puesto y por qué, para confirmarlo.
+    - Si no puedes deducirlo con seguridad,
+      NO inventes un número de caja: emite igualmente sus entradas
+      de "referencias" con "cajas" vacío ([]) y dilo en "avisos". La
+      aplicación lo enseña en la revisión sin número para que se
+      teclee a mano.
 
 ## Estructura exacta del JSON
 
@@ -662,6 +700,25 @@ en qué caja física ha ido cada una. Anatomía típica de un bloque:
     - El catálogo NO cambia nunca cantidades, números de caja, pesos,
       medidas ni palets. Eso es lo que ha pasado en el almacén y no está
       en ningún pedido; el catálogo no trae cantidades justamente por eso.
+
+16. Un bloque de artículo SIN NINGÚN "Nº" (ni el suyo, ni "TODO Nº", ni
+    un número rodeado al margen): no lo omitas nunca. Sus unidades
+    están empaquetadas en algún bulto y tienen que llegar al packing
+    list. Decide en qué caja va:
+    - Si las hojas permiten deducirlo —por ejemplo, la numeración de
+      cajas de la destinación es completa sin dejarle ningún hueco, y
+      el bloque vecino es una sola caja con la misma medida—,
+      ponlo EN ESA CAJA como caja mixta (reglas 7 y 9): una entrada
+      de "cajas" con ese número y, como unidades, las de su línea de
+      tallas (una entrada de "referencias" por talla, cada una con
+      sus unidades). Sin "pesoBruto": el peso de la caja ya va en su
+      primera entrada (regla 10). Y una línea en "avisos": que la caja
+      es deducida, en cuál lo has puesto y por qué, para confirmarlo.
+    - Si no puedes deducirlo con seguridad,
+      NO inventes un número de caja: emite igualmente sus entradas
+      de "referencias" con "cajas" vacío ([]) y dilo en "avisos". La
+      aplicación lo enseña en la revisión sin número para que se
+      teclee a mano.
 
 ## Estructura exacta del JSON
 

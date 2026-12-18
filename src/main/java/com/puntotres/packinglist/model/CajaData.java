@@ -36,6 +36,15 @@ public class CajaData {
         return numeroPalet == null || numeroPalet == SIN_PALET;
     }
 
+    /**
+     * Número de caja de un artículo que la hoja no asocia a ninguna caja (un
+     * bloque sin "Nº" que la lectura no ha sabido colocar). No es una caja: es
+     * "falta el número", y se usa en vez de descartar el artículo para que
+     * llegue a la revisión con sus unidades y se teclee allí. Los números del
+     * operario empiezan en 1, así que el 0 no pisa ninguno.
+     */
+    public static final int SIN_NUMERO_CAJA = 0;
+
     private int numeroCaja;
     private String numeroPedido;
     private String referencia;

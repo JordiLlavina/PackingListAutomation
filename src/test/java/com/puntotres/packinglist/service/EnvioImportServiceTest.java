@@ -248,6 +248,54 @@ class EnvioImportServiceTest {
         assertEquals(8.04, importado.getDestinos().get(0).getPalets().get(0).getTara());
     }
 
+    /**
+     * Un artículo que la hoja no asocia a ningún número de caja (un bloque
+     * sin "Nº" que la lectura no ha sabido colocar) llegaba con "cajas"
+     * vacío y desaparecía: no generaba ninguna CajaData y no salía en la
+     * revisión, aunque sus unidades sí van en algún bulto. Tiene que llegar
+     * a la tabla, con sus unidades y sin número, para que se teclee a mano.
+     */
+    @Test
+    void unArticuloSinCajasLlegaALaRevisionSinNumeroYConAviso() {
+        EnvioInput envio = envioConUnaReferencia(referencia -> {
+            referencia.setTalla("S");
+            referencia.setCantidadTotal(12);
+            referencia.setCajas(List.of());
+        });
+
+        EnvioImportado importado = service.importar(envio);
+
+        List<CajaData> cajas = importado.getDestinos().get(0).getDestino().getCajas();
+        assertEquals(1, cajas.size());
+        CajaData caja = cajas.get(0);
+        assertEquals(CajaData.SIN_NUMERO_CAJA, caja.getNumeroCaja());
+        assertEquals(12, caja.getCantidad());
+        assertEquals("USL728.AL217.001", caja.getReferencia());
+        assertEquals("S", caja.getTalla());
+        assertEquals("60x40x40", caja.getTamanoCaja());
+        // Un solo aviso, el que dice qué hacer: el de "no cuadra con
+        // cantidadTotal" no aplica, las unidades son justamente esas.
+        assertEquals(1, importado.getAvisos().size());
+        assertTrue(importado.getAvisos().get(0).contains("sin número de caja"),
+                importado.getAvisos().get(0));
+    }
+
+    /** Lo mismo cuando el JSON ni siquiera trae el campo "cajas". */
+    @Test
+    void unArticuloSinCampoCajasTampocoDesaparece() {
+        EnvioInput envio = envioConUnaReferencia(referencia -> {
+            referencia.setCantidadTotal(null);
+            referencia.setCajas(null);
+        });
+
+        EnvioImportado importado = service.importar(envio);
+
+        List<CajaData> cajas = importado.getDestinos().get(0).getDestino().getCajas();
+        assertEquals(1, cajas.size());
+        assertEquals(CajaData.SIN_NUMERO_CAJA, cajas.get(0).getNumeroCaja());
+        assertEquals(0, cajas.get(0).getCantidad());
+    }
+
     private static EnvioInput envioConUnaReferencia(
             java.util.function.Consumer<EnvioInput.ReferenciaInput> configurar) {
         EnvioInput.ReferenciaInput referencia = new EnvioInput.ReferenciaInput();
