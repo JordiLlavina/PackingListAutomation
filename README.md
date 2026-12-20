@@ -15,7 +15,7 @@ Todo lo demás se maneja desde un asistente web (Spring Boot + Thymeleaf). Códi
 
 ## Requisitos
 
-- **Java 17** (probado con Temurin 17)
+- **Java 21** (probado con Temurin 21)
 - **Maven 3.9+**
 - *(Opcional)* Variable de entorno `ANTHROPIC_API_KEY` — solo para el modo CLAUDE de la pantalla de entrada (extracción desde fotos/PDFs). Sin ella la aplicación arranca igual y el resto de modos funciona.
 - **No hace falta Node**: la PWA de modelos (`frontend/`) la construye Maven con `frontend-maven-plugin`, que se baja su propio Node a `frontend/node/` la primera vez (no entra en el repo).
@@ -115,7 +115,7 @@ El nombre sale del `artifactId` + `version` del [pom.xml](pom.xml): al cambiar l
 
 ### 2. Preparar el ordenador de destino
 
-- Instalar **Java 17 o superior** — basta un JRE, no hace falta el JDK ni Maven (probado con Temurin 17). Comprobar con `java -version`.
+- Instalar **Java 21 o superior** — basta un JRE, no hace falta el JDK ni Maven (probado con Temurin 21). Comprobar con `java -version`.
 - Copiar el `.jar` a una carpeta cualquiera, por ejemplo `C:\PackingList\`.
 
 ### 3. Arrancarlo

@@ -75,6 +75,6 @@ Instalar **Node.js LTS** en el otro PC arregla los dos primeros.
 
 ## Para trabajar en el proyecto
 
-Lo que hay en este PC: JDK 17 (Eclipse Temurin 17.0.20), Maven 3.9.5 y Git
+Lo que hay en este PC: JDK 21 (Eclipse Temurin 21.0.13), Maven 3.9.5 y Git
 2.55. Node no hace falta para compilar: Maven baja el suyo a `frontend/node/`.
 El resto (variables de entorno, comandos) está en `CLAUDE.md`.

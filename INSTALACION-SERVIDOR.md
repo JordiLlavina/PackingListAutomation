@@ -36,7 +36,7 @@ base de datos.
 ## 2. Preparar la máquina virtual (una sola vez)
 
 ```bash
-sudo apt update && sudo apt install -y openjdk-17-jre-headless
+sudo apt update && sudo apt install -y openjdk-21-jre-headless
 sudo timedatectl set-timezone Europe/Madrid      # los recordatorios usan la hora local del servidor
 sudo useradd --system --home /opt/packinglist --shell /usr/sbin/nologin packinglist
 sudo mkdir -p /opt/packinglist
