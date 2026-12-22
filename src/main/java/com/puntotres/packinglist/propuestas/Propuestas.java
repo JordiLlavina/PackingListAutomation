@@ -372,6 +372,85 @@ public class Propuestas {
                 .isPresent();
     }
 
+    /**
+     * Los ficheros (la ficha técnica, las fotos) que una sesión de Claude sube
+     * a una propuesta suya después de proponerla: el MCP no lleva ficheros, y
+     * la sesión los manda aparte por la dirección de subida
+     * ({@code SubidaMcp}). Quedan como documentos de su entrada y de la
+     * propuesta, igual que los de un correo: se ven en el detalle, sus
+     * imágenes salen entre las candidatas a foto y, al aceptar, el tipo hace
+     * con ellos lo de siempre. Solo a una propuesta <b>pendiente</b> hecha desde
+     * Claude por ese mismo usuario, y con los topes de una entrada.
+     *
+     * @return los nombres con que se han guardado
+     * @throws IllegalArgumentException si no es suya, ya está resuelta, no trae
+     *                                  nada o pasa de los topes
+     */
+    @Transactional
+    public List<String> adjuntar(Long propuestaId, Long usuarioId, List<Adjunto> ficheros) {
+        PropuestaIa propuesta = propuestas.findById(propuestaId)
+                .orElseThrow(() -> new IllegalArgumentException("No hay ninguna propuesta " + propuestaId + "."));
+        EntradaPropuesta entrada = entradas.findById(propuesta.getEntradaId()).orElseThrow();
+        if (entrada.getCanal() != CanalEntrada.CLAUDE || usuarioId == null
+                || !usuarioId.equals(entrada.getSolicitanteId())) {
+            throw new IllegalArgumentException("Solo se pueden subir ficheros a una propuesta hecha desde Claude "
+                    + "por el mismo usuario.");
+        }
+        if (!propuesta.pendiente()) {
+            throw new IllegalArgumentException("Esa propuesta ya está resuelta: ya no se le pueden subir ficheros.");
+        }
+        List<Adjunto> conContenido = ficheros == null ? List.of() : ficheros.stream()
+                .filter(fichero -> fichero != null && fichero.bytes() != null && fichero.bytes().length > 0)
+                .toList();
+        if (conContenido.isEmpty()) {
+            throw new IllegalArgumentException("No ha llegado ningún fichero (¿la ruta del -F estaba bien?).");
+        }
+        int yaTiene = documentos.resumenes(List.of(entrada.getId())).size();
+        if (yaTiene + conContenido.size() > MAX_ADJUNTOS) {
+            throw new IllegalArgumentException("Una propuesta admite hasta " + MAX_ADJUNTOS + " ficheros; ya tiene "
+                    + yaTiene + " y llegan " + conContenido.size() + ".");
+        }
+        List<String> guardados = new ArrayList<>();
+        for (Adjunto fichero : conContenido) {
+            String nombre = recortado(soloNombre(fichero.nombre()), LARGO_NOMBRE);
+            if (fichero.bytes().length > MAX_BYTES_ADJUNTO) {
+                throw new IllegalArgumentException("«" + nombre + "» pesa más de "
+                        + MAX_BYTES_ADJUNTO / (1024 * 1024) + " MB.");
+            }
+            DocumentoEntrada documento = documentos.save(new DocumentoEntrada(entrada.getId(), nombre,
+                    recortado(mimeDe(nombre, fichero.mime()), LARGO_MIME), fichero.bytes()));
+            enlaces.save(new PropuestaDocumento(propuesta.getId(), documento.getId()));
+            guardados.add(nombre);
+        }
+        return guardados;
+    }
+
+    /**
+     * El tipo de un fichero subido con {@code curl}: el que diga, salvo que no
+     * diga nada útil ({@code application/octet-stream}), y entonces el de su
+     * extensión. Sin esto un PDF no se enseñaría en línea ni una foto saldría
+     * entre las candidatas.
+     */
+    static String mimeDe(String nombre, String declarado) {
+        if (declarado != null && !declarado.isBlank() && !declarado.startsWith("application/octet-stream")) {
+            return declarado;
+        }
+        String minusculas = nombre == null ? "" : nombre.toLowerCase(java.util.Locale.ROOT);
+        int punto = minusculas.lastIndexOf('.');
+        return switch (punto < 0 ? "" : minusculas.substring(punto + 1)) {
+            case "pdf" -> "application/pdf";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "png" -> "image/png";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            case "heic" -> "image/heic";
+            case "heif" -> "image/heif";
+            case "tif", "tiff" -> "image/tiff";
+            case "bmp" -> "image/bmp";
+            default -> declarado == null || declarado.isBlank() ? "application/octet-stream" : declarado;
+        };
+    }
+
     /** Las entradas que se están leyendo o esperan su turno: mientras haya alguna, la pantalla se refresca sola. */
     public List<Long> leyendo() {
         return entradas.idsEnEstado(List.of(EstadoEntrada.PENDIENTE, EstadoEntrada.LEYENDO));

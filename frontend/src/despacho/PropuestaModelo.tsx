@@ -1,35 +1,47 @@
 // El formulario de una propuesta de PROTOTIPO o de MODELO_NUEVO (el mismo:
-// solo cambia lo que se exige para aceptar). Lo que la IA leyó de la ficha
-// llega ya casado por el servidor: el cliente y la temporada solo vienen
+// solo cambia lo que se exige para aceptar): es «lo que se propone», debajo
+// del resumen de lo que llegó, y ocupa todo el ancho. Lo que la IA leyó de la
+// ficha llega ya casado por el servidor: el cliente y la temporada solo vienen
 // elegidos si casaron exactos con el catálogo; si no, se dice lo que ponía el
-// documento y se eligen a mano. La piel, el color y los comentarios se enseñan
-// pero no se guardan: el modelo no tiene dónde.
+// documento y se eligen a mano. Si el documento nombra una temporada que el
+// cliente no tiene guardada, se puede crear aquí mismo (vacía: ningún excel es
+// obligatorio), y el lápiz abre la pantalla de temporadas en otra pestaña.
 //
-// Si el modelo ya existe, aceptar no lo toca: solo le añade la ficha técnica
-// y las fotos elegidas, y por eso sus casillas quedan apagadas (lo que se
-// tecleara no iría a ningún sitio).
+// Todos los campos del modelo se pueden cambiar, también cuando el modelo ya
+// existe: entonces aceptar no da de alta otro, le añade la ficha técnica y las
+// fotos elegidas y le guarda el nombre, el tipo y la etapa que se dejen aquí
+// (que parten de lo que ya tiene). La etapa se elige con tres botones:
+// Prototipo, Muestras y Producción.
 //
 // Debajo, las imágenes de los documentos que podrían ser foto del modelo
 // (las adjuntas, las incrustadas en el PDF y sus páginas pintadas), todas sin
 // marcar: solo entran las que se tocan, o el catálogo se llenaría de logos y
 // muestras de color.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { ErrorApi } from '../comun/api';
+import { Icono } from '../comun/iconos';
 import { alternarEnTira } from '../comun/modelos';
 import {
   CAMPOS_MODELO,
   avisosDeCampo,
+  botonesEtapa,
   candidatasDe,
+  conTemporadasDe,
+  crearTemporada,
   datosDeModelo,
   faltaEnModelo,
+  formularioConExistente,
   formularioModelo,
-  queSeApaga,
+  temporadaPorCrear,
   temporadasDe,
+  temporadasDelCliente,
   type Candidata,
   type DetalleModelo,
   type EnvioAceptar,
   type FormModelo,
   type Opcion,
+  type TemporadaOpcion,
   type TipoModelo,
 } from '../comun/propuestas';
 import { AvisosCampo, BotonesPropuesta, Leido } from './PropuestaPartes';
@@ -43,6 +55,9 @@ type Props = {
   onAceptar: (envio: EnvioAceptar) => void;
   onDescartar: () => void;
 };
+
+/** El valor del desplegable de temporada que abre la casilla para crear una. */
+const NUEVA = '__nueva';
 
 /** Las opciones de un desplegable, con la elegida aunque no esté en la lista: un `select` con un valor sin opción enseñaría otra cosa de la que se va a mandar. */
 function conElegida(opciones: Opcion[], valor: string): Opcion[] {
@@ -58,6 +73,12 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
   const [intento, setIntento] = useState(0);
   /** Las claves de las candidatas tocadas; de partida, ninguna. */
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  /** Las temporadas que se pueden elegir: las que vinieron, más las creadas aquí o en la otra pestaña. */
+  const [todasTemporadas, setTodasTemporadas] = useState<TemporadaOpcion[]>(() => opciones.temporadas ?? []);
+  const [eligeTemporada, setEligeTemporada] = useState('');
+  const [nombreNueva, setNombreNueva] = useState('');
+  const [creando, setCreando] = useState(false);
+  const [errorTemporada, setErrorTemporada] = useState<string | null>(null);
 
   // Las candidatas se piden aparte y al abrir: el servidor las saca de los PDF en ese momento y las guarda media hora.
   useEffect(() => {
@@ -73,18 +94,79 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
   }, [propuesta.id, soloLectura, intento]);
 
   const existente = opciones.existente ?? null;
-  const { identidad: apagado, loQueNoSeGuarda: sinEfecto } = queSeApaga(existente !== null, soloLectura || ocupado);
+
+  // Si tras corregir la identidad el servidor da con OTRO modelo que ya existe, el formulario pasa a tener su
+  // etapa, su nombre y su tipo: al aceptar se guardan, y no pueden quedarse los del anterior sin que se vea.
+  const existenteVisto = useRef(existente?.id ?? null);
+  useEffect(() => {
+    const id = existente?.id ?? null;
+    if (id === existenteVisto.current) return;
+    existenteVisto.current = id;
+    if (existente) setForm((antes) => formularioConExistente(antes, existente));
+  }, [existente]);
+
+  // Las temporadas del cliente se vuelven a pedir al elegirlo y al volver a esta pestaña: quien la crea en
+  // /temporadas (el lápiz la abre en otra) la ve aquí sin recargar.
+  const refrescarTemporadas = useCallback((cliente: string) => {
+    if (!cliente) return;
+    temporadasDelCliente(cliente)
+      .then((delCliente) => setTodasTemporadas((antes) => conTemporadasDe(antes, cliente, delCliente)))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (soloLectura || !form.cliente) return;
+    refrescarTemporadas(form.cliente);
+    const alVolver = () => refrescarTemporadas(form.cliente);
+    window.addEventListener('focus', alVolver);
+    return () => window.removeEventListener('focus', alVolver);
+  }, [form.cliente, soloLectura, refrescarTemporadas]);
+
+  const apagado = soloLectura || ocupado;
   const clientes = opciones.clientes ?? [];
-  const temporadas = temporadasDe(opciones.temporadas ?? [], form.cliente);
+  const temporadas = temporadasDe(todasTemporadas, form.cliente);
   // Una temporada que no es del cliente elegido no se manda: el desplegable no la enseñaría.
   const temporadaId = temporadas.some((t) => String(t.id) === form.temporadaId) ? form.temporadaId : '';
+  const porCrear = temporadaId === '' ? temporadaPorCrear(todasTemporadas, form.cliente, datos.temporadaLeida) : null;
   const nuevos = datosDeModelo(datos, { ...form, temporadaId }, existente);
   const falta = soloLectura ? [] : faltaEnModelo(tipo, nuevos, existente !== null);
   const de = (campos: readonly string[]) => avisosDeCampo(avisos, ...campos);
+  const nombreCliente = clientes.find((c) => c.clave === form.cliente)?.nombre ?? form.cliente;
 
   const poner = (cambios: Partial<FormModelo>) => setForm((antes) => ({ ...antes, ...cambios }));
   // Las temporadas son de un cliente: al cambiarlo, la elegida deja de valer.
-  const ponerCliente = (cliente: string) => poner({ cliente, temporadaId: '' });
+  const ponerCliente = (cliente: string) => {
+    poner({ cliente, temporadaId: '' });
+    setEligeTemporada('');
+    setErrorTemporada(null);
+  };
+  const elegirTemporada = (valor: string) => {
+    setErrorTemporada(null);
+    setEligeTemporada(valor === NUEVA ? NUEVA : '');
+    if (valor === NUEVA) {
+      setNombreNueva(datos.temporadaLeida?.trim() ?? '');
+      return;
+    }
+    poner({ temporadaId: valor });
+  };
+
+  /** Crea la temporada vacía y la deja elegida. Si ya existía (creada en otra pestaña), se recargan y se elige esa. */
+  const crear = async (nombre: string) => {
+    const limpio = nombre.trim();
+    if (!limpio || !form.cliente || creando) return;
+    setCreando(true);
+    setErrorTemporada(null);
+    try {
+      const creada = await crearTemporada(form.cliente, limpio);
+      setTodasTemporadas((antes) => [...antes, creada]);
+      poner({ temporadaId: String(creada.id) });
+      setEligeTemporada('');
+    } catch (e) {
+      setErrorTemporada(e instanceof ErrorApi ? e.message : 'No se ha podido crear la temporada');
+      refrescarTemporadas(form.cliente);
+    } finally {
+      setCreando(false);
+    }
+  };
 
   const aceptar = () => {
     if (falta.length > 0) return;
@@ -93,22 +175,16 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
     onAceptar({ datos: nuevos, fotos });
   };
 
-  const deLaFicha: [string, string | null][] = [
-    ['Piel', datos.piel],
-    ['Color', datos.color],
-    ['Comentarios', datos.comentarios],
-  ];
-  const hayDeLaFicha = deLaFicha.some(([, valor]) => valor?.trim()) || de(CAMPOS_MODELO.deLaFicha).length > 0;
+  const etapas = botonesEtapa(opciones.etapas ?? [], form.etapa);
 
   return (
-    <form className="formulario propuesta" onSubmit={(e) => e.preventDefault()}>
+    <form className="formulario propuesta propuesta-modelo" onSubmit={(e) => e.preventDefault()}>
       {/* Solo mientras se puede aceptar: en una ya resuelta hablaría en futuro de algo que ya pasó. */}
       {existente && !soloLectura && (
         <p className="aviso-fijo" role="status">
           <b>Este modelo ya existe ({existente.texto})</b>:{' '}
-          {opciones.asignaReferencia
-            ? `es el prototipo que todavía no tenía referencia. Al aceptar se le asigna  y se le añaden la ficha técnica y las fotos elegidas; lo demás no cambia.`
-            : 'al aceptar solo se le añaden la ficha técnica y las fotos elegidas.'}{' '}
+          {opciones.asignaReferencia ? `es el prototipo que todavía no tenía referencia; al aceptar se le asigna ${opciones.asignaReferencia}, ` : 'al aceptar '}
+          se le añaden la ficha técnica y las fotos elegidas, y se guardan el nombre, el tipo y la etapa que dejes aquí.{' '}
           <Link to={`/modelos/${existente.id}`}>Ver el modelo</Link>
           <br />
           Si no es ese, corrige el cliente, la referencia o el nombre de prototipo y acepta: se vuelve a mirar.
@@ -116,77 +192,149 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
       )}
       <AvisosCampo avisos={de(CAMPOS_MODELO.existente)} />
 
-      <div className="con-avisos">
-        <label className="campo">
-          Cliente
-          <select value={form.cliente} disabled={apagado} onChange={(e) => ponerCliente(e.target.value)}>
-            <option value="">Elige el cliente</option>
-            {conElegida(
-              clientes.map((c) => ({ clave: c.clave, texto: c.nombre })),
-              form.cliente,
-            ).map((c) => (
-              <option key={c.clave} value={c.clave}>
-                {c.texto}
+      <div className="con-avisos etapa-propuesta">
+        <span className="rotulo" id={`etapa-${propuesta.id}`}>
+          Etapa
+        </span>
+        <div className="segmentado" role="radiogroup" aria-labelledby={`etapa-${propuesta.id}`}>
+          {etapas.map((e) => (
+            <button
+              key={e.clave}
+              type="button"
+              role="radio"
+              aria-checked={form.etapa === e.clave}
+              disabled={apagado}
+              onClick={() => poner({ etapa: e.clave })}
+            >
+              {e.texto}
+            </button>
+          ))}
+        </div>
+        <AvisosCampo avisos={de(CAMPOS_MODELO.etapa)} />
+      </div>
+
+      <div className="rejilla-propuesta">
+        <div className="con-avisos">
+          <label className="campo">
+            Cliente
+            <select value={form.cliente} disabled={apagado} onChange={(e) => ponerCliente(e.target.value)}>
+              <option value="">Elige el cliente</option>
+              {conElegida(
+                clientes.map((c) => ({ clave: c.clave, texto: c.nombre })),
+                form.cliente,
+              ).map((c) => (
+                <option key={c.clave} value={c.clave}>
+                  {c.texto}
+                </option>
+              ))}
+            </select>
+          </label>
+          {form.cliente === '' && <Leido texto={datos.clienteLeido} />}
+          <AvisosCampo avisos={de(CAMPOS_MODELO.cliente)} />
+        </div>
+
+        <div className="con-avisos">
+          <label className="campo">
+            <span className="etiqueta-con-accion">
+              <span>Temporada{tipo === 'MODELO_NUEVO' && ' (opcional)'}</span>
+              <a
+                className="lapiz"
+                href="/temporadas"
+                target="_blank"
+                rel="noopener"
+                title="Añadir, editar o borrar temporadas guardadas (se abre en otra pestaña)"
+                aria-label="Editar las temporadas guardadas (se abre en otra pestaña)"
+              >
+                <Icono nombre="lapiz" />
+              </a>
+            </span>
+            <select
+              value={eligeTemporada === NUEVA ? NUEVA : temporadaId}
+              disabled={apagado || form.cliente === ''}
+              onChange={(e) => elegirTemporada(e.target.value)}
+            >
+              <option value="">
+                {form.cliente === '' ? 'Elige antes el cliente' : temporadas.length === 0 ? 'Este cliente no tiene temporadas guardadas' : 'Elige la temporada'}
               </option>
-            ))}
-          </select>
-        </label>
-        {form.cliente === '' && <Leido texto={datos.clienteLeido} />}
-        <AvisosCampo avisos={de(CAMPOS_MODELO.cliente)} />
-      </div>
+              {temporadas.map((t) => (
+                <option key={t.id} value={String(t.id)}>
+                  {t.temporada}
+                </option>
+              ))}
+              {form.cliente !== '' && <option value={NUEVA}>Nueva temporada…</option>}
+            </select>
+          </label>
+          {eligeTemporada === NUEVA && (
+            <div className="nueva-temporada">
+              <input
+                aria-label="Nombre de la temporada nueva"
+                value={nombreNueva}
+                maxLength={60}
+                placeholder="SS27"
+                autoComplete="off"
+                disabled={apagado || creando}
+                onChange={(e) => setNombreNueva(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void crear(nombreNueva);
+                  }
+                }}
+              />
+              <button className="boton pequeno" type="button" disabled={apagado || creando || !nombreNueva.trim()} onClick={() => void crear(nombreNueva)}>
+                {creando ? 'Creando…' : 'Crear'}
+              </button>
+            </div>
+          )}
+          {porCrear && eligeTemporada !== NUEVA && !soloLectura && (
+            <button className="boton pequeno crear-temporada" type="button" disabled={apagado || creando} onClick={() => void crear(porCrear)}>
+              <Icono nombre="mas" /> {creando ? 'Creando…' : `Crear la temporada «${porCrear}» de ${nombreCliente}`}
+            </button>
+          )}
+          {temporadaId === '' && <Leido texto={datos.temporadaLeida} />}
+          {errorTemporada && (
+            <span className="aviso-campo" data-revisar="true" role="alert">
+              {errorTemporada}
+            </span>
+          )}
+          <AvisosCampo avisos={de(CAMPOS_MODELO.temporada)} />
+        </div>
 
-      <div className="con-avisos">
-        <label className="campo">
-          Temporada{tipo === 'MODELO_NUEVO' && ' (opcional)'}
-          <select value={temporadaId} disabled={apagado || form.cliente === ''} onChange={(e) => poner({ temporadaId: e.target.value })}>
-            <option value="">{form.cliente === '' ? 'Elige antes el cliente' : temporadas.length === 0 ? 'Este cliente no tiene temporadas guardadas' : 'Elige la temporada'}</option>
-            {temporadas.map((t) => (
-              <option key={t.id} value={String(t.id)}>
-                {t.temporada}
-              </option>
-            ))}
-          </select>
-        </label>
-        {temporadaId === '' && <Leido texto={datos.temporadaLeida} />}
-        <AvisosCampo avisos={de(CAMPOS_MODELO.temporada)} />
-      </div>
+        <div className="con-avisos">
+          <label className="campo">
+            Referencia{tipo === 'PROTOTIPO' && ' (si el cliente ya la ha dado)'}
+            <input value={form.referencia} maxLength={80} disabled={apagado} autoComplete="off" onChange={(e) => poner({ referencia: e.target.value })} />
+          </label>
+          <AvisosCampo avisos={de(CAMPOS_MODELO.referencia)} />
+        </div>
 
-      <div className="con-avisos">
-        <label className="campo">
-          Referencia{tipo === 'PROTOTIPO' && ' (si el cliente ya la ha dado)'}
-          <input value={form.referencia} maxLength={80} disabled={apagado} autoComplete="off" onChange={(e) => poner({ referencia: e.target.value })} />
-        </label>
-        <AvisosCampo avisos={de(CAMPOS_MODELO.referencia)} />
-      </div>
+        <div className="con-avisos">
+          <label className="campo">
+            Nombre de prototipo
+            <input
+              value={form.nombrePrototipo}
+              maxLength={80}
+              disabled={apagado}
+              autoComplete="off"
+              placeholder="PROTO A"
+              onChange={(e) => poner({ nombrePrototipo: e.target.value })}
+            />
+          </label>
+          <AvisosCampo avisos={de(CAMPOS_MODELO.nombrePrototipo)} />
+        </div>
 
-      <div className="con-avisos">
-        <label className="campo">
-          Nombre de prototipo
-          <input
-            value={form.nombrePrototipo}
-            maxLength={80}
-            disabled={apagado}
-            autoComplete="off"
-            placeholder="PROTO A"
-            onChange={(e) => poner({ nombrePrototipo: e.target.value })}
-          />
-        </label>
-        <AvisosCampo avisos={de(CAMPOS_MODELO.nombrePrototipo)} />
-      </div>
+        <div className="con-avisos">
+          <label className="campo">
+            Nombre
+            <input value={form.nombre} maxLength={200} disabled={apagado} autoComplete="off" onChange={(e) => poner({ nombre: e.target.value })} />
+          </label>
+          <AvisosCampo avisos={de(CAMPOS_MODELO.nombre)} />
+        </div>
 
-      <div className="con-avisos">
-        <label className="campo">
-          Nombre
-          <input value={form.nombre} maxLength={200} disabled={sinEfecto} autoComplete="off" onChange={(e) => poner({ nombre: e.target.value })} />
-        </label>
-        <AvisosCampo avisos={de(CAMPOS_MODELO.nombre)} />
-      </div>
-
-      <div className="filtros">
         <div className="con-avisos">
           <label className="campo">
             Tipo de artículo
-            <select value={form.tipoArticulo} disabled={sinEfecto} onChange={(e) => poner({ tipoArticulo: e.target.value })}>
+            <select value={form.tipoArticulo} disabled={apagado} onChange={(e) => poner({ tipoArticulo: e.target.value })}>
               {form.tipoArticulo === '' && <option value="">Elige el tipo</option>}
               {conElegida(opciones.tiposArticulo ?? [], form.tipoArticulo).map((t) => (
                 <option key={t.clave} value={t.clave}>
@@ -197,39 +345,7 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
           </label>
           <AvisosCampo avisos={de(CAMPOS_MODELO.tipoArticulo)} />
         </div>
-        <div className="con-avisos">
-          <label className="campo">
-            Etapa
-            <select value={form.etapa} disabled={sinEfecto} onChange={(e) => poner({ etapa: e.target.value })}>
-              {form.etapa === '' && <option value="">Elige la etapa</option>}
-              {conElegida(opciones.etapas ?? [], form.etapa).map((t) => (
-                <option key={t.clave} value={t.clave}>
-                  {t.texto}
-                </option>
-              ))}
-            </select>
-          </label>
-          <AvisosCampo avisos={de(CAMPOS_MODELO.etapa)} />
-        </div>
       </div>
-
-      {hayDeLaFicha && (
-        <section className="de-la-ficha" aria-label="Piel, color y comentarios de la ficha">
-          <p className="ayuda">Lo dice la ficha; no se guarda en el modelo.</p>
-          <dl>
-            {deLaFicha.map(
-              ([rotulo, valor]) =>
-                valor?.trim() && (
-                  <div key={rotulo}>
-                    <dt>{rotulo}</dt>
-                    <dd>{valor}</dd>
-                  </div>
-                ),
-            )}
-          </dl>
-          <AvisosCampo avisos={de(CAMPOS_MODELO.deLaFicha)} />
-        </section>
-      )}
 
       {!soloLectura && (
         <section className="fotos-propuesta" aria-label="Fotos del modelo">
@@ -246,7 +362,11 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
               <p className="ayuda">Sacando las imágenes de los documentos…</p>
             )
           ) : candidatas.length === 0 ? (
-            <p className="ayuda">Los documentos no traen ninguna imagen que pueda ser foto del modelo.</p>
+            <p className="ayuda">
+              {propuesta.canal === 'CLAUDE'
+                ? 'Claude no ha subido ninguna imagen ni ficha. Pídele que las suba (herramienta subir_documentos) y vuelve a abrir la propuesta.'
+                : 'Los documentos no traen ninguna imagen que pueda ser foto del modelo.'}
+            </p>
           ) : (
             <>
               <p className="ayuda">
@@ -283,7 +403,7 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
         </section>
       )}
 
-      {!soloLectura && (
+      {!soloLectura && propuesta.canal !== 'CLAUDE' && (
         <p className="ayuda">
           ¿No es de este tipo? Se cambia en <a href={`/propuestas/${propuesta.id}`}>la pantalla de propuestas</a>, que la vuelve a leer.
         </p>
@@ -292,7 +412,7 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
         <BotonesPropuesta
           falta={falta}
           ocupado={ocupado}
-          textoAceptar={existente ? 'Aceptar y añadir al modelo' : tipo === 'PROTOTIPO' ? 'Aceptar y crear el prototipo' : 'Aceptar y crear el modelo'}
+          textoAceptar={existente ? 'Aceptar y guardar en el modelo' : tipo === 'PROTOTIPO' ? 'Aceptar y crear el prototipo' : 'Aceptar y crear el modelo'}
           onAceptar={aceptar}
           onDescartar={onDescartar}
         />
