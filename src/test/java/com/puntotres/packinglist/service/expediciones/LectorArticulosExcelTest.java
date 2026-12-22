@@ -26,7 +26,7 @@ class LectorArticulosExcelTest {
         assertEquals("PAPEL BLANCO ( HOJA )", lectura.articulos().get("R-PP00"));
         assertEquals(1, lectura.repetidos());
         assertEquals(1, lectura.fechas());
-        assertTrue(lectura.avisos().get(0).contains("fecha"));
+        assertTrue(lectura.avisos().get(0).contains("data"));
         assertFalse(lectura.articulos().containsKey(""));
     }
 

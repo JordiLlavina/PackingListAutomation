@@ -89,7 +89,13 @@ class ExpedicionesControllerTest {
         erp.pagina("entrega-exp-sin-expedicion.html").pagina("sel-expedicio.html").pagina("caixes.html");
         mvc.perform(json("/expedicion", "{\"numero\":1532}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tipos[0].nombre").value("35 x 35 x 13,3"))
+                // Las más usadas (de las que trae la página, 35x35x30 y 60x40x40) delante y marcadas.
+                .andExpect(jsonPath("$.tipos[0].nombre").value("35 x 35 x 30"))
+                .andExpect(jsonPath("$.tipos[0].masUsada").value(true))
+                .andExpect(jsonPath("$.tipos[1].nombre").value("60 x 40 x 40"))
+                .andExpect(jsonPath("$.tipos[1].masUsada").value(true))
+                .andExpect(jsonPath("$.tipos[2].nombre").value("35 x 35 x 13,3"))
+                .andExpect(jsonPath("$.tipos[2].masUsada").value(false))
                 .andExpect(jsonPath("$.tipoPropuesto").value("26"))
                 .andExpect(jsonPath("$.cajaPropuesta").value(6))
                 .andExpect(jsonPath("$.estado.expedicion").value(1532));
@@ -105,7 +111,7 @@ class ExpedicionesControllerTest {
     @Test
     void laPantallaYLaDeArticulosSeAbren() throws Exception {
         mvc.perform(get("/expediciones")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Expediciones al taller")))
+                .andExpect(content().string(containsString("Expedicions al taller")))
                 .andExpect(content().string(containsString("/expediciones/api")));
         mvc.perform(get("/expediciones/articulos")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("CODI")));

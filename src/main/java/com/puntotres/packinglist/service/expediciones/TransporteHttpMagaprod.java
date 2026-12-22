@@ -58,7 +58,7 @@ public class TransporteHttpMagaprod implements TransporteMagaprod {
             return new Respuesta(r.statusCode(), r.headers().firstValue("Location").orElse(null), r.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrumpido esperando al ERP", e);
+            throw new IOException("Interromput esperant l'ERP", e);
         }
     }
 

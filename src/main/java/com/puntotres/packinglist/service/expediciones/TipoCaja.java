@@ -43,6 +43,45 @@ public record TipoCaja(String id, String texto, List<BigDecimal> medidas) {
         return new TipoCaja(id, limpio, medidasDe(limpio));
     }
 
+    /**
+     * Si tiene las mismas tres medidas, en el mismo orden, que el texto
+     * ({@code 60x40x40}, {@code 60 x 40 x 40}): así se reconocen las cajas más
+     * usadas aunque el ERP las escriba a su manera. Un texto que no son tres
+     * medidas no se parece a nada.
+     */
+    public boolean mismasMedidasQue(String otro) {
+        List<BigDecimal> suyas = medidasDe(otro == null ? "" : otro.trim());
+        if (medidas.isEmpty() || suyas.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < 3; i++) {
+            if (medidas.get(i).compareTo(suyas.get(i)) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Las cajas más usadas delante, cada grupo en el orden en que llega
+     * (normalmente ya ordenado por {@link #ORDEN}).
+     *
+     * @param masUsadas las medidas de las más usadas, como {@code 60 x 40 x 40}
+     */
+    public static List<TipoCaja> masUsadasPrimero(List<TipoCaja> tipos, List<String> masUsadas) {
+        List<TipoCaja> delante = new ArrayList<>();
+        List<TipoCaja> detras = new ArrayList<>();
+        for (TipoCaja t : tipos) {
+            (t.esUnaDe(masUsadas) ? delante : detras).add(t);
+        }
+        delante.addAll(detras);
+        return delante;
+    }
+
+    public boolean esUnaDe(List<String> masUsadas) {
+        return masUsadas != null && masUsadas.stream().anyMatch(this::mismasMedidasQue);
+    }
+
     /** {@code 60 x 26 x 42}, con coma decimal: igual para todos los tipos. */
     public String nombre() {
         if (medidas.isEmpty()) {

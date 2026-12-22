@@ -307,7 +307,7 @@ public final class PaginaMagaprod {
             int i = cabeceras.indexOf(clave);
             if (i < 0) {
                 throw new ErrorMagaprod(ErrorMagaprod.Motivo.SESION,
-                        "El ERP ha contestado una tabla sin la columna «" + clave + "»: " + cabeceras);
+                        "L'ERP ha contestat una taula sense la columna «" + clave + "»: " + cabeceras);
             }
             return i;
         }

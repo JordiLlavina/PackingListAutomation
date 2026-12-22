@@ -3,8 +3,8 @@
  *
  * Cuatro pasos (entrar, expedición, caja, artículos) sobre la API JSON de
  * /expediciones/api, que por detrás pulsa los botones del programa viejo del
- * ERP. Lo que se recuerda en el navegador (usuario, última expedición, tipos
- * de caja usados) es solo comodidad: sin localStorage todo funciona igual.
+ * ERP. Lo que se recuerda en el navegador (usuario, última expedición)
+ * es solo comodidad: sin localStorage todo funciona igual.
  *
  * Lo único delicado es «Añadir a la caja»: cada línea se graba en el ERP al
  * momento y no se puede borrar desde el programa. Por eso el botón se apaga
@@ -17,7 +17,6 @@
     var raiz = document.getElementById("exp");
     var API = raiz.getAttribute("data-api");
     var MAX_SUGERENCIAS = 12;
-    var MAX_RECIENTES = 5;
 
     var estado = null;          // el último Estado de la API
     var formularioCaja = null;  // el último FormularioCajaVista
@@ -81,7 +80,7 @@
                 return datos;
             });
         }, function () {
-            var error = new Error("No se llega a este programa: revisa la conexión del móvil a la red.");
+            var error = new Error("No s'arriba a aquest programa: revisa la connexió del mòbil a la xarxa.");
             error.motivo = "SIN_RED";
             throw error;
         });
@@ -92,7 +91,7 @@
         if (error.motivo === "SESION") {
             estado = null;
             mostrarPaso("entrar");
-            mensaje(error.message + ". Vuelve a entrar.", "error");
+            mensaje(error.message + ". Torna a entrar.", "error");
             return;
         }
         mensaje(error.message, "error");
@@ -104,7 +103,7 @@
             boton.disabled = si;
             if (si) {
                 boton.dataset.texto = boton.textContent;
-                boton.textContent = "Un momento…";
+                boton.textContent = "Un moment…";
             } else if (boton.dataset.texto) {
                 boton.textContent = boton.dataset.texto;
             }
@@ -115,6 +114,8 @@
         ["entrar", "expedicion", "caja", "trabajo"].forEach(function (p) {
             $("paso-" + p).hidden = p !== paso;
         });
+        // Solo el paso de trabajo usa el ancho del PC (artículo a la izquierda, listas a la derecha).
+        raiz.classList.toggle("exp-ancha", paso === "trabajo");
         if (paso === "entrar") {
             $("usuario").value = $("usuario").value || guardado("usuario") || "";
             ($("usuario").value ? $("password") : $("usuario")).focus();
@@ -124,7 +125,7 @@
             if (estado && estado.expedicion) input.value = estado.expedicion;
             else if (ultima && !input.value) input.value = ultima;
             $("ultima-expedicion").hidden = !ultima;
-            $("ultima-expedicion").textContent = ultima ? "La última abierta en este dispositivo: " + ultima : "";
+            $("ultima-expedicion").textContent = ultima ? "L'última oberta en aquest dispositiu: " + ultima : "";
             input.focus();
             input.select();
         }
@@ -171,7 +172,8 @@
         api("POST", "/salir").then(function (e) {
             estado = e;
             material = [];
-            mensaje("Has salido del ERP.", "ok");
+            paletDeCaja = {};
+            mensaje("Has sortit de l'ERP.", "ok");
             mostrarPaso("entrar");
         }, fallo);
     }
@@ -188,21 +190,21 @@
         api("POST", "/expedicion", { numero: numeroExp }).then(function (f) {
             guardado("ultima", String(numeroExp));
             material = [];
+            paletDeCaja = {};
             pintarCaja(f);
         }, fallo).finally(function () { trabajando(boton, false); });
     });
 
     // ---------------------------------------------------------------- caja
 
-    function recientes() {
-        try { return JSON.parse(guardado("tiposRecientes") || "[]"); } catch (e) { return []; }
-    }
+    /** Caja → palet, de lo último leído en «En cajas»: al elegir una caja hecha se le pone su palet. */
+    var paletDeCaja = {};
 
     function pintarCaja(f) {
         formularioCaja = f;
         estado = f.estado;
         var abierta = estado.caja;
-        $("caja-expedicion").textContent = "· expedición " + estado.expedicion;
+        $("caja-expedicion").textContent = "· expedició " + estado.expedicion;
         $("volver-trabajo").hidden = !abierta;
 
         var propuesta = f.cajaPropuesta || 1;
@@ -210,100 +212,123 @@
         $("numero-caja").value = abierta ? abierta.numero : propuesta;
         $("numero-palet").value = palet;
 
-        // Atajos: la caja que propone el ERP (la última) y una nueva detrás de ella.
+        // Atajos: un botón por cada caja ya hecha (de la 1 a la última que propone el
+        // ERP, más las que se hayan visto en «En cajas») y una nueva detrás de la última.
+        var ultima = abierta ? Math.max(abierta.numero, propuesta) : propuesta;
+        var hechas = {};
+        for (var n = 1; n <= ultima; n++) hechas[n] = true;
+        Object.keys(paletDeCaja).forEach(function (c) { hechas[c] = true; });
+        var numeros = Object.keys(hechas).map(Number).filter(function (c) { return c > 0; })
+            .sort(function (a, b) { return a - b; });
+        var nueva = Math.max(ultima, numeros.length ? numeros[numeros.length - 1] : 0) + 1;
         var atajos = $("atajos-caja");
         atajos.innerHTML = "";
-        var ultima = abierta ? Math.max(abierta.numero, propuesta) : propuesta;
-        [[ultima, "Seguir en la " + ultima], [ultima + 1, "Caja nueva: " + (ultima + 1)]].forEach(function (a) {
-            var b = document.createElement("button");
-            b.type = "button";
-            b.className = "mini";
-            b.textContent = a[1];
-            b.addEventListener("click", function () { $("numero-caja").value = a[0]; });
-            atajos.appendChild(b);
+        numeros.forEach(function (c) {
+            atajos.appendChild(botonCaja(c, String(c), "Continua a la caixa " + c));
         });
+        atajos.appendChild(botonCaja(nueva, "Caixa nova: " + nueva, "Obre la caixa nova " + nueva));
+        marcarAtajo();
 
         tipoElegido = abierta ? abierta.tipo : f.tipoPropuesto;
         $("filtro-tipos").value = "";
         pintarTipos();
         mostrarPaso("caja");
         mensaje(null);
-        var elegido = $("lista-tipos").querySelector(".elegido");
-        if (elegido) elegido.scrollIntoView({ block: "nearest" });
     }
 
-    function pintarTipos() {
-        var filtro = normalizar($("filtro-tipos").value).replace(/[X×*,.]/g, " ").split(/\s+/).filter(Boolean);
-        var lista = $("lista-tipos");
-        lista.innerHTML = "";
-        formularioCaja.tipos.forEach(function (t) {
-            var nombre = normalizar(t.nombre).replace(/[X×*,.]/g, " ");
-            var partes = nombre.split(/\s+/);
-            var pasa = filtro.every(function (f) {
-                return partes.some(function (p) { return p.indexOf(f) === 0; });
-            });
-            if (!pasa) return;
-            lista.appendChild(botonTipo(t));
-        });
-        if (!lista.children.length) {
-            var vacio = document.createElement("p");
-            vacio.className = "ayuda";
-            vacio.textContent = "Ningún tipo de caja con esas medidas.";
-            lista.appendChild(vacio);
-        }
-
-        var zona = $("tipos-recientes");
-        zona.innerHTML = "";
-        var ids = recientes().filter(function (id) {
-            return formularioCaja.tipos.some(function (t) { return t.id === id; });
-        });
-        zona.hidden = !ids.length || filtro.length > 0;
-        if (ids.length) {
-            var rotulo = document.createElement("span");
-            rotulo.className = "exp-rotulo";
-            rotulo.textContent = "Usadas aquí:";
-            zona.appendChild(rotulo);
-            ids.forEach(function (id) {
-                var t = formularioCaja.tipos.find(function (x) { return x.id === id; });
-                zona.appendChild(botonTipo(t, true));
-            });
-        }
-    }
-
-    function botonTipo(t, chip) {
+    function botonCaja(numeroCaja, texto, titulo) {
         var b = document.createElement("button");
         b.type = "button";
-        b.className = (chip ? "exp-chip" : "exp-tipo") + (t.id === tipoElegido ? " elegido" : "");
-        b.setAttribute("role", "radio");
-        b.setAttribute("aria-checked", t.id === tipoElegido ? "true" : "false");
-        b.dataset.tipo = t.id;
-        b.textContent = t.nombre;
+        b.className = "mini exp-atajo";
+        b.textContent = texto;
+        b.title = titulo;
+        b.dataset.caja = numeroCaja;
         b.addEventListener("click", function () {
-            tipoElegido = t.id;
-            document.querySelectorAll("[data-tipo]").forEach(function (x) {
-                var si = x.dataset.tipo === t.id;
-                x.classList.toggle("elegido", si);
-                x.setAttribute("aria-checked", si ? "true" : "false");
-            });
+            $("numero-caja").value = numeroCaja;
+            if (paletDeCaja[numeroCaja]) $("numero-palet").value = paletDeCaja[numeroCaja];
+            marcarAtajo();
         });
         return b;
     }
 
+    /** Resalta el botón de la caja que está escrita en «Nº de caja». */
+    function marcarAtajo() {
+        var actual = $("numero-caja").value;
+        $("atajos-caja").querySelectorAll("[data-caja]").forEach(function (b) {
+            var si = b.dataset.caja === actual;
+            b.classList.toggle("elegido", si);
+            b.setAttribute("aria-pressed", si ? "true" : "false");
+        });
+    }
+
+    $("numero-caja").addEventListener("input", marcarAtajo);
+
+    /**
+     * El filtro va por posición: «60» deja las cajas cuya primera medida empieza
+     * por 60, «60 40» además la segunda por 40, y así. Un tipo que no son tres
+     * medidas pasa si contiene lo tecleado.
+     */
+    function pasaFiltro(t, filtro) {
+        if (!filtro.length) return true;
+        var medidas = normalizar(t.nombre).split(" X ");
+        if (medidas.length !== 3) return normalizar(t.nombre).indexOf(filtro.join(" ")) >= 0;
+        return filtro.length <= 3 && filtro.every(function (f, i) { return medidas[i].indexOf(f) === 0; });
+    }
+
+    function pintarTipos() {
+        var filtro = normalizar($("filtro-tipos").value).replace(/[X×*]/g, " ").replace(/\./g, ",")
+            .split(/\s+/).filter(Boolean);
+        var quedan = formularioCaja.tipos.filter(function (t) { return pasaFiltro(t, filtro); });
+        // Si el elegido no pasa el filtro, se elige el primero que queda: lo que se ve es lo que se envía.
+        if (filtro.length && quedan.length && !quedan.some(function (t) { return t.id === tipoElegido; })) {
+            tipoElegido = quedan[0].id;
+        }
+        var select = $("tipo-caja");
+        select.innerHTML = "";
+        if (!quedan.some(function (t) { return t.id === tipoElegido; })) {
+            var nada = document.createElement("option");
+            nada.value = "";
+            nada.textContent = quedan.length ? "— Tria el tipus de caixa —" : "— Cap amb aquestes mides —";
+            select.appendChild(nada);
+        }
+        var masUsadas = quedan.filter(function (t) { return t.masUsada; });
+        var resto = quedan.filter(function (t) { return !t.masUsada; });
+        [["Les més usades", masUsadas], [masUsadas.length ? "Totes les altres" : null, resto]].forEach(function (g) {
+            if (!g[1].length) return;
+            var destino = select;
+            if (g[0]) {
+                destino = document.createElement("optgroup");
+                destino.label = g[0];
+                select.appendChild(destino);
+            }
+            g[1].forEach(function (t) {
+                var o = document.createElement("option");
+                o.value = t.id;
+                o.textContent = t.nombre;
+                destino.appendChild(o);
+            });
+        });
+        select.value = quedan.some(function (t) { return t.id === tipoElegido; }) ? tipoElegido : "";
+        $("tipos-vacio").hidden = quedan.length > 0;
+    }
+
+    $("tipo-caja").addEventListener("change", function () { tipoElegido = this.value || null; });
     $("filtro-tipos").addEventListener("input", pintarTipos);
     $("filtro-tipos").addEventListener("keydown", function (ev) {
-        // Enter en el buscador elige el primero que queda, no envía el formulario.
+        // Enter en el filtro no envía el formulario: aceptar un número de caja nuevo la crea en el ERP.
         if (ev.key === "Enter") {
             ev.preventDefault();
-            var primero = $("lista-tipos").querySelector("[data-tipo]");
-            if (primero) primero.click();
+            $("tipo-caja").focus();
         }
     });
 
     $("form-caja").addEventListener("submit", function (ev) {
         ev.preventDefault();
         if (ocupado) return;
+        // Lo que se ve en el desplegable, no lo último elegido: con un filtro sin resultados está vacío.
+        tipoElegido = $("tipo-caja").value || null;
         if (!tipoElegido) {
-            mensaje("Elige el tipo de caja.", "error");
+            mensaje("Tria el tipus de caixa.", "error");
             return;
         }
         var boton = ev.submitter || this.querySelector("button[type=submit]");
@@ -315,9 +340,7 @@
         trabajando(boton, true);
         api("POST", "/caja", peticion).then(function (e) {
             estado = e;
-            var lista = recientes().filter(function (id) { return id !== peticion.tipo; });
-            lista.unshift(peticion.tipo);
-            guardado("tiposRecientes", JSON.stringify(lista.slice(0, MAX_RECIENTES)));
+            paletDeCaja[peticion.numero] = peticion.palet;
             irATrabajo();
         }, fallo).finally(function () { trabajando(boton, false); });
     });
@@ -344,7 +367,7 @@
         $("estado-expedicion").textContent = erp ? erp.expedicion : (estado ? estado.expedicion : "–");
         $("estado-caja").textContent = erp ? erp.caja : (caja ? caja.numero : "–");
         $("estado-palet").textContent = erp ? erp.palet : (caja ? caja.palet : "–");
-        $("estado-tipo").textContent = caja && caja.tipoNombre ? "Caja de " + caja.tipoNombre : "";
+        $("estado-tipo").textContent = caja && caja.tipoNombre ? "Caixa de " + caja.tipoNombre : "";
     }
 
     // ---------------------------------------------- material (pendiente)
@@ -359,32 +382,39 @@
         });
     }
 
+    /** Solo lo que falta: la casilla de «ver también lo servido» se quitó (petición del usuario). */
     function pintarMaterial() {
-        var verServido = $("ver-servido").checked;
         var ul = $("lista-material");
         ul.innerHTML = "";
         var pendientes = material.filter(function (m) { return m.pendiente > 0; });
-        var servidos = material.filter(function (m) { return !(m.pendiente > 0); });
-        pendientes.concat(verServido ? servidos : []).forEach(function (m) {
+        pendientes.forEach(function (m) {
             var li = document.createElement("li");
             var b = document.createElement("button");
             b.type = "button";
-            b.className = "exp-item" + (m.pendiente > 0 ? "" : " servido");
-            b.innerHTML = "<span class='exp-item-codigo'></span><span class='exp-item-desc'></span>"
-                + "<span class='exp-item-cant'></span>";
-            b.querySelector(".exp-item-codigo").textContent = m.codigo;
-            b.querySelector(".exp-item-desc").textContent = m.descripcion || "";
-            b.querySelector(".exp-item-cant").textContent = m.pendiente > 0
-                ? "faltan " + numero(m.pendiente)
-                : "servido " + numero(m.servida) + " de " + numero(m.necesaria);
+            b.className = "exp-item";
+            pintarLinea(b, m.codigo, m.descripcion, "falten " + numero(m.pendiente));
             b.addEventListener("click", function () { consultar(m.codigo); });
             li.appendChild(b);
             ul.appendChild(li);
         });
-        $("material-vacio").hidden = pendientes.length > 0 || (verServido && servidos.length > 0);
+        $("material-vacio").hidden = pendientes.length > 0;
     }
 
-    $("ver-servido").addEventListener("change", pintarMaterial);
+    /**
+     * Una línea de Material o de En cajas: la referencia y, en la misma línea, la
+     * descripción tras «tab — tab» (los tabuladores se conservan al copiar); la
+     * cantidad a la derecha.
+     */
+    function pintarLinea(elemento, codigo, descripcion, cantidad) {
+        elemento.innerHTML = "<span class='exp-item-texto'><span class='exp-item-codigo'></span>"
+            + "<span class='exp-item-sep'></span><span class='exp-item-desc'></span></span>"
+            + "<span class='exp-item-cant'></span>";
+        elemento.querySelector(".exp-item-codigo").textContent = codigo;
+        elemento.querySelector(".exp-item-sep").textContent = descripcion ? "\t\u2014\t" : "";
+        elemento.querySelector(".exp-item-desc").textContent = descripcion || "";
+        elemento.querySelector(".exp-item-cant").textContent = cantidad;
+    }
+
 
     // --------------------------------------------------------- en cajas
 
@@ -406,6 +436,7 @@
         var grupos = {};
         var orden = [];
         lineas.forEach(function (l) {
+            if (l.caja && l.palet) paletDeCaja[l.caja] = l.palet;
             var clave = l.caja + "|" + l.palet;
             if (!grupos[clave]) {
                 grupos[clave] = { caja: l.caja, palet: l.palet, lineas: [] };
@@ -423,18 +454,14 @@
             var bloque = document.createElement("div");
             bloque.className = "exp-caja" + (g.caja === actual ? " actual" : "");
             var h = document.createElement("h3");
-            h.textContent = "Caja " + g.caja + " · palet " + g.palet + (g.caja === actual ? " (abierta)" : "");
+            h.textContent = "Caixa " + g.caja + " · palet " + g.palet + (g.caja === actual ? " (oberta)" : "");
             bloque.appendChild(h);
             var ul = document.createElement("ul");
             ul.className = "exp-lista";
             g.lineas.forEach(function (l) {
                 var li = document.createElement("li");
                 li.className = "exp-linea";
-                li.innerHTML = "<span class='exp-item-codigo'></span><span class='exp-item-desc'></span>"
-                    + "<span class='exp-item-cant'></span>";
-                li.querySelector(".exp-item-codigo").textContent = l.codigo;
-                li.querySelector(".exp-item-desc").textContent = l.descripcion || "";
-                li.querySelector(".exp-item-cant").textContent = numero(l.cantidad);
+                pintarLinea(li, l.codigo, l.descripcion, numero(l.cantidad));
                 ul.appendChild(li);
             });
             bloque.appendChild(ul);
@@ -518,7 +545,7 @@
             if (s.deExpedicion) {
                 var marca = document.createElement("span");
                 marca.className = "exp-item-cant";
-                marca.textContent = s.pendiente > 0 ? "faltan " + numero(s.pendiente) : "de la expedición";
+                marca.textContent = s.pendiente > 0 ? "falten " + numero(s.pendiente) : "de l'expedició";
                 li.appendChild(marca);
             }
             // mousedown y no click: el click llega después del blur del campo, que ya ha cerrado la lista.
@@ -575,7 +602,7 @@
         var boton = document.querySelector(".exp-buscar");
         trabajando(boton, true);
         mensaje(null);
-        api("POST", "/articulo/consultar", { codigo: codigo, forzar: $("forzar").checked }).then(function (f) {
+        api("POST", "/articulo/consultar", { codigo: codigo, forzar: true }).then(function (f) {
             ficha = f;
             $("codigo").value = f.codigo;
             $("ficha-codigo").textContent = f.codigo;
@@ -598,13 +625,13 @@
         var m = ficha && material.find(function (x) { return x.codigo === ficha.codigo; });
         var zona = $("ficha-pendiente");
         if (!m) {
-            zona.textContent = ficha ? "No está en el material de esta expedición." : "";
+            zona.textContent = ficha ? "No és al material d'aquesta expedició." : "";
             zona.className = "exp-ficha-pendiente fuera";
             return;
         }
         zona.className = "exp-ficha-pendiente";
-        zona.textContent = "Expedición: " + numero(m.necesaria) + " · servido " + numero(m.servida)
-            + " · faltan " + numero(m.pendiente);
+        zona.textContent = "Expedició: " + numero(m.necesaria) + " · servit " + numero(m.servida)
+            + " · falten " + numero(m.pendiente);
     }
 
     function cerrarFicha(avisarErp) {
@@ -626,7 +653,7 @@
         api("POST", "/articulo/confirmar", { cantidad: cantidad }).then(function (r) {
             estado = r.estado;
             pintarEstado();
-            mensaje("Añadido " + codigo + " × " + cantidad + " a la caja " + (estado.erp ? estado.erp.caja
+            mensaje("Afegit " + codigo + " × " + cantidad + " a la caixa " + (estado.erp ? estado.erp.caja
                 : estado.caja.numero) + ".", "ok");
             cerrarFicha(false);
             $("codigo").value = "";
@@ -638,7 +665,7 @@
                 // No se sabe si se grabó: NO se repite. Se cierra la ficha y se enseña lo que hay.
                 cerrarFicha(false);
                 mensaje(error.message + (error.motivo === "SIN_RED"
-                    ? " No se sabe si la línea se ha grabado: mira «En cajas» antes de repetirla." : ""), "error");
+                    ? " No se sap si la línia s'ha gravat: mira «En caixes» abans de repetir-la." : ""), "error");
                 abrirPestana("cajas");
                 return;
             }
@@ -664,7 +691,7 @@
         try {
             detector = detector || new window.BarcodeDetector();
         } catch (e) {
-            mensaje("Este navegador no sabe leer códigos de barras.", "error");
+            mensaje("Aquest navegador no sap llegir codis de barres.", "error");
             return;
         }
         navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (s) {
@@ -676,7 +703,7 @@
             buscandoCodigo = true;
             leerFotograma();
         }, function () {
-            mensaje("No se puede usar la cámara (permiso denegado o la página no va por HTTPS).", "error");
+            mensaje("No es pot fer servir la càmera (permís denegat o la pàgina no va per HTTPS).", "error");
         });
     });
 
@@ -720,6 +747,31 @@
             case "cerrar-camara": cerrarCamara(); break;
         }
     });
+
+    // ------------------------------------------------- partes fijas al bajar
+
+    /**
+     * La cabecera, la barra de la caja y las pestañas se quedan fijas una debajo
+     * de otra (estilo.css); cada una necesita la altura de las de encima, que
+     * cambia con el ancho (la barra pasa a dos líneas en el móvil).
+     */
+    function medirFijos() {
+        var cabecera = document.querySelector("body > header.cabecera");
+        var barra = $("barra-estado");
+        var raizCss = document.documentElement.style;
+        raizCss.setProperty("--exp-alto-cabecera", (cabecera ? cabecera.offsetHeight : 0) + "px");
+        raizCss.setProperty("--exp-alto-barra", (barra.offsetHeight || 0) + "px");
+    }
+
+    if ("ResizeObserver" in window) {
+        var observador = new ResizeObserver(medirFijos);
+        var cabeceraPagina = document.querySelector("body > header.cabecera");
+        if (cabeceraPagina) observador.observe(cabeceraPagina);
+        observador.observe($("barra-estado"));
+    } else {
+        window.addEventListener("resize", medirFijos);
+    }
+    medirFijos();
 
     arrancar();
 })();
