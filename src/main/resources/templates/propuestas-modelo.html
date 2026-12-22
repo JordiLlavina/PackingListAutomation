@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- El formulario de una propuesta de PROTOTIPO o de MODELO_NUEVO en la
+     pantalla del menú: el mismo que el de /app, y aquí se acepta sin usuario
+     (decisión del usuario, diciembre de 2026, hasta que haya login de
+     Microsoft). Lo incrusta propuestas-detalle.html; lo que usa lo pone
+     TipoModelo.modeloDeRevision: `form` (los datos en textos), `clientes`,
+     `temporadas`, `tiposArticulo`, `etapas`, `existente` y `asignaReferencia`.
+
+     Todos los campos se pueden cambiar, también cuando el modelo ya existe:
+     entonces aceptar no da de alta otro, le añade la ficha técnica y las fotos
+     elegidas y le guarda el nombre, el tipo y la etapa que se dejen aquí. La
+     etapa son tres botones (Prototipo, Muestras, Producción). Las temporadas
+     del desplegable son las del cliente elegido (propuestas.js las filtra y
+     las vuelve a pedir al volver a la pestaña); la que nombra la ficha y el
+     cliente no tiene se crea aquí mismo, vacía. -->
+<div th:fragment="formulario" class="formulario-modelo"
+     th:with="nuevo=${detalle.tipo.clave() == 'MODELO_NUEVO'},
+              clienteConocido=${#lists.contains(clientes.![get('clave')], form.cliente)},
+              tipoConocido=${#lists.contains(tiposArticulo.![get('clave')], form.tipoArticulo)}">
+    <input type="hidden" data-campo="modeloId" data-numero th:value="${form.modeloId}">
+
+    <p class="alerta" th:if="${existente != null and pendiente}">
+        <strong th:text="|Este modelo ya existe (${existente.texto})|">Este modelo ya existe</strong>:
+        <th:block th:if="${asignaReferencia != null}"
+                  th:text="|es el prototipo que todavía no tenía referencia; al aceptar se le asigna ${asignaReferencia},|"></th:block>
+        <th:block th:if="${asignaReferencia == null}">al aceptar</th:block>
+        se le añaden la ficha técnica y las fotos elegidas, y se guardan el nombre, el tipo y la etapa que dejes aquí.
+        <a th:href="|/app/modelos/${existente.id}|" target="_blank" rel="noopener">Ver el modelo</a><br>
+        Si no es ese, corrige el cliente, la referencia o el nombre de prototipo y acepta: se vuelve a mirar.
+    </p>
+    <th:block th:replace="~{propuestas-detalle :: avisos('modeloId')}"></th:block>
+    <th:block th:replace="~{propuestas-detalle :: avisos('modelo')}"></th:block>
+
+    <div class="etapa-propuesta">
+        <span class="rotulo-etapa" id="rotuloEtapa">Etapa</span>
+        <input type="hidden" data-campo="etapa" id="etapaModelo" th:value="${form.etapa}">
+        <div class="vistas" role="radiogroup" aria-labelledby="rotuloEtapa">
+            <button type="button" role="radio" data-etapa
+                    th:each="etapa : ${etapas}"
+                    th:if="${etapa.clave == 'PROTOTIPO' or etapa.clave == 'SMS' or etapa.clave == 'PRODUCCION' or etapa.clave == form.etapa}"
+                    th:value="${etapa.clave}" th:text="${etapa.texto}"
+                    th:classappend="${etapa.clave == form.etapa} ? 'activo'"
+                    th:attr="aria-checked=${etapa.clave == form.etapa}">Prototipo</button>
+        </div>
+        <th:block th:replace="~{propuestas-detalle :: avisos('etapa')}"></th:block>
+    </div>
+
+    <div class="rejilla-ficha rejilla-modelo">
+        <label>Cliente
+            <select data-campo="cliente" id="clienteModelo">
+                <option value="">Elige el cliente</option>
+                <option th:each="cliente : ${clientes}" th:value="${cliente.clave}" th:text="${cliente.nombre}"
+                        th:selected="${cliente.clave == form.cliente}">AMI</option>
+                <option th:if="${!clienteConocido and form.cliente != ''}" th:value="${form.cliente}"
+                        th:text="${form.cliente}" selected></option>
+            </select>
+            <span class="nota-campo" th:if="${form.cliente == '' and form.clienteLeido != ''}"
+                  th:text="|El documento dice: «${form.clienteLeido}»|"></span>
+            <th:block th:replace="~{propuestas-detalle :: avisos('cliente')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('clienteLeido')}"></th:block>
+        </label>
+
+        <div class="campo-temporada" id="campoTemporada" th:attr="data-leida=${form.temporadaLeida}">
+            <label for="temporadaModelo" class="etiqueta-con-accion">
+                <span th:text="${nuevo} ? 'Temporada (opcional)' : 'Temporada'">Temporada</span>
+                <a class="lapiz" th:href="@{/temporadas}" target="_blank" rel="noopener"
+                   title="Añadir, editar o borrar temporadas guardadas (se abre en otra pestaña)"
+                   aria-label="Editar las temporadas guardadas (se abre en otra pestaña)">&#9998;</a>
+            </label>
+            <!-- propuestas.js deja solo las del cliente elegido, más «Nueva temporada…». -->
+            <select id="temporadaModelo" data-campo="temporadaId" data-numero>
+                <option value="">Elige la temporada</option>
+                <option th:each="temporada : ${temporadas}" th:value="${temporada.id}" th:text="${temporada.temporada}"
+                        th:attr="data-cliente=${temporada.cliente}"
+                        th:selected="${#strings.toString(temporada.id) == form.temporadaId}">SS27</option>
+            </select>
+            <div class="nueva-temporada" id="nuevaTemporada" hidden>
+                <input type="text" id="nombreTemporadaNueva" maxlength="60" placeholder="SS27" autocomplete="off"
+                       aria-label="Nombre de la temporada nueva">
+                <button type="button" class="mini" id="crearTemporadaNueva">Crear</button>
+            </div>
+            <button type="button" class="mini crear-temporada" id="crearTemporadaLeida" hidden></button>
+            <span class="nota-campo" id="temporadaLeida" hidden
+                  th:text="|El documento dice: «${form.temporadaLeida}»|"></span>
+            <span class="aviso-campo revisar" id="errorTemporada" role="alert" hidden></span>
+            <th:block th:replace="~{propuestas-detalle :: avisos('temporadaId')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('temporada')}"></th:block>
+            <th:block th:replace="~{propuestas-detalle :: avisos('temporadaLeida')}"></th:block>
+        </div>
+
+        <label><span th:text="${nuevo} ? 'Referencia' : 'Referencia (si el cliente ya la ha dado)'">Referencia</span>
+            <input type="text" data-campo="referencia" th:value="${form.referencia}" maxlength="80" autocomplete="off">
+            <th:block th:replace="~{propuestas-detalle :: avisos('referencia')}"></th:block>
+        </label>
+
+        <label>Nombre de prototipo
+            <input type="text" data-campo="nombrePrototipo" th:value="${form.nombrePrototipo}" maxlength="80"
+                   placeholder="PROTO A" autocomplete="off">
+            <th:block th:replace="~{propuestas-detalle :: avisos('nombrePrototipo')}"></th:block>
+        </label>
+
+        <label>Nombre
+            <input type="text" data-campo="nombre" th:value="${form.nombre}" maxlength="200" autocomplete="off">
+            <th:block th:replace="~{propuestas-detalle :: avisos('nombre')}"></th:block>
+        </label>
+
+        <label>Tipo de artículo
+            <select data-campo="tipoArticulo">
+                <option value="" th:if="${form.tipoArticulo == ''}">Elige el tipo</option>
+                <option th:each="tipo : ${tiposArticulo}" th:value="${tipo.clave}" th:text="${tipo.texto}"
+                        th:selected="${tipo.clave == form.tipoArticulo}">Bolso</option>
+                <option th:if="${!tipoConocido and form.tipoArticulo != ''}" th:value="${form.tipoArticulo}"
+                        th:text="${form.tipoArticulo}" selected></option>
+            </select>
+            <th:block th:replace="~{propuestas-detalle :: avisos('tipoArticulo')}"></th:block>
+        </label>
+    </div>
+</div>
+
+</body>
+</html>

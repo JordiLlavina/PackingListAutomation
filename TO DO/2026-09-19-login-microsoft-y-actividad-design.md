@@ -45,6 +45,12 @@ se especifica aquí.
   `responsable` se dejó como texto *"para que cuando llegue el login de Microsoft se rellene solo"*.
   Cuando se haga esto, ese campo pasa a rellenarse con el usuario de la sesión y deja de ser un
   desplegable del yml. La lista `envios.responsables` se retira entonces.
+- **Interacción con las propuestas de la IA** (`/propuestas`, añadido el 2026-12-22): en la
+  pantalla del monolito los prototipos, modelos nuevos y órdenes a Bachir **se aceptan sin
+  usuario** (`ContextoAceptar.SIN_USUARIO`), porque el monolito no tiene login; en la app de
+  modelos (`/app/propuestas`) y por el MCP sí queda apuntado quién acepta. Cuando se haga este
+  login, la pantalla `/propuestas` del monolito tiene que **pasar el usuario de la sesión al
+  aceptar** (y al descartar), para que quede apuntado quién lo hizo, como en la app.
 
 ## 3. Decisiones tomadas con el usuario
 
@@ -421,3 +427,5 @@ responden a la pregunta original: quién usa esto y para qué.
 4. Si el dashboard lo ve alguien más que los administradores.
 5. Si al llegar aquí ya está hecho DHL, **retirar `envios.responsables`** y rellenar el responsable
    con el usuario de la sesión (sección 2).
+6. **Añadir los usuarios a las propuestas de la IA**: la pantalla `/propuestas` del monolito acepta
+   hoy sin usuario; con el login, aceptar y descartar ahí apuntan quién fue (sección 2).

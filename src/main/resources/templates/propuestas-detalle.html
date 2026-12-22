@@ -4,16 +4,40 @@
 <body>
 <header th:replace="~{fragmentos :: cabecera('Propuestas de la IA')}"></header>
 <main class="catalogo propuestas biblioteca-pieles detalle-propuesta"
-      th:with="propuesta=${detalle.propuesta}, entrada=${detalle.entrada}, pendiente=${detalle.propuesta.estado.name() == 'PENDIENTE'}">
+      th:with="propuesta=${detalle.propuesta}, entrada=${detalle.entrada}, pendiente=${detalle.propuesta.estado.name() == 'PENDIENTE'},
+               eligeFotos=${detalle.propuesta.estado.name() == 'PENDIENTE' and detalle.tipo != null and detalle.tipo.admiteFotos() and detalle.tipo.aceptaSinUsuario()}">
     <p class="ayuda"><a th:href="@{/propuestas}">← Todas las propuestas</a></p>
     <div class="alerta ok" th:if="${mensaje}" th:text="${mensaje}"></div>
     <div class="alerta error" th:if="${mensajeError}" th:text="${mensajeError}"></div>
 
-    <h2 class="titulo-detalle">
-        <span class="tipo-propuesta" th:classappend="${detalle.tipo == null} ? 'sin-clasificar'"
-              th:text="${detalle.tipo != null ? detalle.tipo.nombre() : 'Sin clasificar'}">Ficha de piel</span>
-        <span th:text="${propuesta.titulo}">Piel ALPACA TOUCH</span>
-    </h2>
+    <!-- Lo que llegó cabe en una línea, al lado del título (petición del
+         usuario, diciembre de 2026): de dónde vino y cuándo. El asunto y «por
+         qué llega» ya no se enseñan; el texto que llegó queda plegado. -->
+    <header class="cabecera-propuesta">
+        <h2 class="titulo-detalle">
+            <span class="tipo-propuesta" th:classappend="${detalle.tipo == null} ? 'sin-clasificar'"
+                  th:text="${detalle.tipo != null ? detalle.tipo.nombre() : 'Sin clasificar'}">Ficha de piel</span>
+            <span th:text="${propuesta.titulo}">Piel ALPACA TOUCH</span>
+        </h2>
+        <p class="origen-propuesta"
+           th:with="cuando=|el ${#temporals.format(entrada.recibida, 'dd/MM/yyyy')} a las ${#temporals.format(entrada.recibida, 'HH:mm')}|">
+            <th:block th:if="${entrada.canal.name() == 'CORREO'}"
+                      th:text="|Por correo de ${entrada.solicitanteNombre ?: entrada.solicitanteCorreo}, ${cuando}|"></th:block>
+            <th:block th:if="${entrada.canal.name() == 'CLAUDE'}"
+                      th:text="|Desde Claude (${entrada.solicitanteNombre ?: 'sin nombre'}), ${cuando}|">Desde Claude</th:block>
+            <th:block th:if="${entrada.canal.name() == 'FICHERO'}" th:text="|Fichero subido ${cuando}|">Fichero subido</th:block>
+        </p>
+    </header>
+    <ul class="avisos-entrada" th:unless="${#lists.isEmpty(detalle.avisosDeLaEntrada)}">
+        <li th:each="aviso : ${detalle.avisosDeLaEntrada}" th:text="${aviso}"></li>
+    </ul>
+    <details class="texto-correo" th:if="${!#strings.isEmpty(entrada.instruccion) or !#strings.isEmpty(entrada.texto)}">
+        <summary th:text="${entrada.canal.name() == 'CORREO'} ? 'Ver el correo' : 'Ver el texto que llegó'">Ver el correo</summary>
+        <p th:unless="${#strings.isEmpty(entrada.instruccion)}" class="instruccion-entrada">
+            <strong>Indicación de quien lo manda:</strong> <span th:text="${entrada.instruccion}"></span>
+        </p>
+        <pre th:unless="${#strings.isEmpty(entrada.texto)}" th:text="${entrada.texto}"></pre>
+    </details>
 
     <div class="alerta ok" th:if="${propuesta.estado.name() == 'ACEPTADA'}">
         Aceptada el <span th:text="${#temporals.format(propuesta.resueltaEn, 'dd/MM/yyyy HH:mm')}"></span>.
@@ -24,31 +48,44 @@
             th:if="${propuesta.motivoDescarte}" th:text="|: ${propuesta.motivoDescarte}|"></th:block>. No se guardó nada.
     </div>
 
-    <div class="dos-columnas-propuesta">
-        <!-- A la izquierda, lo que llegó, tal cual: es contra lo que se revisa. -->
-        <section class="tarjeta llegado">
-            <h3 class="titulo-seccion">Lo que llegó</h3>
-            <p class="texto-tenue">
-                <th:block th:if="${entrada.canal.name() == 'CORREO'}"
-                          th:text="|Correo de ${entrada.solicitanteNombre ?: entrada.solicitanteCorreo}|"></th:block>
-                <th:block th:if="${entrada.canal.name() == 'CLAUDE'}"
-                          th:text="|Desde Claude · ${entrada.solicitanteNombre ?: 'sin nombre'}|">Desde Claude</th:block>
-                <th:block th:if="${entrada.canal.name() == 'FICHERO'}">Fichero subido</th:block>
-                · <span th:text="${#temporals.format(entrada.recibida, 'dd/MM/yyyy HH:mm')}"></span>
-            </p>
-            <p th:if="${entrada.asunto}"><strong>Asunto:</strong> <span th:text="${entrada.asunto}"></span></p>
-            <p th:if="${entrada.instruccion}" class="instruccion-entrada">
-                <strong>Indicación de quien lo manda:</strong> <span th:text="${entrada.instruccion}"></span>
-            </p>
-            <ul class="avisos-entrada" th:unless="${#lists.isEmpty(detalle.avisosDeLaEntrada)}">
-                <li th:each="aviso : ${detalle.avisosDeLaEntrada}" th:text="${aviso}"></li>
-            </ul>
-            <details class="texto-correo" th:if="${entrada.texto}">
-                <summary>Texto del correo</summary>
-                <pre th:text="${entrada.texto}"></pre>
-            </details>
+    <!-- Lo que se propone, a todo el ancho y en el orden en que se revisa: el
+         formulario de su tipo (ya relleno y editable, cada aviso junto a su
+         campo), los documentos con los que contrastarlo, las fotos que elegir
+         y, al final, aceptar o descartar. -->
+    <section class="tarjeta propuesto">
+        <h3 class="titulo-seccion">Lo que se propone</h3>
 
-            <p class="ayuda" th:if="${#lists.isEmpty(detalle.documentos)}">No trae ningún fichero.</p>
+        <th:block th:if="${detalle.tipo == null}">
+            <p th:if="${propuesta.tipo != null}" class="alerta error"
+               th:text="|El tipo ${propuesta.tipo} ya no existe en el programa.|"></p>
+            <p th:if="${propuesta.tipo == null}">
+                No se sabe de qué tipo es<th:block th:if="${iaDisponible}">: la IA no lo ha reconocido</th:block>.
+                <th:block th:if="${pendiente}">Elige el tipo<th:block th:if="${iaDisponible}"> y se volverá a leer</th:block>.</th:block>
+            </p>
+        </th:block>
+
+        <ul class="avisos-propuesta" th:unless="${#lists.isEmpty(detalle.avisosDe(''))}">
+            <li th:each="aviso : ${detalle.avisosDe('')}" th:classappend="${aviso.revisar} ? 'revisar'"
+                th:text="${aviso.texto}">aviso general</li>
+        </ul>
+
+        <fieldset id="formularioPropuesta" class="formulario-propuesta" th:if="${detalle.tipo != null}"
+                  th:disabled="${!pendiente}">
+            <div th:replace="~{${plantillaTipo} :: ${fragmentoTipo}}"></div>
+        </fieldset>
+
+        <!-- Los documentos: el PDF en grande para contrastar el formulario. Las
+             imágenes que se pueden elegir de foto salen abajo, entre las fotos,
+             y aquí solo su nombre. Con la propuesta pendiente se pueden añadir
+             más (la ficha que no vino, fotos hechas con el móvil). -->
+        <div class="documentos-propuesta">
+            <h4 class="subtitulo-ficha">Documentos</h4>
+            <p class="ayuda" th:if="${#lists.isEmpty(detalle.documentos) and entrada.canal.name() == 'CLAUDE'}">
+                Claude no ha subido la ficha técnica ni fotos.<th:block th:if="${pendiente}"> Pídeselo en la
+                conversación o súbelas aquí.</th:block>
+            </p>
+            <p class="ayuda" th:if="${#lists.isEmpty(detalle.documentos) and entrada.canal.name() != 'CLAUDE'}">
+                No ha llegado ningún fichero.</p>
             <div class="documento-llegado" th:each="documento : ${detalle.documentos}"
                  th:with="suyo=${#sets.contains(detalle.documentosDeLaPropuesta, documento.id)}, mime=${documento.mime ?: ''}">
                 <p class="nombre-documento">
@@ -63,79 +100,66 @@
                 <iframe class="visor-pdf" th:if="${suyo and mime == 'application/pdf'}" hidden
                         th:attr="data-pdf=@{/propuestas/documento/{id}(id=${documento.id})}"
                         th:title="${documento.nombre}"></iframe>
-                <img class="visor-imagen" th:if="${suyo and #strings.startsWith(mime, 'image/') and mime != 'image/svg+xml'}"
+                <img class="visor-imagen"
+                     th:if="${suyo and !eligeFotos and #strings.startsWith(mime, 'image/') and mime != 'image/svg+xml'}"
                      th:src="@{/propuestas/documento/{id}(id=${documento.id})}" th:alt="${documento.nombre}">
             </div>
-            <p class="texto-tenue lecturas" th:each="lectura : ${lecturas}" th:text="${lectura}">Leída con Opus 5.5 · 11 s · 0,14 $</p>
-        </section>
-
-        <!-- A la derecha, lo que se propone: el formulario de su tipo, ya
-             relleno y editable, con cada aviso junto a su campo. -->
-        <section class="tarjeta propuesto">
-            <h3 class="titulo-seccion">Lo que se propone</h3>
-
-            <th:block th:if="${detalle.tipo == null}">
-                <p th:if="${propuesta.tipo != null}" class="alerta error"
-                   th:text="|El tipo ${propuesta.tipo} ya no existe en el programa.|"></p>
-                <p th:if="${propuesta.tipo == null}">
-                    No se sabe de qué tipo es<th:block th:if="${iaDisponible}">: la IA no lo ha reconocido</th:block>.
-                    <th:block th:if="${pendiente}">Elige el tipo<th:block th:if="${iaDisponible}"> y se volverá a leer</th:block>.</th:block>
-                </p>
-            </th:block>
-
-            <ul class="avisos-propuesta" th:unless="${#lists.isEmpty(detalle.avisosDe(''))}">
-                <li th:each="aviso : ${detalle.avisosDe('')}" th:classappend="${aviso.revisar} ? 'revisar'"
-                    th:text="${aviso.texto}">aviso general</li>
-            </ul>
-
-            <fieldset id="formularioPropuesta" class="formulario-propuesta" th:if="${detalle.tipo != null}"
-                      th:disabled="${!pendiente}">
-                <div th:replace="~{${plantillaTipo} :: ${fragmentoTipo}}"></div>
-            </fieldset>
-
-            <!-- Las imágenes entre las que elegir las fotos: las pide propuestas.js
-                 al cargar. Todas llegan sin marcar: ninguna entra sin elegirla. -->
-            <div id="fotosCandidatas" class="fotos-candidatas" hidden
-                 th:if="${pendiente and detalle.tipo != null and detalle.tipo.admiteFotos() and !detalle.tipo.exigeUsuario()}"
-                 th:attr="data-url=@{/propuestas/{id}/candidatas(id=${propuesta.id})}">
-                <h4 class="subtitulo-ficha">Fotos</h4>
-                <p class="ayuda">Marca las que quieras guardar como fotos. Ninguna se guarda sin marcarla.</p>
-                <div class="candidatas" id="listaCandidatas"></div>
+            <!-- La zona de soltar la pone campo-fichero.js sobre el input, como en
+                 el resto de pantallas; propuestas.js lo sube al elegirlo. -->
+            <div class="subir-documentos" th:if="${pendiente}">
+                <label>Añadir la ficha técnica o fotos
+                    <input type="file" id="subirDocumentos" multiple accept=".pdf,image/*,.heic,.heif"
+                           th:attr="data-url=@{/propuestas/{id}/documentos(id=${propuesta.id})}">
+                </label>
+                <p class="ayuda" id="estadoSubida" role="status" hidden></p>
             </div>
+        </div>
 
-            <div class="acciones-propuesta" th:if="${pendiente}">
-                <div class="alerta error" id="errorAceptar" hidden></div>
-                <div class="fila-acciones">
-                    <button type="button" id="aceptarPropuesta" th:if="${detalle.tipo != null and !detalle.tipo.exigeUsuario()}"
-                            th:attr="data-url=@{/propuestas/{id}/aceptar(id=${propuesta.id})}">Aceptar</button>
-                    <!-- Un tipo de la app de modelos: se acepta alli, con usuario. El enlace va sin @{}: es una
-                         ruta de la PWA, no una plantilla. -->
-                    <a class="boton" th:if="${detalle.tipo != null and detalle.tipo.exigeUsuario()}"
-                       th:href="|/app/propuestas/${propuesta.id}|">Revisar en la app de modelos</a>
+        <!-- Las imágenes entre las que elegir las fotos: las pide propuestas.js
+             al cargar. Todas llegan sin marcar: ninguna entra sin elegirla. -->
+        <div id="fotosCandidatas" class="fotos-candidatas" hidden th:if="${eligeFotos}"
+             th:attr="data-url=@{/propuestas/{id}/candidatas(id=${propuesta.id})}">
+            <h4 class="subtitulo-ficha">Fotos</h4>
+            <p class="ayuda">Marca las que quieras guardar como fotos. Ninguna se guarda sin marcarla.</p>
+            <div class="candidatas" id="listaCandidatas"></div>
+        </div>
 
-                    <form th:action="@{/propuestas/{id}/descartar(id=${propuesta.id})}" method="post"
-                          class="form-descartar">
-                        <input type="text" name="motivo" placeholder="Motivo (opcional)" autocomplete="off"
-                               aria-label="Motivo del descarte">
-                        <button type="submit" class="neutro">Descartar</button>
-                    </form>
-                </div>
+        <div class="acciones-propuesta" th:if="${pendiente}">
+            <div class="alerta error" id="errorAceptar" hidden></div>
+            <div class="fila-acciones">
+                <!-- El prototipo y el modelo nuevo se aceptan aquí sin usuario (hasta el login de Microsoft). -->
+                <button type="button" id="aceptarPropuesta" th:if="${detalle.tipo != null and detalle.tipo.aceptaSinUsuario()}"
+                        th:attr="data-url=@{/propuestas/{id}/aceptar(id=${propuesta.id})}"
+                        th:text="${form == null} ? 'Aceptar' : (${existente != null} ? 'Aceptar y guardar en el modelo'
+                            : (${detalle.tipo.clave() == 'PROTOTIPO'} ? 'Aceptar y crear el prototipo' : 'Aceptar y crear el modelo'))">Aceptar</button>
+                <!-- La orden a Bachir se acepta en la app, con usuario y su nota de voz. El enlace va sin @{}:
+                     es una ruta de la PWA, no una plantilla. -->
+                <a class="boton" th:if="${detalle.tipo != null and !detalle.tipo.aceptaSinUsuario()}"
+                   th:href="|/app/propuestas/${propuesta.id}|">Revisar en la app de modelos</a>
 
-                <form th:action="@{/propuestas/{id}/tipo(id=${propuesta.id})}" method="post" class="form-tara form-cambiar-tipo"
-                      th:attr="data-confirmar=${iaDisponible} ? 'Se volverá a leer la entrada con ese tipo y se sustituirán sus propuestas pendientes. ¿Seguir?' : 'El formulario se quedará en blanco para rellenarlo a mano. ¿Seguir?'"
-                      onsubmit="return confirm(this.dataset.confirmar)">
-                    <label>Cambiar tipo
-                        <select name="tipo" required>
-                            <option value="">Elige…</option>
-                            <option th:each="tipo : ${tipos}" th:value="${tipo.clave()}" th:text="${tipo.nombre()}"
-                                    th:unless="${detalle.tipo != null and tipo.clave() == detalle.tipo.clave() and !iaDisponible}"></option>
-                        </select>
-                    </label>
-                    <button type="submit" class="secundario" th:text="${iaDisponible} ? 'Volver a leer con este tipo' : 'Poner este tipo'">Cambiar</button>
+                <form th:action="@{/propuestas/{id}/descartar(id=${propuesta.id})}" method="post"
+                      class="form-descartar">
+                    <input type="text" name="motivo" placeholder="Motivo (opcional)" autocomplete="off"
+                           aria-label="Motivo del descarte">
+                    <button type="submit" class="neutro">Descartar</button>
                 </form>
             </div>
-        </section>
-    </div>
+
+            <form th:action="@{/propuestas/{id}/tipo(id=${propuesta.id})}" method="post" class="form-tara form-cambiar-tipo"
+                  th:attr="data-confirmar=${iaDisponible} ? 'Se volverá a leer la entrada con ese tipo y se sustituirán sus propuestas pendientes. ¿Seguir?' : 'El formulario se quedará en blanco para rellenarlo a mano. ¿Seguir?'"
+                  onsubmit="return confirm(this.dataset.confirmar)">
+                <label>Cambiar tipo
+                    <select name="tipo" required>
+                        <option value="">Elige…</option>
+                        <option th:each="tipo : ${tipos}" th:value="${tipo.clave()}" th:text="${tipo.nombre()}"
+                                th:unless="${detalle.tipo != null and tipo.clave() == detalle.tipo.clave() and !iaDisponible}"></option>
+                    </select>
+                </label>
+                <button type="submit" class="secundario" th:text="${iaDisponible} ? 'Volver a leer con este tipo' : 'Poner este tipo'">Cambiar</button>
+            </form>
+        </div>
+    </section>
+    <p class="texto-tenue lecturas" th:each="lectura : ${lecturas}" th:text="${lectura}">Leída con Opus 5.5 · 11 s · 0,14 $</p>
     <script th:src="@{/propuestas.js}"></script>
 </main>
 

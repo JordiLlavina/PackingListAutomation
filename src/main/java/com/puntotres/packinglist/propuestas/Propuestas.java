@@ -396,6 +396,30 @@ public class Propuestas {
             throw new IllegalArgumentException("Solo se pueden subir ficheros a una propuesta hecha desde Claude "
                     + "por el mismo usuario.");
         }
+        return guardarAdjuntos(propuesta, entrada, ficheros,
+                "No ha llegado ningún fichero (¿la ruta del -F estaba bien?).");
+    }
+
+    /**
+     * Los ficheros (la ficha técnica, las fotos) que alguien añade a mano a una
+     * propuesta desde su detalle en el menú: sin usuario, como el resto de esa
+     * pantalla, y a una de cualquier canal. Quedan como los que sube Claude:
+     * documentos de la entrada y de la propuesta.
+     *
+     * @return los nombres con que se han guardado
+     * @throws IllegalArgumentException si no existe, ya está resuelta, no trae
+     *                                  nada o pasa de los topes
+     */
+    @Transactional
+    public List<String> adjuntarDesdeElMenu(Long propuestaId, List<Adjunto> ficheros) {
+        PropuestaIa propuesta = propuestas.findById(propuestaId)
+                .orElseThrow(() -> new IllegalArgumentException("No hay ninguna propuesta " + propuestaId + "."));
+        EntradaPropuesta entrada = entradas.findById(propuesta.getEntradaId()).orElseThrow();
+        return guardarAdjuntos(propuesta, entrada, ficheros, "Elige o suelta al menos un fichero.");
+    }
+
+    private List<String> guardarAdjuntos(PropuestaIa propuesta, EntradaPropuesta entrada, List<Adjunto> ficheros,
+                                         String sinFicheros) {
         if (!propuesta.pendiente()) {
             throw new IllegalArgumentException("Esa propuesta ya está resuelta: ya no se le pueden subir ficheros.");
         }
@@ -403,7 +427,7 @@ public class Propuestas {
                 .filter(fichero -> fichero != null && fichero.bytes() != null && fichero.bytes().length > 0)
                 .toList();
         if (conContenido.isEmpty()) {
-            throw new IllegalArgumentException("No ha llegado ningún fichero (¿la ruta del -F estaba bien?).");
+            throw new IllegalArgumentException(sinFicheros);
         }
         int yaTiene = documentos.resumenes(List.of(entrada.getId())).size();
         if (yaTiene + conContenido.size() > MAX_ADJUNTOS) {
@@ -516,7 +540,7 @@ public class Propuestas {
     /**
      * Acepta sabiendo quién lo hace (la sesión de {@code /app} o el token de
      * Claude) y con lo que añade en ese momento. Un tipo que
-     * {@link TipoPropuesta#exigeUsuario} no se acepta sin saber quién.
+     * no {@link TipoPropuesta#aceptaSinUsuario} no se acepta sin saber quién.
      */
     @Transactional
     public String aceptar(Long id, ObjectNode datos, List<FotoElegida> fotos, ContextoAceptar contexto) {
@@ -533,7 +557,7 @@ public class Propuestas {
         TipoPropuesta tipo = tipos.porClave(propuesta.getTipo()).orElseThrow(() -> new IllegalStateException(
                 "El tipo " + propuesta.getTipo() + " ya no existe en el programa."));
         ContextoAceptar con = contexto == null ? ContextoAceptar.SIN_USUARIO : contexto;
-        if (tipo.exigeUsuario() && con.quien() == null) {
+        if (!tipo.aceptaSinUsuario() && con.quien() == null) {
             throw new IllegalArgumentException("«" + tipo.nombre() + "» se acepta en la app de modelos, con tu "
                     + "usuario: queda apuntado quién lo hizo.");
         }

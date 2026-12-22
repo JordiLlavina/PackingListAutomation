@@ -27,7 +27,13 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.puntotres.packinglist.config.CatalogoClientes;
+import com.puntotres.packinglist.config.ClienteConfig;
+import com.puntotres.packinglist.persistence.ArchivoTemporadas;
+import com.puntotres.packinglist.persistence.FicheroExcel;
+import com.puntotres.packinglist.persistence.TemporadaGuardada;
 import com.puntotres.packinglist.propuestas.FotosCandidatas;
 import com.puntotres.packinglist.propuestas.FotosCandidatas.Candidata;
 import com.puntotres.packinglist.propuestas.Propuestas;
@@ -52,7 +58,9 @@ import com.puntotres.packinglist.propuestas.tipo.FotoElegida;
  *
  * La pantalla no sabe de pieles: el formulario de cada propuesta lo pone su
  * tipo (un fragmento de Thymeleaf) y lo que la persona teclea vuelve como JSON,
- * que se monta sobre los datos guardados.
+ * que se monta sobre los datos guardados. El prototipo y el modelo nuevo se
+ * aceptan aquí sin usuario (decisión del usuario, hasta el login de Microsoft);
+ * para su formulario están las temporadas de un cliente y crear una vacía.
  */
 @Controller
 public class PropuestasController {
@@ -67,16 +75,31 @@ public class PropuestasController {
     public record Aceptacion(ObjectNode datos, List<String> fotos) {
     }
 
+    /** Una temporada de un cliente, para el desplegable del formulario de un modelo. */
+    public record TemporadaDto(Long id, String cliente, String temporada) {
+    }
+
+    /** Una temporada nueva, vacía: solo su nombre (ningún excel es obligatorio; se adjuntan en /temporadas). */
+    public record NuevaTemporada(String cliente, String temporada) {
+    }
+
     private final Propuestas propuestas;
     private final TiposPropuesta tipos;
     private final LectorIa lector;
     private final AjustesIa ajustes;
     private final FotosCandidatas candidatas;
     private final CanalCorreo correo;
+    private final ArchivoTemporadas temporadas;
+    private final CatalogoClientes clientes;
+    private final ObjectMapper mapper;
 
     public PropuestasController(Propuestas propuestas, TiposPropuesta tipos, LectorIa lector, AjustesIa ajustes,
-                                FotosCandidatas candidatas, CanalCorreo correo) {
+                                FotosCandidatas candidatas, CanalCorreo correo, ArchivoTemporadas temporadas,
+                                CatalogoClientes clientes, ObjectMapper mapper) {
+        this.mapper = mapper;
         this.correo = correo;
+        this.temporadas = temporadas;
+        this.clientes = clientes;
         this.propuestas = propuestas;
         this.tipos = tipos;
         this.lector = lector;
@@ -260,7 +283,100 @@ public class PropuestasController {
         return "redirect:" + BASE + "?ver=descartadas";
     }
 
+    // --- Temporadas, para el formulario de un modelo ---
+
+    /**
+     * Las temporadas guardadas de un cliente. El formulario las vuelve a pedir
+     * al volver a la pestaña: quien crea una en {@code /temporadas} (el lápiz
+     * la abre en otra) la ve sin recargar.
+     */
+    @GetMapping(BASE + "/temporadas")
+    @ResponseBody
+    public List<TemporadaDto> temporadasDe(@RequestParam String cliente) {
+        return temporadas.de(cliente).stream()
+                .map(resumen -> new TemporadaDto(resumen.id(), cliente, resumen.temporada())).toList();
+    }
+
+    /**
+     * Crea vacía la temporada que nombra la ficha y el cliente no tiene, como
+     * el alta a mano de {@code /temporadas} sin excels. Sin login, como esa
+     * pantalla: la de {@code /api/temporadas} pide la sesión de la app.
+     */
+    @PostMapping(BASE + "/temporadas")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> crearTemporada(@RequestBody NuevaTemporada nueva) {
+        String nombre = nueva == null || nueva.temporada() == null ? "" : nueva.temporada().strip();
+        ClienteConfig config = nueva == null || nueva.cliente() == null ? null
+                : clientes.clientePara(nueva.cliente().strip()).orElse(null);
+        if (config == null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Elige antes el cliente."));
+        }
+        String cliente = nueva.cliente().strip();
+        if (nombre.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Escribe el nombre de la temporada."));
+        }
+        if (temporadas.yaExiste(cliente, nombre, null)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", "Ya existe la temporada "
+                    + nombre + " de " + config.getNombre() + ": elígela en la lista."));
+        }
+        TemporadaGuardada guardada = temporadas.guardar(null, cliente, nombre, (FicheroExcel) null, null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", guardada.getId(), "cliente", cliente,
+                "temporada", guardada.getTemporada()));
+    }
+
     // --- Documentos e imágenes ---
+
+    /**
+     * Añade a mano la ficha técnica o fotos a una propuesta pendiente, desde
+     * su detalle (petición del usuario, diciembre de 2026: «como se hace en
+     * otros sitios»). La pantalla recarga después para enseñarlos, así que
+     * manda también lo tecleado en el formulario ({@code datos}, JSON) y se
+     * guarda antes: subir una foto no puede borrar lo corregido.
+     */
+    @PostMapping(BASE + "/{id:\\d+}/documentos")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> subirDocumentos(@PathVariable Long id,
+            @RequestParam(name = "ficheros", required = false) List<MultipartFile> ficheros,
+            @RequestParam(required = false) String datos) {
+        List<MultipartFile> subidos = ficheros == null ? List.of() : ficheros.stream()
+                .filter(fichero -> !fichero.isEmpty()).toList();
+        try {
+            List<Adjunto> adjuntos = new ArrayList<>();
+            for (MultipartFile fichero : subidos) {
+                String nombre = Propuestas.soloNombre(fichero.getOriginalFilename());
+                if (fichero.getSize() > Propuestas.MAX_BYTES_ADJUNTO) {
+                    throw new IllegalArgumentException("«" + nombre + "» pesa más de "
+                            + Propuestas.MAX_BYTES_ADJUNTO / (1024 * 1024) + " MB.");
+                }
+                adjuntos.add(new Adjunto(nombre, fichero.getContentType(), fichero.getBytes()));
+            }
+            List<String> guardados = propuestas.adjuntarDesdeElMenu(id, adjuntos);
+            guardarLoTecleado(id, datos);
+            return ResponseEntity.ok(Map.of("ok", true, "guardados", guardados));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "mensaje", e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false,
+                    "mensaje", "No se ha podido leer un fichero: vuelve a intentarlo."));
+        }
+    }
+
+    /** Lo tecleado, montado sobre lo guardado como al aceptar. Un JSON que no se entiende no se guarda. */
+    private void guardarLoTecleado(Long id, String datos) {
+        if (datos == null || datos.isBlank()) {
+            return;
+        }
+        Detalle detalle = propuestas.detalle(id).orElse(null);
+        try {
+            if (detalle != null && mapper.readTree(datos) instanceof ObjectNode tecleado) {
+                ObjectNode montado = detalle.datos().deepCopy();
+                montado.setAll(tecleado);
+                propuestas.guardarDatos(id, montado);
+            }
+        } catch (IOException noEsJson) {
+            // Los ficheros ya están guardados; lo tecleado se pierde, pero no se inventa.
+        }
+    }
 
     /**
      * Un documento de una entrada. Solo un PDF y las imágenes corrientes se

@@ -2708,19 +2708,46 @@ header.cabecera .estrella-propuestas {
 }
 .estado-propuesta { font-size: 0.9rem; color: var(--texto-suave); }
 
-/* El detalle: lo que llegó a la izquierda y lo que se propone a la derecha,
-   para revisar uno contra otro sin cambiar de pestaña. En una ventana
-   estrecha, uno debajo del otro. */
-.titulo-detalle { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.25rem; margin: 0.6rem 0; }
-.dos-columnas-propuesta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-@media (max-width: 70rem) {
-    .dos-columnas-propuesta { grid-template-columns: minmax(0, 1fr); }
+/* El detalle (petición del usuario, diciembre de 2026): de dónde llegó va en
+   la misma línea que el título, en pequeño, y debajo lo que se propone a todo
+   el ancho, en el orden en que se revisa: formulario, documentos, fotos y
+   aceptar. */
+.cabecera-propuesta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0.6rem 0 0.4rem; }
+.titulo-detalle { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.25rem; margin: 0; }
+.origen-propuesta { margin: 0; font-size: 0.9rem; color: var(--texto-suave); }
+.detalle-propuesta > .avisos-entrada { margin: 0 0 0.4rem; }
+.detalle-propuesta > .texto-correo { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.detalle-propuesta > .texto-correo summary { cursor: pointer; color: var(--texto-suave); }
+.propuesto { margin-top: 0.6rem; }
+.documentos-propuesta { margin-top: 1rem; }
+.subir-documentos { margin-top: 0.8rem; max-width: 36rem; }
+.subir-documentos label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
+.subir-documentos .error-subida {
+    padding: 0.2rem 0.5rem; border-left: 3px solid var(--error-borde); background: var(--error-fondo); color: var(--tinta);
 }
-.dos-columnas-propuesta > .tarjeta { margin-top: 0; }
-.llegado { position: sticky; top: 0.5rem; }
-@media (max-width: 70rem) {
-    .llegado { position: static; }
+.subir-documentos [hidden] { display: none; }
+
+/* El formulario de un prototipo o un modelo nuevo: la etapa en tres botones
+   (los segmentados del catálogo) y los campos en rejilla. La temporada lleva
+   el lápiz a /temporadas al lado del rótulo y, debajo, crear la que falta. */
+.etapa-propuesta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.4rem 0 0.6rem; }
+.rotulo-etapa { font-weight: 600; font-size: 0.9rem; }
+.etapa-propuesta .aviso-campo { flex-basis: 100%; }
+.rejilla-modelo { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.campo-temporada { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; font-size: 0.9rem; }
+/* El rótulo de la temporada va en fila con su lápiz: las reglas de la
+   biblioteca ponen en columna todo label de la rejilla. Y lo que el script
+   esconde con hidden no puede volver a salir por un display de aquí. */
+.propuestas .rejilla-ficha .campo-temporada label.etiqueta-con-accion {
+    flex-direction: row; align-items: baseline; justify-content: space-between; margin: 0;
 }
+.campo-temporada [hidden] { display: none; }
+.campo-temporada select { width: 100%; font: inherit; padding: calc(0.45rem + 1px) 2em calc(0.45rem + 1px) 0.6rem; }
+.campo-temporada .lapiz { font-size: 1.05rem; line-height: 1; padding: 0 0.2rem; }
+.nueva-temporada { display: flex; gap: 0.4rem; align-items: center; }
+.nueva-temporada input { flex: 1; min-width: 0; }
+.nueva-temporada button.mini, .crear-temporada.mini { margin: 0; }
+.crear-temporada { align-self: flex-start; }
 .instruccion-entrada { padding: 0.3rem 0.6rem; border-left: 3px solid var(--acento); background: var(--acento-suave-fin); }
 .texto-correo pre { white-space: pre-wrap; font: inherit; font-size: 0.9rem; max-height: 16rem; overflow: auto; }
 .nombre-documento { margin: 0.8rem 0 0.3rem; }

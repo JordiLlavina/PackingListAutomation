@@ -170,15 +170,29 @@ class TipoModeloTest {
     }
 
     @Test
-    void sinUnUsuarioDeDespachoNoSeAcepta() throws Exception {
+    void conUnUsuarioDelTallerNoSeAcepta() throws Exception {
         Usuario taller = usuario("pm1-taller", Rol.TALLER);
         ObjectNode datos = modeloNuevo.casar(elemento("AMI", "PM1-SIN-USUARIO", "", ""), SIN_INDICACION).datos();
 
-        assertThrows(IllegalArgumentException.class, () -> modeloNuevo.aceptar(datos, List.of(), List.of()),
-                "desde la pantalla del menú, que no sabe quién es");
         assertThrows(IllegalArgumentException.class, () -> modeloNuevo.aceptar(datos, List.of(), List.of(),
-                ContextoAceptar.de(QuienEs.de(taller))), "ni con un usuario del taller");
+                ContextoAceptar.de(QuienEs.de(taller))), "un usuario del taller no da de alta modelos");
         assertTrue(modeloNuevo.refrescar(datos).path("modeloId").isNull(), "no se ha creado nada");
+    }
+
+    @Test
+    void desdeLaPantallaDelMenuSeAceptaSinUsuario() throws Exception {
+        assertTrue(modeloNuevo.aceptaSinUsuario() && prototipo.aceptaSinUsuario(),
+                "decisión del usuario: se revisan sobre todo en /propuestas, que no tiene login");
+        ObjectNode datos = modeloNuevo.casar(elemento("AMI", "PM1-MENU", "", ""), SIN_INDICACION).datos();
+        datos.put("etapa", Etapa.PRODUCCION.name());
+
+        String resultado = modeloNuevo.aceptar(datos, List.of(pdf("ficha.pdf")), List.of(),
+                ContextoAceptar.SIN_USUARIO);
+
+        var ficha = modelos.ficha(Long.valueOf(resultado.substring("modelo:".length())));
+        assertEquals("PM1-MENU", ficha.modelo().codigo());
+        assertEquals(Etapa.PRODUCCION, ficha.modelo().etapa(), "la etapa de los tres botones");
+        assertEquals(1, ficha.documentos().size(), "con su ficha técnica");
     }
 
     @Test

@@ -46,6 +46,14 @@ public class QuienEs {
                 "Tu usuario ya no puede hacer esto: tiene que estar activo y ser de despacho."));
     }
 
+    /**
+     * Como {@link #actual}, pero sin nadie (la pantalla del menú, sin login) es
+     * null: se escribe sin usuario. Con alguien, tiene que poder hacerlo.
+     */
+    public UsuarioActual siSeSabe(QuienAcepta quien) {
+        return quien == null ? null : actual(quien);
+    }
+
     public static QuienAcepta de(Usuario usuario) {
         return new QuienAcepta(usuario.getId(), usuario.getNombre());
     }

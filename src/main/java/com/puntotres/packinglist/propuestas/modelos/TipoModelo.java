@@ -57,8 +57,9 @@ import com.puntotres.packinglist.propuestas.tipo.TipoPropuesta;
  * tiene: aceptar sin tocar nada no le cambia nada más).</li>
  * </ul>
  * Aceptar pasa por {@link Modelos#darDeAlta}, con sus reglas, y a nombre de
- * quien acepta: por eso se acepta en {@code /app} y no en la pantalla del
- * menú. La piel y el color que diga la ficha se enseñan pero no se guardan:
+ * quien acepta cuando se sabe: en {@code /app} y por el MCP, con su usuario; en
+ * la pantalla del menú ({@code /propuestas}), que no tiene login, sin usuario
+ * (cuando llegue el login de Microsoft, con el de la sesión). La piel y el color que diga la ficha se enseñan pero no se guardan:
  * un modelo no tiene dónde (la piel es de cada artículo y cambia entre la
  * muestra y la producción); quedan en la propuesta y en el PDF.
  */
@@ -267,10 +268,10 @@ abstract class TipoModelo implements TipoPropuesta {
         }
     }
 
-    /** En la pantalla del menú no hay formulario: se revisa en {@code /app}, con usuario. */
+    /** El formulario del modelo entero, como el de {@code /app}: en la pantalla del menú se acepta sin usuario. */
     @Override
     public String fragmento() {
-        return "propuestas-app :: resumen";
+        return "propuestas-modelo :: formulario";
     }
 
     @Override
@@ -296,6 +297,7 @@ abstract class TipoModelo implements TipoPropuesta {
                 : modelos.findById(modeloId).filter(modelo -> modelo.getCodigo() == null).map(modelo -> referencia)
                         .orElse(null));
         opciones.put("resumen", resumen(datos));
+        opciones.put("form", formulario(datos));
         return opciones;
     }
 
@@ -308,6 +310,23 @@ abstract class TipoModelo implements TipoPropuesta {
         existente.put("tipoArticulo", modelo.getTipo() == null ? null : modelo.getTipo().name());
         existente.put("etapa", modelo.getEtapa() == null ? null : modelo.getEtapa().name());
         return existente;
+    }
+
+    /**
+     * Los datos en textos sueltos, para el formulario de Thymeleaf de la pantalla del menú (un {@code ObjectNode}
+     * no se lee bien desde la plantilla). La temporada y el modelo van como texto de su id, o vacíos.
+     */
+    private static Map<String, String> formulario(ObjectNode datos) {
+        Map<String, String> form = new LinkedHashMap<>();
+        for (String campo : List.of("cliente", "clienteLeido", "referencia", "nombrePrototipo", "nombre",
+                "tipoArticulo", "etapa", "temporadaLeida", "piel", "color", "comentarios")) {
+            form.put(campo, texto(datos, campo));
+        }
+        Long temporadaId = entero(datos, "temporadaId");
+        Long modeloId = entero(datos, "modeloId");
+        form.put("temporadaId", temporadaId == null ? "" : temporadaId.toString());
+        form.put("modeloId", modeloId == null ? "" : modeloId.toString());
+        return form;
     }
 
     /** Lo leído, en filas de etiqueta y valor, para enseñarlo donde no hay formulario. */
@@ -339,7 +358,7 @@ abstract class TipoModelo implements TipoPropuesta {
     @Override
     public String aceptar(ObjectNode datos, List<DocumentoEntrada> documentos, List<FotoElegida> fotos,
                           ContextoAceptar contexto) {
-        UsuarioActual quien = quienes.actual(contexto == null ? null : contexto.quien());
+        UsuarioActual quien = quienes.siSeSabe(contexto == null ? null : contexto.quien());
         String cliente = texto(datos, "cliente");
         if (cliente.isEmpty()) {
             throw new IllegalArgumentException("Elige el cliente.");
@@ -423,6 +442,12 @@ abstract class TipoModelo implements TipoPropuesta {
 
     @Override
     public boolean exigeUsuario() {
+        return true;
+    }
+
+    /** Desde diciembre de 2026 también se acepta en {@code /propuestas}, sin usuario (decisión del usuario). */
+    @Override
+    public boolean aceptaSinUsuario() {
         return true;
     }
 
