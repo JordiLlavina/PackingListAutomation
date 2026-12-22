@@ -108,6 +108,19 @@ class PaginaMagaprodTest {
     }
 
     @Test
+    void lasCajasMasUsadasVanDelanteYSeReconocenComoLasEscribaElErp() {
+        List<TipoCaja> tipos = new java.util.ArrayList<>(List.of(TipoCaja.de("1", "35 x 35 x 13.3"),
+                TipoCaja.de("2", "160 X 30 x 30"), TipoCaja.de("3", "40 x 60 x 40"), TipoCaja.de("4", "60x40x40"),
+                TipoCaja.de("5", "SOBRE GRANDE")));
+        tipos.sort(TipoCaja.ORDEN);
+        List<String> masUsadas = List.of("60 x 40 x 40", "160 x 30 x 30");
+        // Las del mismo grupo siguen ordenadas por medidas; 40x60x40 no es 60x40x40 (el orden cuenta).
+        assertEquals(List.of("60 x 40 x 40", "160 x 30 x 30", "35 x 35 x 13,3", "40 x 60 x 40", "SOBRE GRANDE"),
+                TipoCaja.masUsadasPrimero(tipos, masUsadas).stream().map(TipoCaja::nombre).toList());
+        assertEquals(false, TipoCaja.de("5", "SOBRE GRANDE").esUnaDe(List.of("SOBRE GRANDE")));
+    }
+
+    @Test
     void unTipoDeCajaQueNoSonTresMedidasVaAlFinalTalCual() {
         List<TipoCaja> tipos = new java.util.ArrayList<>(List.of(TipoCaja.de("9", "SOBRE GRANDE"),
                 TipoCaja.de("2", "40 x 30 x 20")));

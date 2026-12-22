@@ -51,12 +51,15 @@ import com.puntotres.packinglist.propuestas.tipo.TipoPropuesta;
  * «Ami Paris» no es AMI por parecerse: queda sin elegir, con lo leído al lado;</li>
  * <li><b>qué temporada</b>: solo una guardada de ese cliente y con ese nombre;</li>
  * <li><b>si el modelo ya existe</b>: cliente + referencia, o cliente + nombre
- * de prototipo + temporada. Si existe, aceptar <b>no lo toca</b>: solo le
- * añade la ficha técnica y las fotos elegidas.</li>
+ * de prototipo + temporada. Si existe, aceptar no da de alta otro: le
+ * añade la ficha técnica y las fotos elegidas y le guarda lo que la persona
+ * haya cambiado de su nombre, su tipo o su etapa (que parten de lo que ya
+ * tiene: aceptar sin tocar nada no le cambia nada más).</li>
  * </ul>
  * Aceptar pasa por {@link Modelos#darDeAlta}, con sus reglas, y a nombre de
- * quien acepta: por eso se acepta en {@code /app} y no en la pantalla del
- * menú. La piel y el color que diga la ficha se enseñan pero no se guardan:
+ * quien acepta cuando se sabe: en {@code /app} y por el MCP, con su usuario; en
+ * la pantalla del menú ({@code /propuestas}), que no tiene login, sin usuario
+ * (cuando llegue el login de Microsoft, con el de la sesión). La piel y el color que diga la ficha se enseñan pero no se guardan:
  * un modelo no tiene dónde (la piel es de cada artículo y cambia entre la
  * muestra y la producción); quedan en la propuesta y en el PDF.
  */
@@ -116,8 +119,12 @@ abstract class TipoModelo implements TipoPropuesta {
                 7. "tipoArticulo": CINTURON solo si el documento dice que es un cinturón; BOLSO si dice que es un \
                 bolso, un billetero u otra pieza de marroquinería; "" si no lo dice.
                 8. "piel" y "color": el material principal y el color, tal como vienen.
-                9. "comentarios": lo que la ficha dice del artículo y no tiene casilla (medidas, forro, \
-                fornituras), en pocas frases, sin inventar y sin traducir: en el idioma en que viene.
+                9. "comentarios": un RESUMEN de por qué llega este documento —la razón— con una explicación \
+                breve de lo que pide, en una o dos frases, sin traducir: en el idioma en que viene. Por ejemplo: \
+                "Modifs 02/12/26. Corps +30%% plus grand. Baisser de 1 cm l'enchappe côté, en proportion avec les \
+                nouvelles dimensions". NO copies la lista de materiales, fornituras, forros ni medidas de la ficha: \
+                solo lo que explica el motivo del documento (una modificación, una fecha, un cambio de tamaño). Si el \
+                documento no dice ningún motivo, "".
                 10. En "documentos" pon los números de los documentos de los que sale ese elemento. Si los datos \
                 salen del texto del mensaje y no de un documento, deja la lista vacía.
                 11. "avisos": una frase corta por cada duda de LECTURA (un dato borroso, dos que se contradicen). \
@@ -186,7 +193,7 @@ abstract class TipoModelo implements TipoPropuesta {
             // Un modelo con referencia puede nacer sin temporada; un prototipo no, y una leída que no casa se dice.
             avisos.add(revisar("temporada", temporadaLeida.isEmpty() ? "El documento no dice la temporada: elígela."
                     : "No hay ninguna temporada guardada de ese cliente que se llame «" + temporadaLeida
-                            + "»: elígela, o guárdala antes en Guarda Temporadas."));
+                            + "»: elígela, o créala aquí mismo (vacía, sin excels)."));
         }
 
         String tipoArticulo = elemento.path("tipoArticulo").asText("");
@@ -212,31 +219,59 @@ abstract class TipoModelo implements TipoPropuesta {
         Optional<Modelo> existente = existente(cliente, referencia, prototipo, temporadaId);
         // Que ya existe no va como aviso: lo dicen el título y la pantalla, que lo vuelve a mirar al abrirse
         // (modeloDeRevision). Un aviso guardado seguiría diciéndolo aunque el modelo se hubiera borrado.
-        existente.ifPresent(modelo -> datos.put("modeloId", modelo.getId()));
+        existente.ifPresent(modelo -> conLoDelExistente(datos, modelo, esTipoDeArticulo(tipoArticulo)));
         String como = !referencia.isEmpty() ? referencia : !prototipo.isEmpty() ? prototipo
                 : !datos.path("nombre").asText().isEmpty() ? datos.path("nombre").asText() : "sin nombre";
         return new Casado(nombre() + " · " + (cliente.isEmpty() ? "" : cliente + " ") + como
                 + (existente.isPresent() ? " (ya existe)" : ""), datos, avisos);
     }
 
-    /** Si entretanto alguien ha dado de alta ese modelo (o lo ha borrado), la propuesta lo dice al abrirla. */
+    /**
+     * Si entretanto alguien ha dado de alta ese modelo (o lo ha borrado), la propuesta lo dice al abrirla. Cuando
+     * pasa a ser otro modelo, la etapa (y el nombre y el tipo que no dijera la ficha) pasan a ser los suyos: al
+     * aceptar se guardan, y la etapa de partida de una propuesta bajaría a Prototipo uno que ya está en producción.
+     */
     @Override
     public ObjectNode refrescar(ObjectNode datos) {
         ObjectNode vistos = datos.deepCopy();
+        Long antes = entero(datos, "modeloId");
         Optional<Modelo> existente = existente(texto(datos, "cliente"), referenciaDe(datos),
                 mayusculas(texto(datos, "nombrePrototipo")), entero(datos, "temporadaId"));
         if (existente.isPresent()) {
-            vistos.put("modeloId", existente.get().getId());
+            if (!existente.get().getId().equals(antes)) {
+                conLoDelExistente(vistos, existente.get(), false);
+            }
         } else {
             vistos.putNull("modeloId");
+            if (antes != null) {
+                vistos.put("etapa", etapaDePartida().name());
+            }
         }
         return vistos;
     }
 
-    /** En la pantalla del menú no hay formulario: se revisa en {@code /app}, con usuario. */
+    /**
+     * Lo que se guarda al aceptar sobre un modelo que ya existe parte de lo que ya tiene: su etapa siempre (la
+     * ficha no la dice), y su nombre y su tipo si la ficha no dice otros. Así aceptar sin tocar nada no le cambia
+     * nada más que añadirle la ficha y las fotos.
+     */
+    private static void conLoDelExistente(ObjectNode datos, Modelo modelo, boolean tipoLeido) {
+        datos.put("modeloId", modelo.getId());
+        if (modelo.getEtapa() != null) {
+            datos.put("etapa", modelo.getEtapa().name());
+        }
+        if (texto(datos, "nombre").isEmpty() && modelo.getNombre() != null) {
+            datos.put("nombre", modelo.getNombre());
+        }
+        if (!tipoLeido && modelo.getTipo() != null) {
+            datos.put("tipoArticulo", modelo.getTipo().name());
+        }
+    }
+
+    /** El formulario del modelo entero, como el de {@code /app}: en la pantalla del menú se acepta sin usuario. */
     @Override
     public String fragmento() {
-        return "propuestas-app :: resumen";
+        return "propuestas-modelo :: formulario";
     }
 
     @Override
@@ -256,14 +291,42 @@ abstract class TipoModelo implements TipoPropuesta {
                 .map(etapa -> Map.of("clave", etapa.name(), "texto", etapa.texto())).toList());
         Long modeloId = entero(datos, "modeloId");
         opciones.put("existente", modeloId == null ? null : modelos.findById(modeloId)
-                .map(modelo -> Map.<String, Object>of("id", modelo.getId(), "texto", describir(modelo)))
-                .orElse(null));
+                .map(TipoModelo::existenteParaEnsenar).orElse(null));
         String referencia = referenciaDe(datos);
         opciones.put("asignaReferencia", modeloId == null || referencia.isEmpty() ? null
                 : modelos.findById(modeloId).filter(modelo -> modelo.getCodigo() == null).map(modelo -> referencia)
                         .orElse(null));
         opciones.put("resumen", resumen(datos));
+        opciones.put("form", formulario(datos));
         return opciones;
+    }
+
+    /** El modelo que ya existe, con lo que tiene ahora: la pantalla lo pone en el formulario si cambia al corregir la identidad. */
+    private static Map<String, Object> existenteParaEnsenar(Modelo modelo) {
+        Map<String, Object> existente = new LinkedHashMap<>();
+        existente.put("id", modelo.getId());
+        existente.put("texto", describir(modelo));
+        existente.put("nombre", modelo.getNombre());
+        existente.put("tipoArticulo", modelo.getTipo() == null ? null : modelo.getTipo().name());
+        existente.put("etapa", modelo.getEtapa() == null ? null : modelo.getEtapa().name());
+        return existente;
+    }
+
+    /**
+     * Los datos en textos sueltos, para el formulario de Thymeleaf de la pantalla del menú (un {@code ObjectNode}
+     * no se lee bien desde la plantilla). La temporada y el modelo van como texto de su id, o vacíos.
+     */
+    private static Map<String, String> formulario(ObjectNode datos) {
+        Map<String, String> form = new LinkedHashMap<>();
+        for (String campo : List.of("cliente", "clienteLeido", "referencia", "nombrePrototipo", "nombre",
+                "tipoArticulo", "etapa", "temporadaLeida", "piel", "color", "comentarios")) {
+            form.put(campo, texto(datos, campo));
+        }
+        Long temporadaId = entero(datos, "temporadaId");
+        Long modeloId = entero(datos, "modeloId");
+        form.put("temporadaId", temporadaId == null ? "" : temporadaId.toString());
+        form.put("modeloId", modeloId == null ? "" : modeloId.toString());
+        return form;
     }
 
     /** Lo leído, en filas de etiqueta y valor, para enseñarlo donde no hay formulario. */
@@ -295,7 +358,7 @@ abstract class TipoModelo implements TipoPropuesta {
     @Override
     public String aceptar(ObjectNode datos, List<DocumentoEntrada> documentos, List<FotoElegida> fotos,
                           ContextoAceptar contexto) {
-        UsuarioActual quien = quienes.actual(contexto == null ? null : contexto.quien());
+        UsuarioActual quien = quienes.siSeSabe(contexto == null ? null : contexto.quien());
         String cliente = texto(datos, "cliente");
         if (cliente.isEmpty()) {
             throw new IllegalArgumentException("Elige el cliente.");
@@ -318,6 +381,7 @@ abstract class TipoModelo implements TipoPropuesta {
                 // El prototipo de siempre, que por fin tiene referencia: se le asigna, no se da de alta otro.
                 servicio.asignarReferencia(modeloId, referencia, false, quien);
             }
+            corregirExistente(existente.get(), datos, quien);
         } else {
             if (previsto != null) {
                 throw new IllegalStateException("Con esos datos ya no es el modelo que existía: se dará de alta "
@@ -350,6 +414,22 @@ abstract class TipoModelo implements TipoPropuesta {
         return PREFIJO_RESULTADO + modeloId;
     }
 
+    /**
+     * Lo que la persona ha cambiado de un modelo que ya existe: el nombre (uno en blanco no borra el que tiene),
+     * el tipo y la etapa. La etapa cambia con su apunte en la línea de tiempo, como cuando se cambia a mano.
+     */
+    private void corregirExistente(Modelo modelo, ObjectNode datos, UsuarioActual quien) {
+        String nombre = texto(datos, "nombre");
+        TipoArticulo tipo = tipoDeArticulo(texto(datos, "tipoArticulo"));
+        boolean otroNombre = !nombre.isEmpty() && !nombre.equals(modelo.getNombre());
+        boolean otroTipo = tipo != null && tipo != modelo.getTipo();
+        if (otroNombre || otroTipo) {
+            servicio.editar(modelo.getId(), otroNombre ? nombre : null, otroTipo ? tipo : null);
+        }
+        etapaElegida(datos).filter(etapa -> etapa != modelo.getEtapa())
+                .ifPresent(etapa -> servicio.cambiarEtapa(modelo.getId(), etapa, "Propuesta de la IA", quien));
+    }
+
     @Override
     public String enlace(String resultado) {
         return "/app/modelos/" + resultado.substring(PREFIJO_RESULTADO.length());
@@ -362,6 +442,12 @@ abstract class TipoModelo implements TipoPropuesta {
 
     @Override
     public boolean exigeUsuario() {
+        return true;
+    }
+
+    /** Desde diciembre de 2026 también se acepta en {@code /propuestas}, sin usuario (decisión del usuario). */
+    @Override
+    public boolean aceptaSinUsuario() {
         return true;
     }
 
@@ -436,9 +522,12 @@ abstract class TipoModelo implements TipoPropuesta {
     }
 
     private Etapa etapa(ObjectNode datos) {
+        return etapaElegida(datos).orElse(etapaDePartida());
+    }
+
+    private static Optional<Etapa> etapaElegida(ObjectNode datos) {
         String clave = texto(datos, "etapa");
-        return Arrays.stream(Etapa.values()).filter(etapa -> etapa.name().equals(clave)).findFirst()
-                .orElse(etapaDePartida());
+        return Arrays.stream(Etapa.values()).filter(etapa -> etapa.name().equals(clave)).findFirst();
     }
 
     private static boolean esTipoDeArticulo(String clave) {

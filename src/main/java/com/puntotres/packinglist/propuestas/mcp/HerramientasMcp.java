@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -49,9 +50,11 @@ public class HerramientasMcp {
     private final Modelos modelos;
     private final BibliotecaPieles pieles;
     private final ObjectMapper mapper;
+    private final SubidasClaude subidas;
 
     public HerramientasMcp(TiposPropuesta tipos, Propuestas propuestas, Modelos modelos, BibliotecaPieles pieles,
-                           ObjectMapper mapper) {
+                           ObjectMapper mapper, SubidasClaude subidas) {
+        this.subidas = subidas;
         this.tipos = tipos;
         this.propuestas = propuestas;
         this.modelos = modelos;
@@ -74,10 +77,19 @@ public class HerramientasMcp {
             herramientas.add(herramienta(PROPONER + tipo.clave().toLowerCase(Locale.ROOT), "Propone dar de alta: "
                     + tipo.nombre() + ". " + tipo.descripcion() + "\n\nNO escribe nada en el sistema: deja una "
                     + "propuesta PENDIENTE y devuelve cómo ha quedado (con avisos si algo no casa). Enséñasela a "
-                    + "la persona; solo si dice que sí, llama a aceptar_propuesta con su id.\n\nCómo rellenar los "
+                    + "la persona; solo si dice que sí, llama a aceptar_propuesta con su id.\n\nLOS FICHEROS NO VAN "
+                    + "AQUÍ: si la persona te ha dado la ficha técnica (PDF) o fotos como ficheros de su PC, en cuanto "
+                    + "tengas el id súbelos con el comando curl que devuelve esta herramienta en «documentos» (un -F "
+                    + "por fichero, con su ruta). Sin eso la propuesta llega sin ficha ni fotos. Una imagen pegada en "
+                    + "el chat no es un fichero: pide a la persona la ruta del fichero.\n\nCómo rellenar los "
                     + "campos (un dato que no tengas va vacío, nunca inventado):\n" + tipo.instrucciones(),
                     esquemaDe(tipo), false));
         }
+        herramientas.add(herramienta("subir_documentos", "Da una dirección nueva para subir la ficha técnica "
+                + "(PDF) y las fotos de una propuesta pendiente hecha desde esta conexión, con el comando curl listo "
+                + "para ejecutar en el PC de la persona. Úsala si la que dio proponer_* ha caducado (dura "
+                + SubidasClaude.HORAS + " horas) o el programa se ha reiniciado.",
+                entrada().entero("id", "El id de la propuesta.").fin(), true));
         herramientas.add(herramienta("ver_propuesta", "Enseña una propuesta: su estado, sus datos y sus avisos.",
                 entrada().entero("id", "El id de la propuesta.").fin(), true));
         herramientas.add(herramienta("aceptar_propuesta", "ACEPTA una propuesta: esto SÍ escribe en el sistema "
@@ -108,6 +120,7 @@ public class HerramientasMcp {
                 case "buscar_modelos" -> resultado(buscarModelos(datos));
                 case "buscar_pieles" -> resultado(buscarPieles(datos));
                 case "ver_propuesta" -> resultado(vista(id(datos)));
+                case "subir_documentos" -> subirDocumentos(id(datos), quien);
                 case "aceptar_propuesta" -> aceptar(id(datos), quien);
                 case "descartar_propuesta" -> descartar(id(datos), datos.path("motivo").asText(""), quien);
                 default -> error("No existe la herramienta " + nombre + ".");
@@ -168,10 +181,44 @@ public class HerramientasMcp {
                         + claveEnMinusculas + "."));
         Long id = propuestas.proponer(tipo.clave(), elemento, quien, "Desde Claude · " + tipo.nombre());
         ObjectNode vista = vista(id);
-        vista.put("siguiente", "Está PENDIENTE: no se ha escrito nada. Enséñasela a la persona, con sus avisos. "
-                + "Si dice que sí, llama a aceptar_propuesta con id " + id + "; si hay que corregir algo, "
+        vista.set("documentos", subida(id, quien));
+        vista.put("siguiente", "Está PENDIENTE: no se ha escrito nada. Si tienes la ficha técnica o fotos como "
+                + "ficheros, súbelas ahora con el comando de «documentos». Después enséñasela a la persona, con sus "
+                + "avisos. Si dice que sí, llama a aceptar_propuesta con id " + id + "; si hay que corregir algo, "
                 + "descártala y vuelve a proponerla.");
         return resultado(vista);
+    }
+
+    private ObjectNode subirDocumentos(Long id, QuienAcepta quien) {
+        suya(id, quien);
+        if (!"PENDIENTE".equals(vista(id).path("estado").asText())) {
+            throw new IllegalArgumentException("La propuesta " + id + " ya está resuelta: no se le pueden subir "
+                    + "ficheros.");
+        }
+        return resultado(subida(id, quien));
+    }
+
+    /** La dirección de subida de esa propuesta, con el comando curl que la usa. */
+    private ObjectNode subida(Long id, QuienAcepta quien) {
+        String url = baseDelServidor() + SubidaMcp.RUTA + "/" + subidas.abrir(id, quien.usuarioId());
+        ObjectNode documentos = mapper.createObjectNode();
+        documentos.put("url", url);
+        documentos.put("comando", "curl -sS -F \"fichero=@<ruta del fichero>\" " + url);
+        documentos.put("comoUsarlo", "Ejecútalo en el PC de la persona con la ruta de cada fichero (un "
+                + "-F \"fichero=@...\" por fichero; en Windows vale C:/Users/.../ficha.pdf). Sube la ficha técnica "
+                + "y las fotos del modelo: hasta " + Propuestas.MAX_ADJUNTOS + " ficheros de "
+                + Propuestas.MAX_BYTES_ADJUNTO / (1024 * 1024) + " MB como mucho. La respuesta dice qué ha quedado "
+                + "subido. Vale " + SubidasClaude.HORAS + " horas; después, pide otra con subir_documentos.");
+        return documentos;
+    }
+
+    /** {@code http://servidor:8080}, tal como lo ha llamado la sesión; vacío fuera de una petición (los tests). */
+    private static String baseDelServidor() {
+        try {
+            return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
+        } catch (IllegalStateException e) {
+            return "";
+        }
     }
 
     private ObjectNode aceptar(Long id, QuienAcepta quien) {

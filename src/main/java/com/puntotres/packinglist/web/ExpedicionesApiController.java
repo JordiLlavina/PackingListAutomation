@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.puntotres.packinglist.config.ExpedicionesProperties;
 import com.puntotres.packinglist.service.expediciones.ArticuloConsultado;
 import com.puntotres.packinglist.service.expediciones.BuscadorArticulos.Sugerencia;
 import com.puntotres.packinglist.service.expediciones.CatalogoArticulosErp;
@@ -24,6 +25,7 @@ import com.puntotres.packinglist.service.expediciones.FabricaConexionesMagaprod;
 import com.puntotres.packinglist.service.expediciones.FormularioCaja;
 import com.puntotres.packinglist.service.expediciones.LineaEntregada;
 import com.puntotres.packinglist.service.expediciones.MaterialExpedicion;
+import com.puntotres.packinglist.service.expediciones.TipoCaja;
 
 /**
  * La API JSON de la pantalla /expediciones: cada llamada es uno o varios
@@ -42,12 +44,14 @@ public class ExpedicionesApiController {
     private final ExpedicionEnCurso enCurso;
     private final FabricaConexionesMagaprod fabrica;
     private final CatalogoArticulosErp catalogo;
+    private final ExpedicionesProperties propiedades;
 
     public ExpedicionesApiController(ExpedicionEnCurso enCurso, FabricaConexionesMagaprod fabrica,
-            CatalogoArticulosErp catalogo) {
+            CatalogoArticulosErp catalogo, ExpedicionesProperties propiedades) {
         this.enCurso = enCurso;
         this.fabrica = fabrica;
         this.catalogo = catalogo;
+        this.propiedades = propiedades;
     }
 
     // ------------------------------------------------------------ peticiones
@@ -77,7 +81,8 @@ public class ExpedicionesApiController {
             int articulosCatalogo) {
     }
 
-    public record TipoVista(String id, String nombre) {
+    /** @param masUsada si es una de {@code expediciones.cajas-mas-usadas}: va delante, en su grupo del desplegable */
+    public record TipoVista(String id, String nombre, boolean masUsada) {
     }
 
     public record FormularioCajaVista(List<TipoVista> tipos, String tipoPropuesto, Integer cajaPropuesta,
@@ -125,7 +130,7 @@ public class ExpedicionesApiController {
     @PostMapping("/expedicion")
     public FormularioCajaVista abrirExpedicion(@RequestBody AbrirExpedicion peticion) {
         if (peticion.numero() == null) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Falta el número de expedición");
+            throw new ErrorMagaprod(Motivo.DATOS, "Falta el número d'expedició");
         }
         return vista(conexion().abrirExpedicion(peticion.numero()));
     }
@@ -138,7 +143,7 @@ public class ExpedicionesApiController {
     @PostMapping("/caja")
     public Estado elegirCaja(@RequestBody ElegirCaja peticion) {
         if (peticion.numero() == null || peticion.palet() == null) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Faltan el número de caja o el palet");
+            throw new ErrorMagaprod(Motivo.DATOS, "Falten el número de caixa o el palet");
         }
         conexion().elegirCaja(peticion.tipo(), peticion.numero(), peticion.palet());
         return estadoActual();
@@ -204,15 +209,17 @@ public class ExpedicionesApiController {
     private ConexionMagaprod conexion() {
         ConexionMagaprod conexion = enCurso.conexion();
         if (conexion == null || !conexion.conectada()) {
-            throw new ErrorMagaprod(Motivo.SESION, "No has entrado en el ERP");
+            throw new ErrorMagaprod(Motivo.SESION, "No has entrat a l'ERP");
         }
         return conexion;
     }
 
     private FormularioCajaVista vista(FormularioCaja formulario) {
         enCurso.recordarTipos(formulario.tipos());
+        List<String> masUsadas = propiedades.getCajasMasUsadas();
         return new FormularioCajaVista(
-                formulario.tipos().stream().map(t -> new TipoVista(t.id(), t.nombre())).toList(),
+                TipoCaja.masUsadasPrimero(formulario.tipos(), masUsadas).stream()
+                        .map(t -> new TipoVista(t.id(), t.nombre(), t.esUnaDe(masUsadas))).toList(),
                 formulario.tipoPropuesto(), formulario.cajaPropuesta(), formulario.paletPropuesto(), estadoActual());
     }
 
@@ -235,8 +242,8 @@ public class ExpedicionesApiController {
     static BigDecimal cantidad(String texto) {
         String limpio = texto == null ? "" : texto.trim().replace(" ", "").replace(',', '.');
         if (!limpio.matches("\\d+(\\.\\d+)?|\\.\\d+")) {
-            throw new ErrorMagaprod(Motivo.DATOS, "La cantidad «" + (texto == null ? "" : texto.trim())
-                    + "» no es un número");
+            throw new ErrorMagaprod(Motivo.DATOS, "La quantitat «" + (texto == null ? "" : texto.trim())
+                    + "» no és un número");
         }
         return new BigDecimal(limpio);
     }

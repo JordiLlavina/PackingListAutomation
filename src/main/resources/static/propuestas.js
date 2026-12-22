@@ -7,7 +7,10 @@
 // En el detalle: el formulario lo pone el tipo de la propuesta y no es un
 // <form>; aquí se recogen sus casillas por los atributos data- y se mandan
 // como JSON al aceptar. El servidor las monta sobre los datos guardados, así
-// que lo que no tiene casilla no se pierde.
+// que lo que no tiene casilla no se pierde. El de un prototipo o un modelo
+// nuevo tiene además los botones de la etapa y el desplegable de temporadas
+// del cliente, donde se puede crear la que nombra la ficha. Y a cualquier
+// propuesta pendiente se le pueden añadir la ficha técnica o fotos.
 (function () {
     'use strict';
 
@@ -54,7 +57,8 @@
             return casilla.checked;
         }
         if (casilla.hasAttribute('data-numero')) {
-            return casilla.value.trim() === '' ? null : Number(casilla.value);
+            var numero = casilla.value.trim() === '' ? NaN : Number(casilla.value);
+            return isNaN(numero) ? null : numero;
         }
         return casilla.value;
     }
@@ -112,6 +116,171 @@
         });
     });
 
+    // --- El formulario de un prototipo o de un modelo nuevo (propuestas-modelo.html) ---
+
+    // La etapa: tres botones y solo uno elegido; el valor va en una casilla oculta.
+    var etapa = document.getElementById('etapaModelo');
+    document.querySelectorAll('button[data-etapa]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            etapa.value = boton.value;
+            document.querySelectorAll('button[data-etapa]').forEach(function (otro) {
+                var elegido = otro === boton;
+                otro.classList.toggle('activo', elegido);
+                otro.setAttribute('aria-checked', String(elegido));
+            });
+        });
+    });
+
+    var cliente = document.getElementById('clienteModelo');
+    var temporada = document.getElementById('temporadaModelo');
+    if (cliente && temporada) {
+        var NUEVA = 'nueva';
+        var campo = document.getElementById('campoTemporada');
+        var leida = (campo.dataset.leida || '').trim();
+        var zonaNueva = document.getElementById('nuevaTemporada');
+        var nombreNueva = document.getElementById('nombreTemporadaNueva');
+        var crearNueva = document.getElementById('crearTemporadaNueva');
+        var crearLeida = document.getElementById('crearTemporadaLeida');
+        var notaLeida = document.getElementById('temporadaLeida');
+        var errorTemporada = document.getElementById('errorTemporada');
+        var desactivado = temporada.closest('fieldset') && temporada.closest('fieldset').disabled;
+
+        // Todas las temporadas, de todos los clientes; el desplegable enseña las del elegido.
+        var todas = [];
+        temporada.querySelectorAll('option[data-cliente]').forEach(function (opcion) {
+            todas.push({ id: opcion.value, cliente: opcion.dataset.cliente, temporada: opcion.textContent });
+        });
+
+        var compacto = function (texto) { return String(texto).replace(/\s+/g, '').toUpperCase(); };
+        var delCliente = function () {
+            return todas.filter(function (t) { return t.cliente === cliente.value; });
+        };
+
+        var decirTemporada = function (texto) {
+            errorTemporada.textContent = texto || '';
+            errorTemporada.hidden = !texto;
+        };
+
+        /** Rehace el desplegable con las del cliente, conservando la elegida si sigue siendo suya. */
+        var pintar = function (elegida) {
+            var suyas = delCliente();
+            temporada.textContent = '';
+            var vacia = document.createElement('option');
+            vacia.value = '';
+            vacia.textContent = !cliente.value ? 'Elige antes el cliente'
+                : suyas.length === 0 ? 'Este cliente no tiene temporadas guardadas' : 'Elige la temporada';
+            temporada.appendChild(vacia);
+            suyas.forEach(function (t) {
+                var opcion = document.createElement('option');
+                opcion.value = t.id;
+                opcion.textContent = t.temporada;
+                temporada.appendChild(opcion);
+            });
+            if (cliente.value) {
+                var nueva = document.createElement('option');
+                nueva.value = NUEVA;
+                nueva.textContent = 'Nueva temporada…';
+                temporada.appendChild(nueva);
+            }
+            temporada.value = suyas.some(function (t) { return t.id === elegida; }) ? elegida : '';
+            temporada.disabled = desactivado || !cliente.value;
+            actualizar();
+        };
+
+        /** El botón de crear la que nombra la ficha y la nota de lo leído, según lo elegido. */
+        var actualizar = function () {
+            var sinElegir = temporada.value === '';
+            var porCrear = sinElegir && cliente.value && leida
+                && !delCliente().some(function (t) { return compacto(t.temporada) === compacto(leida); });
+            crearLeida.hidden = desactivado || !porCrear;
+            if (porCrear) {
+                var nombreCliente = cliente.options[cliente.selectedIndex].textContent;
+                crearLeida.textContent = '+ Crear la temporada «' + leida + '» de ' + nombreCliente;
+            }
+            notaLeida.hidden = !(sinElegir && leida);
+            zonaNueva.hidden = temporada.value !== NUEVA;
+        };
+
+        var crear = function (nombre) {
+            var limpio = (nombre || '').trim();
+            if (!limpio || !cliente.value) {
+                return;
+            }
+            crearNueva.disabled = true;
+            crearLeida.disabled = true;
+            decirTemporada('');
+            fetch('/propuestas/temporadas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ cliente: cliente.value, temporada: limpio })
+            }).then(function (respuesta) {
+                return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                    if (!respuesta.ok) {
+                        throw new Error(json.mensaje || 'No se ha podido crear la temporada.');
+                    }
+                    return json;
+                });
+            }).then(function (creada) {
+                todas.push({ id: String(creada.id), cliente: creada.cliente, temporada: creada.temporada });
+                pintar(String(creada.id));
+            }).catch(function (fallo) {
+                decirTemporada(fallo.message);
+                refrescar();
+            }).then(function () {
+                crearNueva.disabled = false;
+                crearLeida.disabled = false;
+            });
+        };
+
+        // Las del cliente se vuelven a pedir al elegirlo y al volver a esta pestaña: quien la crea en
+        // /temporadas (el lápiz la abre en otra) la ve aquí sin recargar.
+        var refrescar = function () {
+            var elCliente = cliente.value;
+            if (!elCliente || desactivado) {
+                return;
+            }
+            fetch('/propuestas/temporadas?cliente=' + encodeURIComponent(elCliente),
+                { headers: { Accept: 'application/json' } })
+                .then(function (respuesta) { return respuesta.ok ? respuesta.json() : null; })
+                .then(function (suyas) {
+                    if (!suyas || cliente.value !== elCliente) {
+                        return;
+                    }
+                    var elegida = temporada.value;
+                    todas = todas.filter(function (t) { return t.cliente !== elCliente; }).concat(suyas.map(
+                        function (t) { return { id: String(t.id), cliente: t.cliente, temporada: t.temporada }; }));
+                    if (elegida !== NUEVA) {
+                        pintar(elegida);
+                    }
+                })
+                .catch(function () { /* se queda la lista que había */ });
+        };
+
+        cliente.addEventListener('change', function () {
+            decirTemporada('');
+            pintar('');
+            refrescar();
+        });
+        temporada.addEventListener('change', function () {
+            decirTemporada('');
+            if (temporada.value === NUEVA) {
+                nombreNueva.value = leida;
+                nombreNueva.focus();
+            }
+            actualizar();
+        });
+        crearNueva.addEventListener('click', function () { crear(nombreNueva.value); });
+        nombreNueva.addEventListener('keydown', function (evento) {
+            if (evento.key === 'Enter') {
+                evento.preventDefault();
+                crear(nombreNueva.value);
+            }
+        });
+        crearLeida.addEventListener('click', function () { crear(leida); });
+        window.addEventListener('focus', refrescar);
+        pintar(temporada.value);
+    }
+
     var AVISO_AL_RECARGAR = 'propuestas.avisoAlRecargar';
     var aceptar = document.getElementById('aceptarPropuesta');
     var error = document.getElementById('errorAceptar');
@@ -160,6 +329,44 @@
                 aceptar.disabled = false;
                 decirError(fallo.message);
             });
+        });
+    }
+
+    // Añadir la ficha técnica o fotos a mano: se suben al elegirlas y la página
+    // se recarga para enseñarlas en los documentos y entre las fotos. Con ellas
+    // va lo tecleado en el formulario, que el servidor guarda antes: subir una
+    // foto no borra lo corregido.
+    var subir = document.getElementById('subirDocumentos');
+    var estadoSubida = document.getElementById('estadoSubida');
+    if (subir) {
+        var decirSubida = function (texto, esError) {
+            estadoSubida.textContent = texto || '';
+            estadoSubida.hidden = !texto;
+            estadoSubida.classList.toggle('error-subida', !!esError);
+        };
+        subir.addEventListener('change', function () {
+            if (!subir.files || !subir.files.length) {
+                return;
+            }
+            var cuerpo = new FormData();
+            Array.prototype.forEach.call(subir.files, function (fichero) { cuerpo.append('ficheros', fichero); });
+            cuerpo.append('datos', JSON.stringify(recoger()));
+            subir.disabled = true;
+            decirSubida(subir.files.length > 1 ? 'Subiendo ' + subir.files.length + ' archivos…' : 'Subiendo…');
+            fetch(subir.dataset.url, { method: 'POST', headers: { Accept: 'application/json' }, body: cuerpo })
+                .then(function (respuesta) {
+                    return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                        if (!respuesta.ok || !json.ok) {
+                            throw new Error(json.mensaje || 'No se ha podido subir: vuelve a intentarlo.');
+                        }
+                    });
+                })
+                .then(function () { window.location.reload(); })
+                .catch(function (fallo) {
+                    subir.disabled = false;
+                    subir.value = '';
+                    decirSubida(fallo.message, true);
+                });
         });
     }
 

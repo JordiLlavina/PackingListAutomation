@@ -2708,19 +2708,46 @@ header.cabecera .estrella-propuestas {
 }
 .estado-propuesta { font-size: 0.9rem; color: var(--texto-suave); }
 
-/* El detalle: lo que llegó a la izquierda y lo que se propone a la derecha,
-   para revisar uno contra otro sin cambiar de pestaña. En una ventana
-   estrecha, uno debajo del otro. */
-.titulo-detalle { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.25rem; margin: 0.6rem 0; }
-.dos-columnas-propuesta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-@media (max-width: 70rem) {
-    .dos-columnas-propuesta { grid-template-columns: minmax(0, 1fr); }
+/* El detalle (petición del usuario, diciembre de 2026): de dónde llegó va en
+   la misma línea que el título, en pequeño, y debajo lo que se propone a todo
+   el ancho, en el orden en que se revisa: formulario, documentos, fotos y
+   aceptar. */
+.cabecera-propuesta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0.6rem 0 0.4rem; }
+.titulo-detalle { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.25rem; margin: 0; }
+.origen-propuesta { margin: 0; font-size: 0.9rem; color: var(--texto-suave); }
+.detalle-propuesta > .avisos-entrada { margin: 0 0 0.4rem; }
+.detalle-propuesta > .texto-correo { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.detalle-propuesta > .texto-correo summary { cursor: pointer; color: var(--texto-suave); }
+.propuesto { margin-top: 0.6rem; }
+.documentos-propuesta { margin-top: 1rem; }
+.subir-documentos { margin-top: 0.8rem; max-width: 36rem; }
+.subir-documentos label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
+.subir-documentos .error-subida {
+    padding: 0.2rem 0.5rem; border-left: 3px solid var(--error-borde); background: var(--error-fondo); color: var(--tinta);
 }
-.dos-columnas-propuesta > .tarjeta { margin-top: 0; }
-.llegado { position: sticky; top: 0.5rem; }
-@media (max-width: 70rem) {
-    .llegado { position: static; }
+.subir-documentos [hidden] { display: none; }
+
+/* El formulario de un prototipo o un modelo nuevo: la etapa en tres botones
+   (los segmentados del catálogo) y los campos en rejilla. La temporada lleva
+   el lápiz a /temporadas al lado del rótulo y, debajo, crear la que falta. */
+.etapa-propuesta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.4rem 0 0.6rem; }
+.rotulo-etapa { font-weight: 600; font-size: 0.9rem; }
+.etapa-propuesta .aviso-campo { flex-basis: 100%; }
+.rejilla-modelo { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.campo-temporada { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; font-size: 0.9rem; }
+/* El rótulo de la temporada va en fila con su lápiz: las reglas de la
+   biblioteca ponen en columna todo label de la rejilla. Y lo que el script
+   esconde con hidden no puede volver a salir por un display de aquí. */
+.propuestas .rejilla-ficha .campo-temporada label.etiqueta-con-accion {
+    flex-direction: row; align-items: baseline; justify-content: space-between; margin: 0;
 }
+.campo-temporada [hidden] { display: none; }
+.campo-temporada select { width: 100%; font: inherit; padding: calc(0.45rem + 1px) 2em calc(0.45rem + 1px) 0.6rem; }
+.campo-temporada .lapiz { font-size: 1.05rem; line-height: 1; padding: 0 0.2rem; }
+.nueva-temporada { display: flex; gap: 0.4rem; align-items: center; }
+.nueva-temporada input { flex: 1; min-width: 0; }
+.nueva-temporada button.mini, .crear-temporada.mini { margin: 0; }
+.crear-temporada { align-self: flex-start; }
 .instruccion-entrada { padding: 0.3rem 0.6rem; border-left: 3px solid var(--acento); background: var(--acento-suave-fin); }
 .texto-correo pre { white-space: pre-wrap; font: inherit; font-size: 0.9rem; max-height: 16rem; overflow: auto; }
 .nombre-documento { margin: 0.8rem 0 0.3rem; }
@@ -2874,41 +2901,48 @@ main.exp { max-width: 46rem; padding-top: 1rem; }
 .exp-botones-pie { margin-top: 1rem; }
 .exp-pie { margin-top: 1.5rem; text-align: center; }
 
-/* Caja: número y palet uno al lado del otro, atajos y la lista de tipos. */
+/* Caja: número y palet uno al lado del otro, un botón por caja hecha y el
+   desplegable de tipos (las más usadas en su grupo, delante) con su filtro. */
 .exp-fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
-.exp-atajos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-.exp-atajos button { margin: 0; }
-.exp-recientes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
-.exp-rotulo { font-size: 0.85rem; color: var(--texto-suave); }
-.exp-tipos {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    gap: 0.4rem;
-    max-height: 17rem;
-    overflow-y: auto;
-    margin-top: 0.5rem;
-    padding: 0.15rem;
-}
-.exp button.exp-tipo, .exp button.exp-chip {
+.exp-atajos { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; max-height: 9rem; overflow-y: auto; }
+.exp button.exp-atajo {
     margin: 0;
+    min-width: 2.6rem;
+    padding: 0.2rem 0.6rem;
     background: var(--campo);
     color: var(--tinta);
     border: 1px solid var(--borde-tarjeta-fuerte);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.exp button.exp-tipo { padding: 0.5rem 0.4rem; text-align: center; }
-.exp button.exp-chip { min-height: 2.2rem; padding: 0.2rem 0.75rem; border-radius: 999px; font-size: 0.9rem; }
-.exp button.exp-tipo.elegido, .exp button.exp-chip.elegido {
-    background: var(--acento);
-    border-color: var(--acento);
-    color: #fff;
+.exp button.exp-atajo:last-child { border-style: dashed; }
+.exp button.exp-atajo.elegido { background: var(--acento); border-color: var(--acento); color: #fff; }
+.exp select.exp-select-tipo {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 0.4rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--borde);
+    border-radius: 6px;
+    background: var(--campo);
+    color: var(--tinta);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
-/* Barra de la caja abierta: siempre a la vista al bajar por las listas. */
+/* Al bajar se quedan fijas, una debajo de otra: la cabecera de la página, la
+   barra de la caja abierta y las pestañas Material / En caixes (petición del
+   usuario). Sus alturas cambian (la barra pasa a dos líneas en el móvil), así
+   que expediciones.js las mide y las deja en --exp-alto-cabecera y
+   --exp-alto-barra. Orden de capas: cabecera 8, barra 6, sugerencias 5,
+   pestañas 4 (las sugerencias del artículo caen encima de las pestañas). */
+body.exp-pagina > header.cabecera { position: sticky; top: 0; z-index: 8; }
+.exp-mensaje { scroll-margin-top: calc(var(--exp-alto-cabecera, 0px) + 0.5rem); }
 .exp-barra {
     position: sticky;
-    top: 0;
+    top: var(--exp-alto-cabecera, 0px);
     z-index: 6;
     display: flex;
     flex-wrap: wrap;
@@ -2967,12 +3001,25 @@ main.exp { max-width: 46rem; padding-top: 1rem; }
 }
 .exp-ficha-codigo { font-size: 1.35rem; font-weight: 700; }
 .exp-ficha-descripcion { color: var(--texto-suave); margin-top: 0.1rem; }
-.exp-ficha-pendiente { margin-top: 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--ok-borde); }
-.exp-ficha-pendiente.fuera { color: var(--aviso-borde); }
+/* Va encima de la referencia. «No és al material» en el naranja del logo de la
+   cabecera, tal cual (#ff8900): --marca es marrón en el estilo Puntotres. */
+.exp-ficha-pendiente { margin-bottom: 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--ok-borde); }
+.exp-ficha-pendiente:empty { display: none; }
+.exp-ficha-pendiente.fuera { color: #ff8900; font-weight: 700; }
 .exp input.exp-cantidad { font-size: 1.6rem; font-weight: 700; text-align: right; max-width: 12rem; }
 
 /* Material y cajas. */
-.exp-pestanas { display: flex; gap: 0.4rem; margin-top: 1rem; }
+.exp-pestanas {
+    position: sticky;
+    top: calc(var(--exp-alto-cabecera, 0px) + var(--exp-alto-barra, 0px));
+    z-index: 4;
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+    padding: 0.4rem 0;
+    /* Fondo de la página: la lista pasa por debajo sin verse entre los botones. */
+    background: var(--fondo-suave);
+}
 .exp button.exp-pestana {
     flex: 1;
     margin: 0;
@@ -2986,7 +3033,8 @@ main.exp { max-width: 46rem; padding-top: 1rem; }
 .exp-lista > li + li { border-top: 1px solid var(--borde); }
 .exp button.exp-item, .exp-linea {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
     gap: 0 0.6rem;
     width: 100%;
     margin: 0;
@@ -3003,9 +3051,36 @@ main.exp { max-width: 46rem; padding-top: 1rem; }
 .exp-item-codigo { font-weight: 700; font-variant-numeric: tabular-nums; }
 .exp-item-desc { grid-column: 1 / -1; font-size: 0.85rem; color: var(--texto-suave); overflow-wrap: anywhere; }
 .exp-item-cant { grid-row: 1; grid-column: 2; justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Material y En cajas: «REF <tab>—<tab> descripción» en una línea (pintarLinea). */
+.exp-item-texto { min-width: 0; overflow-wrap: anywhere; }
+.exp-item-texto .exp-item-sep { white-space: pre; tab-size: 2; color: var(--texto-tenue); }
+.exp-item-texto .exp-item-desc { font-size: 0.9rem; }
+.exp-item-cant { white-space: nowrap; }
 .exp-caja h3 { margin: 0.8rem 0 0; font-size: 1rem; }
 .exp-caja:first-child h3 { margin-top: 0; }
 .exp-caja.actual h3 { color: var(--acento); }
+
+/* PC: en el paso de trabajo, el artículo a la izquierda (fijo al bajar) y
+   Material / En cajas a la derecha, para no tener que bajar a buscarlos. En el
+   móvil sigue la columna única. La clase .exp-ancha la pone expediciones.js. */
+@media (min-width: 62rem) {
+    main.exp.exp-ancha { max-width: 82rem; }
+    .exp-ancha #paso-trabajo:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(22rem, 2fr) 3fr;
+        column-gap: 1rem;
+        align-items: start;
+    }
+    .exp-ancha #paso-trabajo > .exp-barra,
+    .exp-ancha #paso-trabajo > .exp-botones-pie { grid-column: 1 / -1; }
+    .exp-ancha #paso-trabajo > .exp-entrada {
+        grid-column: 1;
+        position: sticky;
+        top: calc(var(--exp-alto-cabecera, 0px) + var(--exp-alto-barra, 0px) + 0.75rem);
+    }
+    .exp-ancha #paso-trabajo > .exp-columna-listas { grid-column: 2; }
+    .exp-ancha .exp-columna-listas .exp-pestanas { margin-top: 0.35rem; }
+}
 
 .exp-dialogo-camara { max-width: min(30rem, 92vw); padding: 0.8rem; border: 0; border-radius: 8px; }
 .exp-dialogo-camara video { width: 100%; border-radius: 6px; background: #000; }

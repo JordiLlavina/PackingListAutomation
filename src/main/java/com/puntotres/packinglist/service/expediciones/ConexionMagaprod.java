@@ -86,7 +86,7 @@ public class ConexionMagaprod {
     /** Entra con el usuario del ERP. La contraseña solo vive en memoria, para rehacer la sesión. */
     public synchronized void entrar(String usuario, String password) {
         if (usuario == null || usuario.isBlank()) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Falta el usuario del ERP");
+            throw new ErrorMagaprod(Motivo.DATOS, "Falta l'usuari de l'ERP");
         }
         String clave = password == null ? "" : password;
         login(usuario.trim(), clave);
@@ -125,22 +125,22 @@ public class ConexionMagaprod {
     public synchronized FormularioCaja abrirExpedicion(int numero) {
         exigirSesion();
         if (numero <= 0) {
-            throw new ErrorMagaprod(Motivo.DATOS, "El número de expedición tiene que ser mayor que 0");
+            throw new ErrorMagaprod(Motivo.DATOS, "El número d'expedició ha de ser més gran que 0");
         }
         return conRecuperacion(() -> {
             irAEntrega();
             enviar(camposEntrega("btIniciExpedicio", "I.Exp."));
-            exigir(PaginaMagaprod.SELECCION_EXPEDICION, "abrir la selección de expedición");
+            exigir(PaginaMagaprod.SELECCION_EXPEDICION, "obrir la selecció d'expedició");
             enviar(List.of(new Campo("txExpedicio", Integer.toString(numero)), new Campo("Acceptar", "Acceptar")));
             if (pagina.es(PaginaMagaprod.SELECCION_EXPEDICION)) {
-                throw rechazo("El ERP no ha aceptado la expedición " + numero);
+                throw rechazo("L'ERP no ha acceptat l'expedició " + numero);
             }
             expedicion = numero;
             caja = null;
             if (pagina.es(PaginaMagaprod.ENTREGA)) {
                 enviar(camposEntrega("btIniciCaixa", "I.Cai."));
             }
-            exigir(PaginaMagaprod.CAJAS, "abrir la expedición");
+            exigir(PaginaMagaprod.CAJAS, "obrir l'expedició");
             return pagina.formularioCaja();
         });
     }
@@ -153,7 +153,7 @@ public class ConexionMagaprod {
                 asegurarEntrega();
                 enviar(camposEntrega("btIniciCaixa", "I.Cai."));
             }
-            exigir(PaginaMagaprod.CAJAS, "abrir la pantalla de cajas");
+            exigir(PaginaMagaprod.CAJAS, "obrir la pantalla de caixes");
             return pagina.formularioCaja();
         });
     }
@@ -165,16 +165,16 @@ public class ConexionMagaprod {
     public synchronized EstadoExpedicion elegirCaja(String tipoId, int numero, int palet) {
         exigirExpedicion();
         if (tipoId == null || tipoId.isBlank()) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Falta el tipo de caja");
+            throw new ErrorMagaprod(Motivo.DATOS, "Falta el tipus de caixa");
         }
         if (numero <= 0 || palet <= 0) {
-            throw new ErrorMagaprod(Motivo.DATOS, "La caja y el palet tienen que ser mayores que 0");
+            throw new ErrorMagaprod(Motivo.DATOS, "La caixa i el palet han de ser més grans que 0");
         }
         return conRecuperacion(() -> {
             if (!pagina.es(PaginaMagaprod.CAJAS)) {
                 asegurarEntrega();
                 enviar(camposEntrega("btIniciCaixa", "I.Cai."));
-                exigir(PaginaMagaprod.CAJAS, "abrir la pantalla de cajas");
+                exigir(PaginaMagaprod.CAJAS, "obrir la pantalla de caixes");
             }
             aceptarCaja(tipoId, numero, palet);
             caja = new CajaAbierta(tipoId, numero, palet);
@@ -196,11 +196,11 @@ public class ConexionMagaprod {
         exigirCaja();
         String limpio = codigo == null ? "" : codigo.trim();
         if (limpio.isEmpty()) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Falta el código del artículo");
+            throw new ErrorMagaprod(Motivo.DATOS, "Falta el codi de l'article");
         }
         if (limpio.length() > MAX_CODIGO) {
-            throw new ErrorMagaprod(Motivo.DATOS, "El programa del ERP solo admite códigos de hasta "
-                    + MAX_CODIGO + " caracteres y «" + limpio + "» tiene " + limpio.length());
+            throw new ErrorMagaprod(Motivo.DATOS, "El programa de l'ERP només admet codis de fins a "
+                    + MAX_CODIGO + " caràcters i «" + limpio + "» en té " + limpio.length());
         }
         return conRecuperacion(() -> {
             asegurarEntrega();
@@ -211,9 +211,9 @@ public class ConexionMagaprod {
             }
             enviar(campos);
             if (pagina.es(PaginaMagaprod.ENTREGA)) {
-                throw rechazo("El ERP no ha reconocido el artículo «" + limpio + "»");
+                throw rechazo("L'ERP no ha reconegut l'article «" + limpio + "»");
             }
-            exigir(PaginaMagaprod.ENTRADA_ARTICULO, "consultar el artículo");
+            exigir(PaginaMagaprod.ENTRADA_ARTICULO, "consultar l'article");
             return pagina.articuloConsultado();
         });
     }
@@ -227,7 +227,7 @@ public class ConexionMagaprod {
     public synchronized List<LineaEntregada> confirmarCantidad(BigDecimal cantidad) {
         exigirCaja();
         if (pagina == null || !pagina.es(PaginaMagaprod.ENTRADA_ARTICULO)) {
-            throw new ErrorMagaprod(Motivo.DATOS, "No hay ningún artículo consultado: vuelve a teclear el código");
+            throw new ErrorMagaprod(Motivo.DATOS, "No hi ha cap article consultat: torna a teclejar el codi");
         }
         String texto = cantidadParaErp(cantidad);
         List<Campo> campos = new ArrayList<>();
@@ -239,20 +239,20 @@ public class ConexionMagaprod {
             seguir(transporte.post(accion, campos), accion);
         } catch (IOException e) {
             pagina = null;
-            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "Se ha cortado la conexión al grabar la línea y no "
-                    + "se sabe si el ERP la ha guardado. Mira «En cajas» antes de volver a añadirla.", e);
+            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "S'ha tallat la connexió en gravar la línia i no "
+                    + "se sap si l'ERP l'ha desada. Mira «En caixes» abans de tornar-la a afegir.", e);
         }
         if (pagina.es(PaginaMagaprod.ENTRADA_ARTICULO)) {
-            throw rechazo("El ERP no ha aceptado la cantidad " + texto);
+            throw rechazo("L'ERP no ha acceptat la quantitat " + texto);
         }
         if (pagina.es(PaginaMagaprod.LOGIN) || pagina.formulario() == null) {
             pagina = null;
-            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "La sesión del ERP había caducado al grabar la "
-                    + "línea: lo normal es que no se haya guardado, pero mira «En cajas» antes de volver a añadirla.");
+            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "La sessió de l'ERP havia caducat en gravar la "
+                    + "línia: el normal és que no s'hagi desat, però mira «En caixes» abans de tornar-la a afegir.");
         }
         if (!pagina.es(PaginaMagaprod.ENTREGA)) {
-            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "El ERP ha contestado una página inesperada al grabar "
-                    + "la línea. Mira «En cajas» antes de volver a añadirla.");
+            throw new ErrorMagaprod(Motivo.RESPUESTA_INCIERTA, "L'ERP ha contestat una pàgina inesperada en gravar "
+                    + "la línia. Mira «En caixes» abans de tornar-la a afegir.");
         }
         return pagina.lineas();
     }
@@ -276,7 +276,7 @@ public class ConexionMagaprod {
         return conRecuperacion(() -> {
             asegurarEntrega();
             enviar(camposEntrega("btConsultaTots", "Tots"));
-            exigir(PaginaMagaprod.CONSULTA_ARTICULOS, "consultar el material de la expedición");
+            exigir(PaginaMagaprod.CONSULTA_ARTICULOS, "consultar el material de l'expedició");
             List<MaterialExpedicion> material = pagina.material();
             tornar();
             return material;
@@ -289,7 +289,7 @@ public class ConexionMagaprod {
         return conRecuperacion(() -> {
             asegurarEntrega();
             enviar(camposEntrega("btConsultaCaixes", "Caixes"));
-            exigir(PaginaMagaprod.CONSULTA_ENTREGADAS, "consultar las cajas");
+            exigir(PaginaMagaprod.CONSULTA_ENTREGADAS, "consultar les caixes");
             List<LineaEntregada> lineas = pagina.lineas();
             tornar();
             return lineas;
@@ -301,15 +301,15 @@ public class ConexionMagaprod {
     /** {@code 12.000} → {@code 12}, {@code 0.5820} → {@code 0,582}: como se teclea en el programa. */
     static String cantidadParaErp(BigDecimal cantidad) {
         if (cantidad == null || cantidad.signum() <= 0) {
-            throw new ErrorMagaprod(Motivo.DATOS, "La cantidad tiene que ser mayor que 0");
+            throw new ErrorMagaprod(Motivo.DATOS, "La quantitat ha de ser més gran que 0");
         }
         if (cantidad.scale() > 3 && cantidad.setScale(3, RoundingMode.DOWN).compareTo(cantidad) != 0) {
-            throw new ErrorMagaprod(Motivo.DATOS, "La cantidad admite como mucho tres decimales");
+            throw new ErrorMagaprod(Motivo.DATOS, "La quantitat admet com a màxim tres decimals");
         }
         String texto = cantidad.stripTrailingZeros().toPlainString().replace('.', ',');
         if (texto.length() > MAX_CANTIDAD) {
-            throw new ErrorMagaprod(Motivo.DATOS, "El programa del ERP solo admite cantidades de hasta "
-                    + MAX_CANTIDAD + " caracteres («" + texto + "»)");
+            throw new ErrorMagaprod(Motivo.DATOS, "El programa de l'ERP només admet quantitats de fins a "
+                    + MAX_CANTIDAD + " caràcters («" + texto + "»)");
         }
         return texto;
     }
@@ -326,7 +326,7 @@ public class ConexionMagaprod {
                 obtener(base);
             }
         }
-        exigir(PaginaMagaprod.LOGIN, "abrir la pantalla de entrada");
+        exigir(PaginaMagaprod.LOGIN, "obrir la pantalla d'entrada");
         List<Campo> campos = new ArrayList<>();
         campos.add(new Campo("txUser", usuario));
         campos.add(new Campo("txPassword", password));
@@ -335,8 +335,8 @@ public class ConexionMagaprod {
         if (pagina.es(PaginaMagaprod.LOGIN)) {
             List<String> mensajes = pagina.mensajes();
             throw new ErrorMagaprod(Motivo.DATOS, mensajes.isEmpty()
-                    ? "El ERP no ha aceptado el usuario o la contraseña"
-                    : "El ERP no deja entrar: " + String.join(" · ", mensajes));
+                    ? "L'ERP no ha acceptat l'usuari o la contrasenya"
+                    : "L'ERP no deixa entrar: " + String.join(" · ", mensajes));
         }
     }
 
@@ -350,9 +350,9 @@ public class ConexionMagaprod {
         if (pagina == null || !pagina.es(PaginaMagaprod.MENU)) {
             obtener(URI.create(base + "?wicket:bookmarkablePage=:inducontrol.magaprod.wicket.Menu"));
         }
-        exigir(PaginaMagaprod.MENU, "volver al menú del programa");
+        exigir(PaginaMagaprod.MENU, "tornar al menú del programa");
         enviar(List.of(new Campo("btEntregaExp", "Entrega Expedicio")));
-        exigir(PaginaMagaprod.ENTREGA, "abrir la entrega de expediciones");
+        exigir(PaginaMagaprod.ENTREGA, "obrir l'entrega d'expedicions");
     }
 
     /**
@@ -370,7 +370,7 @@ public class ConexionMagaprod {
             aceptarCaja(caja.tipoId(), caja.numero(), caja.palet());
         }
         if (pagina == null || !pagina.es(PaginaMagaprod.ENTREGA)) {
-            throw new ErrorMagaprod(Motivo.SESION, "El programa del ERP no está en la pantalla de entrega");
+            throw new ErrorMagaprod(Motivo.SESION, "El programa de l'ERP no és a la pantalla d'entrega");
         }
     }
 
@@ -378,9 +378,9 @@ public class ConexionMagaprod {
         enviar(List.of(new Campo("cbTipusCaixa", tipoId), new Campo("txtNumCaixa", Integer.toString(numero)),
                 new Campo("txtNumPalet", Integer.toString(palet)), new Campo("Acceptar", "Acceptar")));
         if (pagina.es(PaginaMagaprod.CAJAS)) {
-            throw rechazo("El ERP no ha aceptado la caja " + numero);
+            throw rechazo("L'ERP no ha acceptat la caixa " + numero);
         }
-        exigir(PaginaMagaprod.ENTREGA, "abrir la caja");
+        exigir(PaginaMagaprod.ENTREGA, "obrir la caixa");
     }
 
     /**
@@ -399,14 +399,14 @@ public class ConexionMagaprod {
 
     private void tornar() {
         var tornar = pagina.enlace("linkTornar")
-                .orElseThrow(() -> new ErrorMagaprod(Motivo.SESION, "La página del ERP no tiene «Tornar»"));
+                .orElseThrow(() -> new ErrorMagaprod(Motivo.SESION, "La pàgina de l'ERP no té «Tornar»"));
         obtener(tornar);
     }
 
     /** Envía el formulario de la página actual con su campo oculto delante. */
     private void enviar(List<Campo> campos) {
         if (pagina == null || pagina.formulario() == null) {
-            throw new ErrorMagaprod(Motivo.SESION, "No hay ninguna página del ERP abierta");
+            throw new ErrorMagaprod(Motivo.SESION, "No hi ha cap pàgina de l'ERP oberta");
         }
         List<Campo> todos = new ArrayList<>();
         pagina.campoOculto().ifPresent(n -> todos.add(new Campo(n, "")));
@@ -434,22 +434,22 @@ public class ConexionMagaprod {
         URI url = desde;
         for (int i = 0; respuesta.esRedireccion(); i++) {
             if (i >= MAX_REDIRECCIONES) {
-                throw new ErrorMagaprod(Motivo.SESION, "El ERP redirige sin parar");
+                throw new ErrorMagaprod(Motivo.SESION, "L'ERP redirigeix sense parar");
             }
             url = PaginaMagaprod.resolver(url, respuesta.location().replace(" ", "%20"));
             respuesta = transporte.get(url);
         }
         if (respuesta.estado() >= 400) {
             pagina = null;
-            throw new ErrorMagaprod(Motivo.SESION, "El ERP ha contestado un error " + respuesta.estado());
+            throw new ErrorMagaprod(Motivo.SESION, "L'ERP ha contestat un error " + respuesta.estado());
         }
         pagina = PaginaMagaprod.leer(respuesta.cuerpo(), url);
     }
 
     private void exigir(String formulario, String accion) {
         if (pagina == null || !pagina.es(formulario)) {
-            String en = pagina == null ? "ninguna" : String.valueOf(pagina.formulario());
-            throw new ErrorMagaprod(Motivo.SESION, "No se ha podido " + accion + " en el ERP (página: " + en + ")");
+            String en = pagina == null ? "cap" : String.valueOf(pagina.formulario());
+            throw new ErrorMagaprod(Motivo.SESION, "No s'ha pogut " + accion + " a l'ERP (pàgina: " + en + ")");
         }
     }
 
@@ -460,27 +460,27 @@ public class ConexionMagaprod {
     }
 
     private static ErrorMagaprod sinConexion(IOException e) {
-        return new ErrorMagaprod(Motivo.SIN_CONEXION, "No se llega al programa del ERP: "
+        return new ErrorMagaprod(Motivo.SIN_CONEXION, "No s'arriba al programa de l'ERP: "
                 + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
     }
 
     private void exigirSesion() {
         if (usuario == null) {
-            throw new ErrorMagaprod(Motivo.SESION, "No has entrado en el ERP");
+            throw new ErrorMagaprod(Motivo.SESION, "No has entrat a l'ERP");
         }
     }
 
     private void exigirExpedicion() {
         exigirSesion();
         if (expedicion == null) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Primero abre una expedición");
+            throw new ErrorMagaprod(Motivo.DATOS, "Primer obre una expedició");
         }
     }
 
     private void exigirCaja() {
         exigirExpedicion();
         if (caja == null) {
-            throw new ErrorMagaprod(Motivo.DATOS, "Primero abre una caja");
+            throw new ErrorMagaprod(Motivo.DATOS, "Primer obre una caixa");
         }
     }
 
@@ -510,7 +510,7 @@ public class ConexionMagaprod {
         }
         irAEntrega();
         enviar(camposEntrega("btIniciExpedicio", "I.Exp."));
-        exigir(PaginaMagaprod.SELECCION_EXPEDICION, "abrir la selección de expedición");
+        exigir(PaginaMagaprod.SELECCION_EXPEDICION, "obrir la selecció d'expedició");
         enviar(List.of(new Campo("txExpedicio", Integer.toString(exp)), new Campo("Acceptar", "Acceptar")));
         if (abierta == null) {
             return;
@@ -518,7 +518,7 @@ public class ConexionMagaprod {
         if (pagina.es(PaginaMagaprod.ENTREGA)) {
             enviar(camposEntrega("btIniciCaixa", "I.Cai."));
         }
-        exigir(PaginaMagaprod.CAJAS, "reabrir la caja");
+        exigir(PaginaMagaprod.CAJAS, "reobrir la caixa");
         aceptarCaja(abierta.tipoId(), abierta.numero(), abierta.palet());
     }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -35,6 +37,7 @@ import com.puntotres.packinglist.propuestas.Propuestas;
 import com.puntotres.packinglist.propuestas.modelos.QuienEs;
 import com.puntotres.packinglist.propuestas.modelos.TipoModeloNuevo;
 import com.puntotres.packinglist.propuestas.persistence.CanalEntrada;
+import com.puntotres.packinglist.propuestas.persistence.DocumentoEntrada;
 import com.puntotres.packinglist.propuestas.persistence.EntradaPropuestaRepository;
 import com.puntotres.packinglist.propuestas.persistence.EstadoPropuesta;
 import com.puntotres.packinglist.propuestas.persistence.PropuestaIa;
@@ -137,7 +140,7 @@ class ServidorMcpTest {
         herramientas.forEach(herramienta -> nombres.add(herramienta.path("name").asText()));
 
         assertTrue(nombres.containsAll(List.of("buscar_modelos", "buscar_pieles", "proponer_ficha_piel",
-                "proponer_prototipo", "proponer_modelo_nuevo", "proponer_orden_taller", "ver_propuesta",
+                "proponer_prototipo", "proponer_modelo_nuevo", "proponer_orden_taller", "subir_documentos", "ver_propuesta",
                 "aceptar_propuesta", "descartar_propuesta")), nombres.toString());
         for (JsonNode herramienta : herramientas) {
             assertEquals("object", herramienta.path("inputSchema").path("type").asText(), herramienta.toString());
@@ -215,6 +218,61 @@ class ServidorMcpTest {
         JsonNode descartada = herramienta(token, "descartar_propuesta", mapper.createObjectNode()
                 .put("id", propuesta.path("id").asLong()).put("motivo", "cliente mal leído"));
         assertTrue(descartada.path("descartada").asBoolean());
+    }
+
+    @Test
+    void laFichaYLasFotosSeSubenAparteConLaDireccionQueDaProponer() throws Exception {
+        Usuario marta = usuarioDePrueba(usuarios, Rol.DESPACHO);
+        String token = tokens.crear(marta.getId(), "PC de PMC1").token();
+        JsonNode propuesta = herramienta(token, "proponer_modelo_nuevo", elemento("AMI", "PMC1-FICHA"));
+        Long id = propuesta.path("id").asLong();
+        String url = propuesta.path("documentos").path("url").asText();
+        assertTrue(url.contains("/mcp/subida/"), propuesta.toString());
+        assertTrue(propuesta.path("documentos").path("comando").asText().startsWith("curl "), propuesta.toString());
+        String ruta = url.substring(url.indexOf("/mcp/subida/"));
+
+        // curl manda application/octet-stream cuando no reconoce la extensión: el tipo sale entonces del nombre.
+        mvc.perform(multipart(ruta)
+                        .file(new MockMultipartFile("fichero", "ficha PMC1.pdf", "application/octet-stream",
+                                "%PDF-1.4 inventado".getBytes()))
+                        .file(new MockMultipartFile("fichero", "foto PMC1.jpg", "application/octet-stream",
+                                new byte[] {1, 2, 3})))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subidos.length()").value(2));
+
+        List<DocumentoEntrada> suyos = propuestas.documentosDe(id);
+        assertEquals(List.of("ficha PMC1.pdf", "foto PMC1.jpg"), suyos.stream().map(DocumentoEntrada::getNombre)
+                .toList(), "quedan como documentos de la propuesta: se ven en el detalle y entre las candidatas");
+        assertEquals(List.of("application/pdf", "image/jpeg"), suyos.stream().map(DocumentoEntrada::getMime).toList());
+
+        mvc.perform(multipart("/mcp/subida/codigo-inventado")
+                        .file(new MockMultipartFile("fichero", "x.pdf", "application/pdf", new byte[] {1})))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("subir_documentos")));
+
+        herramienta(token, "descartar_propuesta", mapper.createObjectNode().put("id", id));
+        mvc.perform(multipart(ruta).file(new MockMultipartFile("fichero", "tarde.pdf", "application/pdf",
+                        new byte[] {1})))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("resuelta")));
+        assertEquals(2, propuestas.documentosDe(id).size(), "a una resuelta ya no se le sube nada");
+    }
+
+    @Test
+    void subirDocumentosDaOtraDireccionSoloParaLoPropioYPendiente() throws Exception {
+        Usuario marta = usuarioDePrueba(usuarios, Rol.DESPACHO);
+        Usuario admin = usuarioDePrueba(usuarios, Rol.ADMIN);
+        String token = tokens.crear(marta.getId(), "PC de PMC1").token();
+        Long suya = herramienta(token, "proponer_modelo_nuevo", elemento("AMI", "PMC1-OTRA-DIR")).path("id").asLong();
+        Long deOtro = propuestas.proponer(TipoModeloNuevo.CLAVE, elemento("AMI", "PMC1-DIR-OTRO"), QuienEs.de(admin),
+                "PMC1 de otro");
+
+        JsonNode otra = herramienta(token, "subir_documentos", mapper.createObjectNode().put("id", suya));
+        JsonNode ajena = llamar(token, "tools/call", mapper.createObjectNode().put("name", "subir_documentos")
+                .set("arguments", mapper.createObjectNode().put("id", deOtro)));
+
+        assertTrue(otra.path("url").asText().contains("/mcp/subida/"), otra.toString());
+        assertTrue(ajena.path("result").path("isError").asBoolean(), ajena.toString());
     }
 
     // --- Hallazgos de la revisión final ---

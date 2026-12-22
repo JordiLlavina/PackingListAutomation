@@ -38,6 +38,19 @@
         <span th:text="${titulo}">título de la sección</span>
     </div>
 </header>
+<!-- La misma cabecera en catalán, para las pantallas de expediciones, que van
+     enteras en catalán (ver .claude/rules/expediciones.md). Otro fragmento y no
+     un parámetro de `cabecera` por lo mismo que `cabeceraMenu`: Thymeleaf exige
+     todos los parámetros declarados. -->
+<header class="cabecera" th:fragment="cabeceraCatala(titulo)">
+    <div class="titulo">
+        <a th:href="@{/menu}" class="enlace-menu" title="Torna al menú"
+           aria-label="Torna al menú">
+            <img class="marca" th:src="@{/icono-web-180.png}" alt="" aria-hidden="true">
+        </a>
+        <span th:text="${titulo}">títol de la secció</span>
+    </div>
+</header>
 <!-- La cabecera del menú: la de siempre más el interruptor de estilo arriba a la
      derecha. Es otro fragmento y no un parámetro de `cabecera` porque Thymeleaf
      exige pasar todos los parámetros declarados y habría que tocar las quince

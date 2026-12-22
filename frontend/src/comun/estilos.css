@@ -760,14 +760,26 @@ a.boton { text-decoration: none; color: var(--fg); }
 .propuesta-detalle h3 { font-size: 1.05em; margin-bottom: 8px; }
 .bloque-propuesta { display: grid; gap: 10px; }
 .bloque-propuesta h3 { margin-bottom: 0; }
-/* Lo de encima del formulario, a su mismo ancho: una fila de documento de lado a lado del panel no se lee mejor. */
-.bloque-propuesta, .avisos-propuesta, .plegado, .propuesta-detalle > .estado-cerrada, .propuesta-detalle > .error { max-width: 640px; }
+/* Las dos áreas del detalle (ver Propuesta.tsx): arriba «Lo que llegó», en horizontal sobre gris; debajo «Lo que se propone», a todo el ancho. */
+.propuesta-detalle { display: grid; gap: 22px; }
+.llegado { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px 28px; align-items: start; padding: 16px 18px; background: var(--bg); border-radius: 14px; }
+.llegado-texto { display: grid; gap: 12px; min-width: 0; }
+.llegado .ficha.cabecera-modificacion { background: none; }
+.documentos-llegados .miniaturas { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.documentos-llegados .ayuda { margin: 0; }
+@media (max-width: 900px) { .llegado { grid-template-columns: 1fr; } }
+.propuesto { display: grid; gap: 14px; min-width: 0; }
+.propuesto > h3 { margin: 0; font-size: 1.15em; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+/* Con una propuesta abierta, a cualquier ancho, solo su detalle y a toda la pantalla. */
+.paneles-propuestas.con-detalle { grid-template-columns: 1fr; }
+.paneles-propuestas.con-detalle > .panel-lista { display: none; }
+.paneles-propuestas.con-detalle .volver-lista { display: block; justify-self: start; margin-bottom: 8px; }
 .propuesta-detalle .miniaturas figcaption, .propuesta .candidatas .meta { color: var(--muted); font-size: .85em; overflow-wrap: anywhere; }
 .avisos-propuesta { display: grid; gap: 6px; }
 /* Aquí la caja de «Aceptada / Descartada» va sobre el panel blanco, no dentro del panel gris de acciones. */
-.propuesta-detalle > .estado-cerrada { background: var(--bg); }
+.propuesta-detalle .estado-cerrada { background: var(--surface); }
 .plegado > summary { cursor: pointer; font-weight: 700; }
-.plegado p { margin: 8px 0 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.plegado p { margin: 8px 0 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--surface); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
 
 /* Un aviso junto a su casilla: informativo en gris; el que pide revisar, destacado. «El documento dice…» es lo leído que no casó con nada. */
 .con-avisos { display: grid; gap: 4px; min-width: 0; }
@@ -776,7 +788,32 @@ a.boton { text-decoration: none; color: var(--fg); }
 .aviso-campo.leido { color: var(--fg); font-style: italic; }
 
 /* Los formularios de una propuesta: el ancho y los grupos de «Nueva orden». */
-.formulario.propuesta { max-width: 640px; }
+/* El de la orden al taller sigue a su ancho de siempre; el del modelo usa el ancho entero en rejilla. */
+.formulario.propuesta { max-width: 760px; }
+.formulario.propuesta-modelo { max-width: none; }
+.rejilla-propuesta { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 18px; align-items: start; }
+/* Un desplegable mide lo que su opción más larga: sin esto empuja la columna de al lado. */
+.rejilla-propuesta .campo { min-width: 0; }
+.rejilla-propuesta .campo select, .rejilla-propuesta .campo input { width: 100%; min-width: 0; box-sizing: border-box; }
+.etapa-propuesta .rotulo { font-weight: 700; }
+/* La etapa: tres botones y solo uno elegido. */
+.segmentado { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--line); border-radius: 14px; overflow: hidden; justify-self: start; }
+.segmentado button { font: inherit; font-weight: 700; min-height: 52px; min-width: 9em; padding: 0 20px; border: 0; border-right: 2px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.segmentado button:last-child { border-right: 0; }
+.segmentado button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+.segmentado button:focus-visible { outline: 3px solid var(--new); outline-offset: -3px; }
+.segmentado button[disabled] { cursor: not-allowed; opacity: .6; }
+.segmentado button[aria-checked="true"][disabled] { opacity: .85; }
+/* La temporada: el lápiz a /temporadas al lado del rótulo y lo de crear una debajo. */
+.etiqueta-con-accion { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lapiz { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 1.3em; border-radius: 6px; color: var(--accent); }
+.lapiz:hover { background: var(--bg); }
+.lapiz svg { width: 20px; height: 20px; }
+.nueva-temporada { display: flex; gap: 8px; }
+.nueva-temporada input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); min-height: 48px; padding: 0 14px; border: 2px solid var(--line); border-radius: 12px; }
+.boton.pequeno { min-height: 48px; border-radius: 12px; font-size: 1rem; padding: 0 16px; gap: 8px; }
+.boton.pequeno svg { width: 20px; height: 20px; }
+.crear-temporada { justify-self: stretch; border-color: var(--accent); color: var(--accent); text-align: left; }
 .propuesta fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
 .propuesta legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 .propuesta .buscador-modelos { display: grid; gap: 6px; }
@@ -787,7 +824,8 @@ a.boton { text-decoration: none; color: var(--fg); }
 .de-la-ficha { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; }
 .de-la-ficha .ayuda { margin: 0; font-size: .9em; }
 .de-la-ficha dl { margin: 0; display: grid; gap: 4px; }
-.de-la-ficha dl > div { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; }
+.de-la-ficha dl > div { display: grid; grid-template-columns: 8.5em 1fr; gap: 8px; }
+.llegado .de-la-ficha { background: var(--surface); }
 .de-la-ficha dt { font-weight: 700; }
 .de-la-ficha dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Las candidatas a foto se marcan tocando la imagen entera, no una casilla. */

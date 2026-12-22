@@ -5,8 +5,9 @@
 // que va en la dirección (/app/propuestas/7). Se aceptan aquí y no en la
 // pantalla del menú porque escriben a nombre de alguien, y el menú no tiene
 // login. La lista se vuelve a pedir tras aceptar o descartar y cuando cambia
-// el número de pendientes (ha llegado una por correo). Por debajo de 900 px
-// los paneles se apilan y, con una elegida, solo se ve su detalle.
+// el número de pendientes (ha llegado una por correo). Con una elegida, a
+// cualquier ancho, solo se ve su detalle, a toda la pantalla (lo que se
+// propone necesita el ancho entero), con «Volver a la lista».
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ErrorApi } from '../comun/api';
@@ -101,7 +102,7 @@ export default function Propuestas() {
   const abrir = (propuestaId: number) => navegar(`/propuestas/${propuestaId}`);
 
   return (
-    <div className={elegido !== null ? 'paneles con-detalle' : 'paneles'}>
+    <div className={elegido !== null ? 'paneles paneles-propuestas con-detalle' : 'paneles paneles-propuestas'}>
       <section className="panel-lista" aria-label="Propuestas de la IA">
         <div className="fila-titulo titulo-propuestas">
           <h2>Propuestas de la IA</h2>

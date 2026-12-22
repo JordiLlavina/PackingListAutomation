@@ -166,7 +166,7 @@ public class ServidorMcp {
      * y no es el del propio servidor, es una página de otro sitio intentando
      * hablar con el MCP desde el navegador de alguien de la red.
      */
-    private static boolean mismoOrigen(HttpServletRequest peticion) {
+    static boolean mismoOrigen(HttpServletRequest peticion) {
         String origen = peticion.getHeader(HttpHeaders.ORIGIN);
         if (origen == null || origen.isBlank()) {
             return true;

@@ -48,7 +48,7 @@ public class ExpedicionesController {
     @PostMapping("/expediciones/articulos")
     public String importar(@RequestParam("excel") MultipartFile excel, RedirectAttributes flash) {
         if (excel == null || excel.isEmpty()) {
-            flash.addFlashAttribute("error", "No se ha subido ningún excel");
+            flash.addFlashAttribute("error", "No s'ha pujat cap excel");
             return "redirect:/expediciones/articulos";
         }
         try (InputStream in = excel.getInputStream()) {
@@ -56,7 +56,7 @@ public class ExpedicionesController {
         } catch (IllegalArgumentException e) {
             flash.addFlashAttribute("error", e.getMessage());
         } catch (IOException | RuntimeException e) {
-            flash.addFlashAttribute("error", "No se ha podido leer el excel: "
+            flash.addFlashAttribute("error", "No s'ha pogut llegir l'excel: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
         }
         return "redirect:/expediciones/articulos";

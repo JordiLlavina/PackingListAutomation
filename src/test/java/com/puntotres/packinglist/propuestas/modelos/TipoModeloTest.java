@@ -109,27 +109,47 @@ class TipoModeloTest {
     }
 
     @Test
-    void unModeloQueYaExisteNoSeTocaSoloRecibeLaFicha() throws Exception {
+    void unModeloQueYaExisteAceptadoSinTocarNadaSoloRecibeLaFicha() throws Exception {
         Usuario marta = usuario("pm1-despacho", Rol.DESPACHO);
         Modelo original = modelos.darDeAlta(new Modelos.AltaManual("AMI", null, "PM1-EXISTE", null, "Original", null,
                 Etapa.PRODUCCION), actual(marta));
 
         Casado casado = modeloNuevo.casar(elemento("AMI", "pm1-existe", "", ""), SIN_INDICACION);
-        casado.datos().put("nombre", "Otro nombre");
 
         assertEquals(original.getId(), casado.datos().path("modeloId").asLong());
         assertTrue(casado.titulo().contains("ya existe"), casado.titulo());
         assertTrue(String.valueOf(modeloNuevo.modeloDeRevision(casado.datos()).get("existente"))
                 .contains("PM1-EXISTE"), "y la pantalla sabe cuál es, para decirlo");
+        assertEquals(Etapa.PRODUCCION.name(), casado.datos().path("etapa").asText(),
+                "el formulario parte de la etapa que tiene, no de la de partida del tipo (Muestras)");
+        assertEquals("Original", casado.datos().path("nombre").asText(), "y de su nombre, si la ficha no dice otro");
 
         String resultado = modeloNuevo.aceptar(casado.datos(), List.of(pdf("ficha nueva.pdf")), List.of(),
                 ContextoAceptar.de(QuienEs.de(marta)));
 
         assertEquals("modelo:" + original.getId(), resultado);
         ModeloFicha ficha = modelos.ficha(original.getId());
-        assertEquals("Original", ficha.modelo().nombre(), "el nombre que tenía no se pisa");
+        assertEquals("Original", ficha.modelo().nombre(), "sin tocar nada, el nombre que tenía no cambia");
         assertEquals(Etapa.PRODUCCION, ficha.modelo().etapa(), "ni su etapa");
         assertEquals(1, ficha.documentos().size());
+    }
+
+    @Test
+    void loQueSeCambiaDeUnModeloQueYaExisteSeGuardaAlAceptar() throws Exception {
+        Usuario marta = usuario("pm1-despacho", Rol.DESPACHO);
+        Modelo original = modelos.darDeAlta(new Modelos.AltaManual("AMI", null, "PM1-EXISTE2", null, "Original", null,
+                Etapa.PROTOTIPO), actual(marta));
+        ObjectNode datos = modeloNuevo.casar(elemento("AMI", "PM1-EXISTE2", "", ""), SIN_INDICACION).datos();
+        datos.put("nombre", "Otro nombre");
+        datos.put("etapa", Etapa.SMS.name());
+        datos.put("tipoArticulo", "CINTURON");
+
+        modeloNuevo.aceptar(datos, List.of(), List.of(), ContextoAceptar.de(QuienEs.de(marta)));
+
+        ModeloFicha ficha = modelos.ficha(original.getId());
+        assertEquals("Otro nombre", ficha.modelo().nombre(), "todos los campos se editan, también de uno que existe");
+        assertEquals(Etapa.SMS, ficha.modelo().etapa());
+        assertEquals("CINTURON", ficha.modelo().tipo().name());
     }
 
     @Test
@@ -150,15 +170,29 @@ class TipoModeloTest {
     }
 
     @Test
-    void sinUnUsuarioDeDespachoNoSeAcepta() throws Exception {
+    void conUnUsuarioDelTallerNoSeAcepta() throws Exception {
         Usuario taller = usuario("pm1-taller", Rol.TALLER);
         ObjectNode datos = modeloNuevo.casar(elemento("AMI", "PM1-SIN-USUARIO", "", ""), SIN_INDICACION).datos();
 
-        assertThrows(IllegalArgumentException.class, () -> modeloNuevo.aceptar(datos, List.of(), List.of()),
-                "desde la pantalla del menú, que no sabe quién es");
         assertThrows(IllegalArgumentException.class, () -> modeloNuevo.aceptar(datos, List.of(), List.of(),
-                ContextoAceptar.de(QuienEs.de(taller))), "ni con un usuario del taller");
+                ContextoAceptar.de(QuienEs.de(taller))), "un usuario del taller no da de alta modelos");
         assertTrue(modeloNuevo.refrescar(datos).path("modeloId").isNull(), "no se ha creado nada");
+    }
+
+    @Test
+    void desdeLaPantallaDelMenuSeAceptaSinUsuario() throws Exception {
+        assertTrue(modeloNuevo.aceptaSinUsuario() && prototipo.aceptaSinUsuario(),
+                "decisión del usuario: se revisan sobre todo en /propuestas, que no tiene login");
+        ObjectNode datos = modeloNuevo.casar(elemento("AMI", "PM1-MENU", "", ""), SIN_INDICACION).datos();
+        datos.put("etapa", Etapa.PRODUCCION.name());
+
+        String resultado = modeloNuevo.aceptar(datos, List.of(pdf("ficha.pdf")), List.of(),
+                ContextoAceptar.SIN_USUARIO);
+
+        var ficha = modelos.ficha(Long.valueOf(resultado.substring("modelo:".length())));
+        assertEquals("PM1-MENU", ficha.modelo().codigo());
+        assertEquals(Etapa.PRODUCCION, ficha.modelo().etapa(), "la etapa de los tres botones");
+        assertEquals(1, ficha.documentos().size(), "con su ficha técnica");
     }
 
     @Test

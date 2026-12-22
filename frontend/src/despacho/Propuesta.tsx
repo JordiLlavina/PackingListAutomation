@@ -1,8 +1,12 @@
-// El detalle de una propuesta de la IA, en el panel de la derecha: qué es y de
-// dónde vino, los avisos que no son de ninguna casilla, los documentos de la
-// entrada (se abren en otra pestaña: el servidor prohíbe enmarcarlos), lo que
-// decía el correo y lo que escribió quien lo mandó, plegados, y el formulario
-// de su tipo con «Aceptar» y «Descartar».
+// El detalle de una propuesta de la IA, a todo el ancho, en dos áreas una
+// debajo de otra (petición del usuario, diciembre de 2026):
+//  - arriba, «Lo que llegó», en horizontal: qué es y de dónde vino, los avisos
+//    que no son de ninguna casilla, lo que dice la ficha (piel, color y el
+//    resumen de por qué llega), lo que escribió quien lo mandó y lo que decía
+//    el correo, plegados; y a la derecha los documentos (se abren en otra
+//    pestaña: el servidor prohíbe enmarcarlos);
+//  - debajo, «Lo que se propone», el formulario de su tipo con «Aceptar» y
+//    «Descartar», que ocupa todo el ancho de la pantalla.
 //
 // Aceptar es lo único que escribe (crea el modelo o manda la orden al taller,
 // a nombre de quien ha entrado). Si el servidor contesta que lo que había ha
@@ -17,7 +21,9 @@ import { ErrorApi } from '../comun/api';
 import { Icono } from '../comun/iconos';
 import { tamanoTexto } from '../comun/modelos';
 import {
+  CAMPOS_MODELO,
   aceptarPropuesta,
+  avisosDeCampo,
   avisosGenerales,
   camposConSitio,
   descartarPropuesta,
@@ -56,12 +62,19 @@ function EnlaceCreado({ enlace }: { enlace: string }) {
 }
 
 /** Los documentos de la entrada: las imágenes en miniatura y lo demás en una lista; todo se abre en otra pestaña. */
-function Documentos({ documentos }: { documentos: DocumentoEntrada[] }) {
+function Documentos({ documentos, canal }: { documentos: DocumentoEntrada[]; canal: Item['canal'] }) {
   const imagenes = documentos.filter((d) => esImagen(d.mime));
   const otros = documentos.filter((d) => !esImagen(d.mime));
   return (
-    <section className="bloque-propuesta" aria-label="Documentos">
+    <section className="bloque-propuesta documentos-llegados" aria-label="Documentos">
       <h3>Documentos</h3>
+      {documentos.length === 0 && (
+        <p className="ayuda">
+          {canal === 'CLAUDE'
+            ? 'Claude no ha subido la ficha técnica ni fotos. Pídele en la conversación que las suba (herramienta subir_documentos) y vuelve a abrir la propuesta.'
+            : 'No llegó ningún documento.'}
+        </p>
+      )}
       {otros.length > 0 && (
         <div className="docs">
           {otros.map((d) => (
@@ -98,6 +111,35 @@ function Documentos({ documentos }: { documentos: DocumentoEntrada[] }) {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Lo que la ficha dice y el modelo no guarda: la piel, el color y el resumen de por qué llega el documento. */
+function DeLaFicha({ detalle }: { detalle: DetalleModelo }) {
+  const { datos } = detalle;
+  const filas: [string, string | null][] = [
+    ['Por qué llega', datos.comentarios],
+    ['Piel', datos.piel],
+    ['Color', datos.color],
+  ];
+  const avisos = avisosDeCampo(detalle.avisos ?? [], ...CAMPOS_MODELO.deLaFicha);
+  if (!filas.some(([, valor]) => valor?.trim()) && avisos.length === 0) return null;
+  return (
+    <section className="de-la-ficha" aria-label="Lo que dice la ficha">
+      <dl>
+        {filas.map(
+          ([rotulo, valor]) =>
+            valor?.trim() && (
+              <div key={rotulo}>
+                <dt>{rotulo}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <AvisosCampo avisos={avisos} />
+      <p className="ayuda">Lo dice la ficha; no se guarda en el modelo.</p>
     </section>
   );
 }
@@ -229,76 +271,84 @@ export default function Propuesta({ id, onCambiado }: { id: number; onCambiado: 
 
   return (
     <div className="detalle propuesta-detalle">
-      <Cabecera p={p} />
+      <section className="llegado" aria-label="Lo que llegó">
+        <div className="llegado-texto">
+          <Cabecera p={p} />
 
-      {!pendiente && (
-        <div className="estado-cerrada">
-          <b>
-            {p.estado === 'ACEPTADA' && <Icono nombre="ok" />} {estadoPropuesta(p.estado).texto}
-          </b>
-          {(p.resueltaPor || p.resueltaEn) && (
-            <span className="meta">
-              {p.resueltaPor ? `por ${p.resueltaPor}` : ''}
-              {p.resueltaPor && p.resueltaEn ? ' · ' : ''}
-              {p.resueltaEn ? hace(p.resueltaEn) : ''}
-            </span>
+          {!pendiente && (
+            <div className="estado-cerrada">
+              <b>
+                {p.estado === 'ACEPTADA' && <Icono nombre="ok" />} {estadoPropuesta(p.estado).texto}
+              </b>
+              {(p.resueltaPor || p.resueltaEn) && (
+                <span className="meta">
+                  {p.resueltaPor ? `por ${p.resueltaPor}` : ''}
+                  {p.resueltaPor && p.resueltaEn ? ' · ' : ''}
+                  {p.resueltaEn ? hace(p.resueltaEn) : ''}
+                </span>
+              )}
+              {p.enlace && <EnlaceCreado enlace={p.enlace} />}
+            </div>
           )}
-          {p.enlace && <EnlaceCreado enlace={p.enlace} />}
+    
+          {generales.length > 0 && (
+            <div className="avisos-propuesta">
+              <AvisosCampo avisos={generales} />
+            </div>
+          )}
+    
+          {esTipoModelo(p.tipo) && <DeLaFicha detalle={detalle as DetalleModelo} />}
+    
+          {detalle.instruccion?.trim() && (
+            <details className="plegado">
+              <summary>Lo que escribió quien lo mandó</summary>
+              <p>{detalle.instruccion.trim()}</p>
+            </details>
+          )}
+          {detalle.texto?.trim() && (
+            <details className="plegado">
+              <summary>{p.canal === 'CORREO' ? 'Lo que decía el correo' : 'El texto que llegó'}</summary>
+              <p>{detalle.texto.trim()}</p>
+            </details>
+          )}
         </div>
-      )}
+        <Documentos documentos={documentos} canal={p.canal} />
+      </section>
 
-      {generales.length > 0 && (
-        <div className="avisos-propuesta">
-          <AvisosCampo avisos={generales} />
-        </div>
-      )}
-
-      {documentos.length > 0 && <Documentos documentos={documentos} />}
-
-      {detalle.instruccion?.trim() && (
-        <details className="plegado">
-          <summary>Lo que escribió quien lo mandó</summary>
-          <p>{detalle.instruccion.trim()}</p>
-        </details>
-      )}
-      {detalle.texto?.trim() && (
-        <details className="plegado">
-          <summary>{p.canal === 'CORREO' ? 'Lo que decía el correo' : 'El texto que llegó'}</summary>
-          <p>{detalle.texto.trim()}</p>
-        </details>
-      )}
-
-      {/* Con key por estado: al resolverse, el formulario se monta de nuevo con lo que quedó guardado, ya en solo lectura. */}
-      {esTipoModelo(p.tipo) ? (
-        <PropuestaModelo
-          key={p.estado}
-          detalle={detalle as DetalleModelo}
-          tipo={p.tipo}
-          soloLectura={!pendiente}
-          ocupado={ocupado}
-          onAceptar={(envio) => void aceptar(envio)}
-          onDescartar={abrirDescarte}
-        />
-      ) : esOrdenTaller(p.tipo) ? (
-        <PropuestaOrden
-          key={p.estado}
-          detalle={detalle as DetalleOrden}
-          soloLectura={!pendiente}
-          ocupado={ocupado}
-          onAceptar={(envio) => void aceptar(envio)}
-          onDescartar={abrirDescarte}
-        />
-      ) : (
-        <p className="aviso-fijo">
-          Las propuestas de tipo «{p.nombreTipo}» no se aceptan en esta pantalla. <a href={`/propuestas/${p.id}`}>Abrirla en la pantalla de propuestas del menú</a>
-        </p>
-      )}
-
-      {(errorAccion || error) && (
-        <p className="error" role="alert">
-          {errorAccion ?? error}
-        </p>
-      )}
+      <section className="propuesto" aria-label="Lo que se propone">
+        <h3>Lo que se propone</h3>
+        {/* Con key por estado: al resolverse, el formulario se monta de nuevo con lo que quedó guardado, ya en solo lectura. */}
+        {esTipoModelo(p.tipo) ? (
+          <PropuestaModelo
+            key={p.estado}
+            detalle={detalle as DetalleModelo}
+            tipo={p.tipo}
+            soloLectura={!pendiente}
+            ocupado={ocupado}
+            onAceptar={(envio) => void aceptar(envio)}
+            onDescartar={abrirDescarte}
+          />
+        ) : esOrdenTaller(p.tipo) ? (
+          <PropuestaOrden
+            key={p.estado}
+            detalle={detalle as DetalleOrden}
+            soloLectura={!pendiente}
+            ocupado={ocupado}
+            onAceptar={(envio) => void aceptar(envio)}
+            onDescartar={abrirDescarte}
+          />
+        ) : (
+          <p className="aviso-fijo">
+            Las propuestas de tipo «{p.nombreTipo}» no se aceptan en esta pantalla. <a href={`/propuestas/${p.id}`}>Abrirla en la pantalla de propuestas del menú</a>
+          </p>
+        )}
+  
+        {(errorAccion || error) && (
+          <p className="error" role="alert">
+            {errorAccion ?? error}
+          </p>
+        )}
+      </section>
 
       <dialog ref={dialogo} className="dialogo" aria-labelledby={`titulo-descartar-propuesta-${id}`}>
         <form onSubmit={(e) => void descartar(e)}>

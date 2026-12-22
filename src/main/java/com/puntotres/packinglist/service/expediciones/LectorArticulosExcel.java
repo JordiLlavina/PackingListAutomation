@@ -60,7 +60,7 @@ public final class LectorArticulosExcel {
                 }
             }
         }
-        throw new IllegalArgumentException("El excel no tiene ninguna hoja con las columnas CODI y DENOMINACIO");
+        throw new IllegalArgumentException("L'excel no té cap full amb les columnes CODI i DENOMINACIO");
     }
 
     private Lectura leerHoja(Sheet hoja, int filaCabecera, int colCodigo, int colDenominacion) {
@@ -77,8 +77,8 @@ public final class LectorArticulosExcel {
             Cell celda = fila.getCell(colCodigo);
             if (esFecha(celda)) {
                 fechas++;
-                avisar(avisos, "Fila " + (i + 1) + ": Excel convirtió el código en una fecha y no se puede "
-                        + "saber cuál era; se salta (denominación: " + texto(fila.getCell(colDenominacion)) + ")");
+                avisar(avisos, "Fila " + (i + 1) + ": l'Excel va convertir el codi en una data i no es pot "
+                        + "saber quin era; se salta (denominació: " + texto(fila.getCell(colDenominacion)) + ")");
                 continue;
             }
             String codigo = texto(celda);
@@ -87,7 +87,7 @@ public final class LectorArticulosExcel {
             }
             if (codigo.length() > MAX_CODIGO) {
                 otros++;
-                avisar(avisos, "Fila " + (i + 1) + ": el código «" + codigo + "» es demasiado largo; se salta");
+                avisar(avisos, "Fila " + (i + 1) + ": el codi «" + codigo + "» és massa llarg; se salta");
                 continue;
             }
             String denominacion = texto(fila.getCell(colDenominacion));

@@ -280,10 +280,14 @@ Solo se acepta el correo de un usuario **activo de despacho o admin** de la app 
 **Claude en un PC (MCP).** Una sesión de Claude Code de un PC de la oficina puede buscar modelos y pieles y **proponer** altas hablando con el programa; al confirmarlo tú en la conversación, la propuesta se acepta a tu nombre. El admin crea un token por persona y PC en `/app` → «Usuarios» → «Claude en un PC» (se enseña una sola vez) y en ese PC se ejecuta el comando que da la pantalla:
 
 ```bash
-claude mcp add --transport http puntotres http://<servidor>:8080/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http --scope user puntotres http://<servidor>:8080/mcp --header "Authorization: Bearer <token>"
 ```
 
-Solo funciona desde la red local, no gasta API (quien lee es la propia sesión de Claude) y no viajan ficheros: el PDF se añade después desde la ficha. Se apaga con `propuestas.mcp.activo: false`. **No se ha probado todavía con un Claude de verdad**: la primera conexión hay que mirarla.
+**`--scope user` es imprescindible**: sin él el servidor queda solo para la carpeta donde se ejecutó el comando y no aparece en los chats abiertos desde otra. `claude mcp list` debe dar `puntotres … √ Connected`. Si `claude` no se reconoce tras instalarlo en Windows, falta `%USERPROFILE%\.local\bin` en el PATH del usuario (y abrir una terminal nueva).
+
+Se usa desde **Claude Code** (terminal, VS Code o la pestaña «Code» de la app de escritorio). El chat normal de la app de escritorio y claude.ai **no**: conectan desde los servidores de Anthropic, que no llegan a la red local.
+
+Solo funciona desde la red local y no gasta API (quien lee es la propia sesión de Claude). Los ficheros no viajan por el MCP: `proponer_*` devuelve una dirección de subida con el comando `curl` para mandar la ficha técnica y las fotos desde el PC (`subir_documentos` da otra; caduca a las 2 horas). Se apaga con `propuestas.mcp.activo: false`. Probado con un Claude Code de verdad en diciembre de 2026: conexión y `buscar_modelos`; las herramientas que proponen y aceptan aún no se han estrenado con datos reales.
 
 **Añadir un modelo de IA** a los que se pueden elegir en `/propuestas/ajustes` es una entrada más en `propuestas.modelos` (id de la API, nombre y precio en dólares por millón de tokens de entrada y de salida) y reiniciar; antes de elegirlo conviene pasarlo por «Probar modelos» en esa misma pantalla, porque un modelo nuevo puede no aceptar la petición que hace el programa. Los precios de ese bloque son los de noviembre de 2026 y hay que actualizarlos cuando cambien: de ellos sale el coste que enseña la pantalla.
 

@@ -74,13 +74,16 @@ export type DatosModelo = {
   modeloId: number | null;
 };
 
+/** El modelo que ya existe, con lo que tiene ahora (las claves de su tipo y su etapa). */
+export type ModeloExistente = ModeloOpcion & { nombre?: string | null; tipoArticulo?: string | null; etapa?: string | null };
+
 export type OpcionesModelo = {
   clientes: ClienteOpcion[];
   temporadas: TemporadaOpcion[];
   tiposArticulo: Opcion[];
   etapas: Opcion[];
-  /** El modelo que ya existe con esa identidad: aceptar no lo toca, solo le añade la ficha y las fotos. */
-  existente: ModeloOpcion | null;
+  /** El modelo que ya existe con esa identidad: aceptar no da de alta otro; le añade la ficha y las fotos y le guarda nombre, tipo y etapa. */
+  existente: ModeloExistente | null;
   /** La referencia que se le asignará al aceptar, si el existente es un prototipo que aún no la tenía. */
   asignaReferencia?: string | null;
 };
@@ -159,6 +162,18 @@ export const descartarPropuesta = (id: number, motivo: string) =>
   api<void>(`/api/propuestas/${id}/descartar`, { method: 'POST', body: JSON.stringify({ motivo }) });
 
 export const buscarModelos = (texto: string) => api<ModeloOpcion[]>(`/api/propuestas/buscar-modelos?texto=${encodeURIComponent(texto)}`);
+
+/** Las temporadas guardadas de un cliente, como las da el alta de modelos. */
+export const temporadasDelCliente = (cliente: string) =>
+  api<{ id: number; temporada: string }[]>(`/api/temporadas?cliente=${encodeURIComponent(cliente)}`).then((ts) =>
+    (ts ?? []).map((t) => ({ id: t.id, cliente, temporada: t.temporada })),
+  );
+
+/** Una temporada nueva y vacía (sin excels: se adjuntan después en /temporadas, si hacen falta). */
+export const crearTemporada = (cliente: string, temporada: string) =>
+  api<{ id: number; temporada: string }>('/api/temporadas', { method: 'POST', body: JSON.stringify({ cliente, temporada }) }).then(
+    (t): TemporadaOpcion => ({ id: t.id, cliente, temporada: t.temporada }),
+  );
 
 /** Las candidatas a foto salen de la ruta del menú (mismo origen, fuera de /api): el servidor las saca de los documentos al pedirlas y las guarda media hora. */
 export const candidatasDe = (id: number) => api<Candidata[]>(`/propuestas/${id}/candidatas`);
@@ -270,6 +285,43 @@ export function faltaEnOrden(datos: Pick<DatosOrden, 'modeloId' | 'titulo'>): st
 export function temporadasDe(temporadas: TemporadaOpcion[], cliente: string): TemporadaOpcion[] {
   if (!cliente) return [];
   return temporadas.filter((t) => t.cliente === cliente);
+}
+
+/** Sin espacios y en mayúsculas: «fall 26» y «FALL26» son la misma temporada, como las casa el servidor. */
+function compacto(texto: string): string {
+  return texto.replace(/\s+/g, '').toUpperCase();
+}
+
+/**
+ * La temporada que dice el documento y que ese cliente todavía no tiene
+ * guardada, para ofrecer crearla; null si no dice ninguna, si no hay cliente
+ * o si ya existe (entonces se elige en el desplegable).
+ */
+export function temporadaPorCrear(temporadas: TemporadaOpcion[], cliente: string, leida: string | null | undefined): string | null {
+  const nombre = leida?.trim();
+  if (!cliente || !nombre) return null;
+  const buscada = compacto(nombre);
+  return temporadasDe(temporadas, cliente).some((t) => compacto(t.temporada) === buscada) ? null : nombre;
+}
+
+/** Las temporadas con las de un cliente sustituidas por las que acaban de llegar (las de los demás no cambian). */
+export function conTemporadasDe(temporadas: TemporadaOpcion[], cliente: string, delCliente: TemporadaOpcion[]): TemporadaOpcion[] {
+  return [...temporadas.filter((t) => t.cliente !== cliente), ...delCliente];
+}
+
+/** Las etapas que se eligen con los tres botones, en su orden de vida. */
+export const ETAPAS_DE_BOTON = ['PROTOTIPO', 'SMS', 'PRODUCCION'] as const;
+
+/**
+ * Los botones de la etapa: Prototipo, Muestras y Producción, con el texto que
+ * da el servidor. Si la etapa actual es otra (un modelo que ya existe y está
+ * inactivo), va también, al final: si no, no se vería cuál tiene.
+ */
+export function botonesEtapa(etapas: Opcion[], actual: string): Opcion[] {
+  const texto = (clave: string) => etapas.find((e) => e.clave === clave)?.texto ?? clave;
+  const botones: Opcion[] = ETAPAS_DE_BOTON.map((clave) => ({ clave, texto: texto(clave) }));
+  if (actual && !botones.some((b) => b.clave === actual)) botones.push({ clave: actual, texto: texto(actual) });
+  return botones;
 }
 
 /** Lo que se teclea de un prototipo o de un modelo nuevo; la temporada va como el valor de su desplegable. */
@@ -464,9 +516,13 @@ export function estadoToken(t: Pick<Token, 'revocado' | 'ultimoUso'>): 'activo' 
   return 'activo';
 }
 
-/** El comando que conecta Claude Code de un PC con esta app, listo para pegar en su terminal. */
+/**
+ * El comando que conecta Claude Code de un PC con esta app, listo para pegar en su terminal.
+ * Lleva `--scope user`: sin él el servidor queda solo para la carpeta donde se ejecuta y no
+ * aparece en los chats abiertos desde otra (pasó en la primera conexión real, 2026-12).
+ */
 export function comandoClaude(origen: string, token: string): string {
-  return `claude mcp add --transport http puntotres ${origen.replace(/\/+$/, '')}/mcp --header "Authorization: Bearer ${token}"`;
+  return `claude mcp add --transport http --scope user puntotres ${origen.replace(/\/+$/, '')}/mcp --header "Authorization: Bearer ${token}"`;
 }
 
 /** A quién se le puede dar un token: usuarios activos de despacho o admin (las propuestas se aceptan a su nombre). */
@@ -475,15 +531,16 @@ export function usuariosParaToken(usuarios: Usuario[]): Usuario[] {
 }
 
 /**
- * Qué casillas del formulario de un modelo se apagan. Con un modelo que ya
- * existe, nombre, tipo y etapa no se guardan (aceptar solo le añade la ficha y
- * las fotos) y se apagan para no prometer un cambio que no ocurre; pero la
- * **identidad** (cliente, temporada, referencia, nombre de prototipo) se sigue
- * pudiendo corregir: si la referencia leída dio con el modelo equivocado, con
- * todo apagado solo quedaba añadir la ficha al que no es, o descartar. Al
- * aceptar, el servidor vuelve a mirar si existe y, si ha cambiado, lo dice y
- * la pantalla recarga.
+ * Lo que pasa a poner el formulario cuando la identidad tecleada da con OTRO
+ * modelo que ya existe (tras corregir la referencia y recargar): su etapa,
+ * siempre, y su nombre y su tipo. Al aceptar se guardan, así que lo que hubiera
+ * del modelo anterior no puede quedarse puesto sin que se vea.
  */
-export function queSeApaga(existe: boolean, bloqueada: boolean): { identidad: boolean; loQueNoSeGuarda: boolean } {
-  return { identidad: bloqueada, loQueNoSeGuarda: bloqueada || existe };
+export function formularioConExistente(form: FormModelo, existente: ModeloExistente): FormModelo {
+  return {
+    ...form,
+    nombre: existente.nombre?.trim() || form.nombre,
+    tipoArticulo: existente.tipoArticulo || form.tipoArticulo,
+    etapa: existente.etapa || form.etapa,
+  };
 }

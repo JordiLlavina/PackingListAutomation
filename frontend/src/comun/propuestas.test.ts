@@ -34,7 +34,10 @@ import {
   type Item,
   type OpcionesOrden,
   type Token,
-  queSeApaga,
+  botonesEtapa,
+  conTemporadasDe,
+  formularioConExistente,
+  temporadaPorCrear,
 } from './propuestas';
 
 function item(cambios: Partial<Item> = {}): Item {
@@ -396,7 +399,7 @@ describe('tokens de Claude', () => {
 
   it('el comando para conectar Claude lleva el origen de esta app y el token', () => {
     expect(comandoClaude('http://192.168.1.20:8080', 'abc123')).toBe(
-      'claude mcp add --transport http puntotres http://192.168.1.20:8080/mcp --header "Authorization: Bearer abc123"',
+      'claude mcp add --transport http --scope user puntotres http://192.168.1.20:8080/mcp --header "Authorization: Bearer abc123"',
     );
     expect(comandoClaude('https://modelos.puntotres.com/', 'abc123')).toContain(' https://modelos.puntotres.com/mcp ');
   });
@@ -418,15 +421,67 @@ describe('tokens de Claude', () => {
   });
 });
 
-describe('queSeApaga (hallazgo de la revisión)', () => {
-  it('con un modelo que ya existe, la identidad se sigue pudiendo corregir', () => {
-    // Si la referencia leída (o tecleada) dio con el modelo equivocado, hay que poder cambiarla:
-    // con todo apagado solo quedaba añadir la ficha al modelo que no es, o descartar.
-    expect(queSeApaga(true, false)).toEqual({ identidad: false, loQueNoSeGuarda: true });
+describe('temporadaPorCrear', () => {
+  const temporadas = [
+    { id: 1, cliente: 'AMI', temporada: 'FALL 26' },
+    { id: 2, cliente: 'APC', temporada: 'SS27' },
+  ];
+  it('ofrece crear la que dice el documento si ese cliente no la tiene', () => {
+    expect(temporadaPorCrear(temporadas, 'AMI', ' SS27 ')).toBe('SS27');
   });
-  it('sin modelo existente no se apaga nada, y bloqueada se apaga todo', () => {
-    expect(queSeApaga(false, false)).toEqual({ identidad: false, loQueNoSeGuarda: false });
-    expect(queSeApaga(false, true)).toEqual({ identidad: true, loQueNoSeGuarda: true });
-    expect(queSeApaga(true, true)).toEqual({ identidad: true, loQueNoSeGuarda: true });
+  it('no la ofrece si ya existe, sin mirar mayúsculas ni espacios', () => {
+    expect(temporadaPorCrear(temporadas, 'AMI', 'fall26')).toBeNull();
+  });
+  it('sin cliente o sin temporada leída no hay nada que crear', () => {
+    expect(temporadaPorCrear(temporadas, '', 'SS27')).toBeNull();
+    expect(temporadaPorCrear(temporadas, 'AMI', '  ')).toBeNull();
+    expect(temporadaPorCrear(temporadas, 'AMI', null)).toBeNull();
+  });
+});
+
+describe('conTemporadasDe', () => {
+  it('sustituye solo las del cliente que se ha vuelto a pedir', () => {
+    const antes = [
+      { id: 1, cliente: 'AMI', temporada: 'FALL 26' },
+      { id: 2, cliente: 'APC', temporada: 'SS27' },
+    ];
+    const nuevas = [
+      { id: 1, cliente: 'AMI', temporada: 'FALL 26' },
+      { id: 3, cliente: 'AMI', temporada: 'SS27' },
+    ];
+    expect(conTemporadasDe(antes, 'AMI', nuevas).map((t) => t.id)).toEqual([2, 1, 3]);
+  });
+});
+
+describe('botonesEtapa', () => {
+  const etapas = [
+    { clave: 'PROTOTIPO', texto: 'Prototipo' },
+    { clave: 'SMS', texto: 'Muestras' },
+    { clave: 'PRODUCCION', texto: 'Producción' },
+    { clave: 'INACTIVO', texto: 'Inactivo' },
+  ];
+  it('son tres: prototipo, muestras y producción, en ese orden', () => {
+    expect(botonesEtapa(etapas, 'SMS').map((b) => b.texto)).toEqual(['Prototipo', 'Muestras', 'Producción']);
+  });
+  it('si la etapa actual es otra (un modelo inactivo), sale también para que se vea', () => {
+    expect(botonesEtapa(etapas, 'INACTIVO').map((b) => b.clave)).toEqual(['PROTOTIPO', 'SMS', 'PRODUCCION', 'INACTIVO']);
+  });
+  it('sin textos del servidor, la clave', () => {
+    expect(botonesEtapa([], '').map((b) => b.texto)).toEqual(['PROTOTIPO', 'SMS', 'PRODUCCION']);
+  });
+});
+
+describe('formularioConExistente', () => {
+  const form = { cliente: 'AMI', temporadaId: '', referencia: 'ULL770', nombrePrototipo: '', nombre: 'Leído', tipoArticulo: '', etapa: 'PROTOTIPO' };
+  it('pone la etapa, el nombre y el tipo del modelo que ya existe', () => {
+    expect(formularioConExistente(form, { id: 4, texto: 'x', nombre: 'Candy', tipoArticulo: 'BOLSO', etapa: 'PRODUCCION' })).toEqual({
+      ...form,
+      nombre: 'Candy',
+      tipoArticulo: 'BOLSO',
+      etapa: 'PRODUCCION',
+    });
+  });
+  it('lo que el existente no tiene no borra lo tecleado', () => {
+    expect(formularioConExistente(form, { id: 4, texto: 'x', nombre: null, tipoArticulo: null, etapa: null })).toEqual(form);
   });
 });

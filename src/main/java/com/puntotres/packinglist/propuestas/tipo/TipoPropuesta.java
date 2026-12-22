@@ -83,13 +83,25 @@ public interface TipoPropuesta {
     // --- Lo que solo necesitan algunos tipos: por defecto, nada ---
 
     /**
-     * Si aceptar exige saber quién acepta. Los tipos de la app de modelos
-     * escriben a nombre de alguien (quién dio de alta el modelo, quién mandó
-     * la orden), así que se aceptan en {@code /app}, con su sesión, y no en la
-     * pantalla del menú, que no tiene login.
+     * Si es un tipo de la app de modelos: sale en su pestaña «Propuestas» y
+     * escribe a nombre de quien acepta (quién dio de alta el modelo, quién
+     * mandó la orden) cuando se sabe. Si además se puede aceptar sin saberlo
+     * lo dice {@link #aceptaSinUsuario}.
      */
     default boolean exigeUsuario() {
         return false;
+    }
+
+    /**
+     * Si se puede aceptar sin saber quién acepta, que es lo que pasa en la
+     * pantalla del menú ({@code /propuestas}), sin login. Por defecto, todo lo
+     * que no {@link #exigeUsuario}; el prototipo y el modelo nuevo también
+     * (diciembre de 2026, decisión del usuario: se revisan sobre todo ahí),
+     * hasta que haya login de Microsoft y se apunte el de la sesión. La orden
+     * a Bachir no: se acepta en {@code /app}, con su nota de voz.
+     */
+    default boolean aceptaSinUsuario() {
+        return !exigeUsuario();
     }
 
     /**

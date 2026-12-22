@@ -440,12 +440,12 @@ class PropuestasControllerTest {
     // --- Los tipos de la app de modelos, vistos desde el menú ---
 
     @Test
-    void unTipoDeLaAppSeVeEnElMenuPeroSeAceptaEnLaApp() throws Exception {
+    void unModeloNuevoSeRevisaYSeAceptaEnElMenuSinUsuario() throws Exception {
         ObjectNode elemento = mapper.createObjectNode();
         elemento.putArray("documentos");
         elemento.put("cliente", "AMI").put("referencia", "PROPWEB-APP-1").put("nombrePrototipo", "")
-                .put("nombre", "Bolso del menú").put("temporada", "").put("tipoArticulo", "").put("piel", "Napa")
-                .put("color", "").put("comentarios", "");
+                .put("nombre", "Bolso del menú").put("temporada", "PROPWEB SS99").put("tipoArticulo", "")
+                .put("piel", "Napa").put("color", "").put("comentarios", "Modifs 02/12/26. Corps +30% plus grand.");
         elemento.putArray("avisos");
         Long id = servicio.proponer("MODELO_NUEVO", elemento,
                 new com.puntotres.packinglist.propuestas.tipo.QuienAcepta(null, "Marta"), "Propweb app");
@@ -453,18 +453,114 @@ class PropuestasControllerTest {
         String detalle = mvc.perform(get("/propuestas/" + id)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertTrue(detalle.contains("PROPWEB-APP-1") && detalle.contains("Bolso del menú") && detalle.contains("Napa"),
-                "lo leído se enseña, para saber de qué va sin salir de la bandeja");
-        assertTrue(detalle.contains("href=\"/app/propuestas/" + id + "\""), "con el enlace a donde se acepta");
-        assertTrue(detalle.contains("Desde Claude") && !detalle.contains("Fichero subido"),
-                "y dice de dónde vino: no es un fichero que alguien haya soltado");
-        assertFalse(detalle.contains("id=\"aceptarPropuesta\""), "aquí no hay botón de aceptar: no se sabe quién es");
+        assertTrue(detalle.contains("class=\"origen-propuesta\"") && detalle.contains("class=\"tarjeta propuesto\""),
+                "de dónde llegó, al lado del título, y lo que se propone debajo");
+        assertTrue(detalle.contains("data-campo=\"referencia\"") && detalle.contains("value=\"PROPWEB-APP-1\"")
+                && detalle.contains("data-campo=\"nombre\"") && detalle.contains("data-campo=\"tipoArticulo\"")
+                && detalle.contains("data-campo=\"cliente\"") && detalle.contains("data-campo=\"temporadaId\""),
+                "todos los campos del modelo se editan");
+        assertEquals(3, detalle.split("data-etapa", -1).length - 1, "la etapa son tres botones");
+        assertTrue(detalle.contains("data-leida=\"PROPWEB SS99\"") && detalle.contains("href=\"/temporadas\""),
+                "la temporada leída, para crearla si el cliente no la tiene, y el lápiz a las temporadas");
+        assertFalse(detalle.contains("Por qué llega") || detalle.contains("Corps +30% plus grand."),
+                "el porqué ya no se enseña (petición del usuario, diciembre de 2026)");
+        assertTrue(detalle.contains("Desde Claude (Marta)") && !detalle.contains("Fichero subido"),
+                "dice de dónde vino: no es un fichero que alguien haya soltado");
+        assertTrue(detalle.contains("Claude no ha subido la ficha técnica ni fotos")
+                && detalle.contains("id=\"subirDocumentos\""), "y que se pueden añadir aquí");
+        assertTrue(detalle.contains("id=\"aceptarPropuesta\"") && detalle.contains("Aceptar y crear el modelo"),
+                "se acepta aquí, sin usuario (decisión del usuario, hasta el login de Microsoft)");
+        assertFalse(detalle.contains("href=\"/app/propuestas/" + id + "\""), "ya no manda a la app");
 
+        mvc.perform(post("/propuestas/" + id + "/aceptar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"datos\": {\"etapa\": \"PRODUCCION\", \"nombre\": \"Bolso corregido\"}, \"fotos\": []}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enlace", containsString("/app/modelos/")));
+        PropuestaIa aceptada = propuestas.findById(id).orElseThrow();
+        assertEquals(EstadoPropuesta.ACEPTADA, aceptada.getEstado());
+        assertEquals(null, aceptada.getResueltaPor(), "sin usuario: el menú no tiene login");
+        assertTrue(aceptada.getDatos().contains("Bolso corregido") && aceptada.getDatos().contains("PRODUCCION"));
+    }
+
+    @Test
+    void aUnaPropuestaPendienteSeLeAnadenLaFichaYFotosSinPerderLoTecleado() throws Exception {
+        ObjectNode elemento = mapper.createObjectNode();
+        elemento.putArray("documentos");
+        elemento.put("cliente", "AMI").put("referencia", "PROPWEB-SUBIR-1").put("nombrePrototipo", "")
+                .put("nombre", "Bolso leído").put("temporada", "").put("tipoArticulo", "")
+                .put("piel", "").put("color", "").put("comentarios", "");
+        elemento.putArray("avisos");
+        Long id = servicio.proponer("MODELO_NUEVO", elemento,
+                new com.puntotres.packinglist.propuestas.tipo.QuienAcepta(null, "Marta"), "Propweb subir");
+
+        mvc.perform(multipart("/propuestas/" + id + "/documentos")
+                        .file(new MockMultipartFile("ficheros", "ficha subida.pdf", "application/octet-stream", pdf(1)))
+                        .param("datos", "{\"nombre\": \"Bolso tecleado\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guardados[0]").value("ficha subida.pdf"));
+
+        String detalle = mvc.perform(get("/propuestas/" + id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(detalle.contains("ficha subida.pdf") && detalle.contains("data-pdf="),
+                "el PDF sale en los documentos, para verlo en grande");
+        assertTrue(propuestas.findById(id).orElseThrow().getDatos().contains("Bolso tecleado"),
+                "lo tecleado antes de subir se ha guardado: la página se recarga");
+
+        mvc.perform(multipart("/propuestas/" + id + "/documentos"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Elige o suelta al menos un fichero."));
+
+        servicio.descartar(id, null);
+        mvc.perform(multipart("/propuestas/" + id + "/documentos")
+                        .file(new MockMultipartFile("ficheros", "tarde.pdf", "application/pdf", pdf(1))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(containsString("ya está resuelta")));
+    }
+
+    @Test
+    void unaOrdenABachirSeVeEnElMenuPeroSeAceptaEnLaApp() throws Exception {
+        ObjectNode elemento = mapper.createObjectNode();
+        elemento.putArray("documentos");
+        elemento.put("modelo", "PROPWEB-NO-EXISTE").put("cliente", "").put("titulo", "Bajar el asa")
+                .put("texto", "Bajar el asa un centímetro");
+        elemento.putArray("razones");
+        elemento.putArray("avisos");
+        Long id = servicio.proponer("ORDEN_TALLER", elemento,
+                new com.puntotres.packinglist.propuestas.tipo.QuienAcepta(null, "Marta"), "Propweb orden");
+
+        String detalle = mvc.perform(get("/propuestas/" + id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(detalle.contains("href=\"/app/propuestas/" + id + "\""), "con el enlace a donde se acepta");
+        assertFalse(detalle.contains("id=\"aceptarPropuesta\""), "la orden va con usuario y su nota de voz");
         mvc.perform(post("/propuestas/" + id + "/aceptar").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje", containsString("app de modelos")));
         assertEquals(EstadoPropuesta.PENDIENTE, propuestas.findById(id).orElseThrow().getEstado(),
                 "y saltándose la pantalla tampoco se acepta");
+    }
+
+    @Test
+    void laTemporadaQueNombraLaFichaSeCreaVaciaDesdeLaPropuesta() throws Exception {
+        mvc.perform(post("/propuestas/temporadas").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cliente\": \"AMI\", \"temporada\": \" PROPWEB T1 \"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.temporada").value("PROPWEB T1"))
+                .andExpect(jsonPath("$.cliente").value("AMI"));
+        mvc.perform(get("/propuestas/temporadas").param("cliente", "AMI"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"temporada\":\"PROPWEB T1\"")));
+
+        mvc.perform(post("/propuestas/temporadas").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cliente\": \"AMI\", \"temporada\": \"PROPWEB T1\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje", containsString("Ya existe")));
+        mvc.perform(post("/propuestas/temporadas").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cliente\": \"NADIE\", \"temporada\": \"PROPWEB T2\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/propuestas/temporadas").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cliente\": \"AMI\", \"temporada\": \"  \"}"))
+                .andExpect(status().isBadRequest());
     }
 
     // --- Ayudas ---
