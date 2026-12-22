@@ -423,6 +423,14 @@ public class CatalogoModelos {
         }
     }
 
+    /** Quita el modelo de esa temporada: el modelo y la temporada se quedan, el vínculo no. */
+    @Transactional
+    public void quitarTemporada(Long modeloId, Long temporadaId) {
+        if (modeloId != null && temporadaId != null) {
+            temporadasDeModelo.deleteById(new ModeloTemporadaId(modeloId, temporadaId));
+        }
+    }
+
     /** Suelta los modelos de una temporada (al cambiarla de cliente): los modelos se quedan, el vínculo no. */
     @Transactional
     public void desvincularTemporada(Long temporadaId) {
@@ -802,6 +810,15 @@ public class CatalogoModelos {
     @Transactional
     public void borrarArticulo(String cliente, String referencia) {
         articulo(cliente, referencia).ifPresent(articulos::delete);
+    }
+
+    /** Borra el artículo en ese color del bolso (su fila de colores); el artículo se queda. */
+    @Transactional
+    public void borrarColor(String cliente, String referencia, String codigoColor) {
+        if (vacio(cliente) || vacio(referencia) || vacio(codigoColor)) {
+            return;
+        }
+        coloresDeArticulo.deleteById(new ArticuloColorId(clave(cliente), clave(referencia), clave(codigoColor)));
     }
 
     private static boolean vacio(String texto) {

@@ -131,7 +131,7 @@ class CargadorModelosTest {
         assertEquals(1, resumen.pieles());
         assertEquals(1, resumen.colores());
         Modelo guardado = catalogo.modelo("AMI", "CMA100").orElseThrow();
-        assertEquals("Bolso de prueba", guardado.getNombre());
+        assertEquals("Bolso De Prueba", guardado.getNombre());
         assertEquals(Etapa.PROTOTIPO, guardado.getEtapa(), "lo escrito a mano nace prototipo");
         Articulo articulo = catalogo.articulo("AMI", "CMA100.AL9001").orElseThrow();
         assertEquals(guardado.getId(), articulo.getModeloId());
@@ -167,7 +167,7 @@ class CargadorModelosTest {
         ModeloEnCarga modelo = lote.modelos().get(0);
 
         assertTrue(modelo.existe());
-        assertEquals("NOMBRE GUARDADO", modelo.nombre, "lo guardado manda sobre lo leído");
+        assertEquals("Nombre Guardado", modelo.nombre, "lo guardado manda sobre lo leído, con mayúscula inicial por palabra");
         assertEquals("BADANA", modelo.pieles.get(0).forro);
         assertEquals("NAPA DEL EXCEL", modelo.pieles.get(0).nombrePiel, "el hueco sí se rellena");
         assertEquals(Etapa.PRODUCCION, modelo.etapa, "la etapa de un modelo que existe no la cambia el origen");
@@ -179,7 +179,7 @@ class CargadorModelosTest {
         assertEquals(0, resumen.modelosNuevos());
         assertEquals(1, resumen.modelosCompletados());
         Modelo guardado = catalogo.modelo("AMI", "CME200").orElseThrow();
-        assertEquals("NOMBRE GUARDADO", guardado.getNombre());
+        assertEquals("Nombre Guardado", guardado.getNombre(), "si solo cambian las mayúsculas, el guardado se corrige");
         assertEquals(Etapa.PRODUCCION, guardado.getEtapa());
         assertEquals("BADANA", catalogo.articulo("AMI", "CME200.AL9003").orElseThrow().getForro());
         assertEquals("NAPA DEL EXCEL", memoriaPieles.pielesDe("AMI").stream()
@@ -203,7 +203,7 @@ class CargadorModelosTest {
         cargador.cargar(lote);
 
         Modelo guardado = catalogo.modelo("AMI", "CMT210").orElseThrow();
-        assertEquals("Nombre corregido", guardado.getNombre());
+        assertEquals("Nombre Corregido", guardado.getNombre());
         assertEquals(TipoArticulo.CINTURON, guardado.getTipo());
         assertEquals(Etapa.SMS, guardado.getEtapa(), "la etapa cambia solo si se cambia en el panel");
         assertEquals("SERRAJE", catalogo.articulo("AMI", "CMT210.AL9004").orElseThrow().getForro());
@@ -237,7 +237,7 @@ class CargadorModelosTest {
 
         ModeloEnCarga modelo = lote.modelos().get(0);
         assertEquals("CMF300", modelo.codigo);
-        assertEquals("bolso con fotos", modelo.nombre, "el resto del nombre de la carpeta es el nombre de partida");
+        assertEquals("Bolso Con Fotos", modelo.nombre, "el resto del nombre de la carpeta es el nombre de partida");
         assertEquals(Etapa.PROTOTIPO, modelo.etapa);
         assertEquals(List.of("principal.jpg", "a.jpg", "b.jpg"),
                 modelo.fotos.stream().map(foto -> foto.nombre).toList(), "la que se llama principal va delante");
@@ -276,7 +276,7 @@ class CargadorModelosTest {
         ModeloEnCarga modelo = lote.modelos().get(0);
 
         assertEquals(List.of("vieja.jpg", "nueva.jpg"), modelo.fotos.stream().map(foto -> foto.nombre).toList());
-        assertEquals("CON FOTO", modelo.nombre);
+        assertEquals("Con Foto", modelo.nombre);
         assertEquals(List.of("1 foto"), constructor.novedades(modelo));
 
         constructor.aceptarCompletos(lote);
@@ -351,6 +351,23 @@ class CargadorModelosTest {
     }
 
     @Test
+    void elNombreDelModeloSaleSiempreConMayusculaInicialPorPalabra() {
+        assertEquals("Le Neige", ModeloEnCarga.nombreModelo("LE NEIGE"));
+        assertEquals("Le Neige", ModeloEnCarga.nombreModelo("  le   neige "));
+        assertEquals("Sac Le Neige", ModeloEnCarga.nombreModelo("sac Le Neige"));
+        assertEquals("Demi-Lune", ModeloEnCarga.nombreModelo("DEMI-LUNE"));
+        assertEquals("L'atelier Ñandú", ModeloEnCarga.nombreModelo("L'ATELIER ÑANDÚ"), "el apóstrofo no parte");
+        assertEquals("Sac 24H", ModeloEnCarga.nombreModelo("sac 24h"), "una palabra con cifras va en mayúsculas");
+        assertEquals("", ModeloEnCarga.nombreModelo(null));
+
+        LoteCarga lote = constructor.manual("AMI", directorio);
+        ModeloEnCarga modelo = lote.modelos().get(0);
+        constructor.aplicar(lote, modelo, soloModelo("CMU540", "BOLSO   GRANDE"));
+
+        assertEquals("Bolso Grande", modelo.nombre, "también lo que se teclea en el panel");
+    }
+
+    @Test
     void unModeloNuevoQueAlguienDaDeAltaMientrasTantoSeCompletaEnVezDeFallar() {
         LoteCarga lote = constructor.manual("AMI", directorio);
         ModeloEnCarga modelo = lote.modelos().get(0);
@@ -362,7 +379,7 @@ class CargadorModelosTest {
 
         assertEquals(0, resumen.modelosNuevos());
         assertEquals(1, resumen.modelosCompletados());
-        assertEquals("Nombre del lote", catalogo.modelo("AMI", "CMR520").orElseThrow().getNombre());
+        assertEquals("Nombre Del Lote", catalogo.modelo("AMI", "CMR520").orElseThrow().getNombre());
     }
 
     @Test
@@ -375,7 +392,7 @@ class CargadorModelosTest {
         constructor.aplicar(lote, modelo, soloModelo("cmc530", null));
 
         assertTrue(modelo.existe());
-        assertEquals("GUARDADO", modelo.nombre);
+        assertEquals("Guardado", modelo.nombre);
         assertEquals(1, modelo.pieles.size());
         assertTrue(modelo.pieles.get(0).existe);
 

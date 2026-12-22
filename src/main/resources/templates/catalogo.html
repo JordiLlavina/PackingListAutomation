@@ -84,6 +84,7 @@
         <table class="tabla-catalogo" id="tablaCatalogo">
             <thead>
             <tr>
+                <th data-col="accionesModelo" class="c-acciones-modelo"><span class="sr-only">Editar o borrar el modelo</span></th>
                 <th data-col="foto">Foto</th>
                 <th data-col="modelo">Modelo</th>
                 <th data-col="nombre">Nombre</th>
@@ -109,6 +110,8 @@
                        + #strings.listJoin(fila.articulos.![referencia + ' ' + nombrePiel], ' '))}">
                 <!-- El modelo no tiene artículos: una fila para poder verlo y darle el primero. -->
                 <tr th:if="${#lists.isEmpty(fila.articulos)}">
+                    <td data-col="accionesModelo" class="c-acciones-modelo"
+                        th:insert="~{catalogo-fragmentos :: accionesModelo(${fila}, ${cliente}, ${temporadaId})}"></td>
                     <td data-col="foto" class="c-foto" th:insert="~{catalogo-fragmentos :: celdaFoto(${fila}, ${cliente}, ${temporadaId})}"></td>
                     <td data-col="modelo" class="c-modelo" th:insert="~{catalogo-fragmentos :: celdaModelo(${fila})}"></td>
                     <td data-col="nombre" th:insert="~{catalogo-fragmentos :: celdaNombre(${fila})}"></td>
@@ -116,19 +119,13 @@
                     <td data-col="temporadas" th:insert="~{catalogo-fragmentos :: celdaTemporadas(${fila})}"></td>
                     <td data-col="nfotos" th:text="${fila.numeroFotos}"></td>
                     <td colspan="11" class="ayuda">Sin artículos todavía: añade uno al pie con su referencia entera.</td>
-                    <td data-col="acciones" class="c-acciones">
-                        <form th:if="${fila.tieneCodigo}" th:action="@{/catalogo/modelo/borrar}" method="post" class="en-linea">
-                            <input type="hidden" name="cliente" th:value="${cliente}">
-                            <input type="hidden" name="codigo" th:value="${fila.codigoModelo}">
-                            <input type="hidden" name="temporada" th:value="${temporadaId}">
-                            <button type="submit" class="mini" title="Borrar el modelo"
-                                    onclick="return confirm('¿Borrar el modelo y sus fotos? Si tiene historial del taller, no se podrá borrar.')">Borrar modelo</button>
-                        </form>
-                    </td>
+                    <td data-col="acciones" class="c-acciones"></td>
                 </tr>
                 <th:block th:each="articulo, estado : ${fila.articulos}">
                 <tr th:attr="data-referencia=${articulo.referencia}">
                     <th:block th:if="${estado.first}">
+                        <td data-col="accionesModelo" class="c-acciones-modelo" th:rowspan="${#lists.size(fila.articulos)}"
+                            th:insert="~{catalogo-fragmentos :: accionesModelo(${fila}, ${cliente}, ${temporadaId})}"></td>
                         <td data-col="foto" class="c-foto" th:rowspan="${#lists.size(fila.articulos)}"
                             th:insert="~{catalogo-fragmentos :: celdaFoto(${fila}, ${cliente}, ${temporadaId})}"></td>
                         <td data-col="modelo" class="c-modelo" th:rowspan="${#lists.size(fila.articulos)}"
@@ -197,7 +194,7 @@
                 <!-- Los colores de piel por color del bolso: una matriz que no cabe como
                      columnas. Se despliega bajo su artículo. -->
                 <tr class="detalle-colores" hidden th:id="|colores-${estado.index}-${fila.modeloId}|">
-                    <td colspan="18">
+                    <td colspan="19">
                         <table class="tabla-colores-articulo">
                             <thead>
                             <tr>
@@ -318,7 +315,7 @@
             function aplicar() {
                 document.querySelectorAll('#tablaCatalogo [data-col]').forEach(function (celda) {
                     const col = celda.dataset.col;
-                    celda.classList.toggle('oculta', col !== 'acciones' && columnas.indexOf(col) < 0);
+                    celda.classList.toggle('oculta', col !== 'acciones' && col !== 'accionesModelo' && columnas.indexOf(col) < 0);
                 });
                 document.querySelectorAll('.vistas button').forEach(function (boton) {
                     boton.classList.toggle('activo', boton.dataset.vista === vista);

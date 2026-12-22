@@ -261,7 +261,7 @@ class CargaModelosControllerTest {
         assertEquals(2, lote.path("modelos").size());
         JsonNode primero = lote.path("modelos").get(0);
         assertEquals("CMZ800", primero.path("codigo").asText());
-        assertEquals("bolso uno", primero.path("nombre").asText());
+        assertEquals("Bolso Uno", primero.path("nombre").asText());
         assertEquals(temporadaId.longValue(), primero.path("temporadaId").asLong(),
                 "la carpeta raíz es el nombre de la temporada");
         assertEquals("PROTOTIPO", primero.path("etapa").asText());

@@ -61,6 +61,7 @@ public class CargadorModelos {
 
     private static final Logger LOG = LoggerFactory.getLogger(CargadorModelos.class);
     private static final String MOTIVO_ETAPA = "Carga de modelos";
+    private static final String MOTIVO_ETAPA_EDICION = "Edición en el catálogo";
 
     /** Lo que ha entrado, para el resumen de la pantalla. */
     public record ResumenCarga(int modelosNuevos, int modelosCompletados, int pieles, int colores, int fotos,
@@ -135,6 +136,32 @@ public class CargadorModelos {
         return resumen;
     }
 
+    /**
+     * «Guardar cambios» de la edición de un modelo del catálogo: el único modelo del lote, con la misma
+     * regla que la carga (se escribe lo tocado o lo que estaba vacío) y, además, borrando lo guardado
+     * que se ha quitado en el panel. Todo o nada; si falla, el lote sigue como estaba.
+     *
+     * @throws IllegalArgumentException si el lote no es una edición, ya se ha guardado o le falta algo
+     * @throws CargaFallida             si algo falla al escribir: no se ha guardado nada
+     */
+    public ResumenCarga guardarEdicion(LoteCarga lote) {
+        if (lote.origen != OrigenCarga.EDICION || lote.modelos.isEmpty()) {
+            throw new IllegalArgumentException("No hay ningún modelo que guardar: vuelve a abrirlo desde el catálogo");
+        }
+        ModeloEnCarga modelo = lote.modelos.get(0);
+        List<String> faltan = constructor.faltan(lote, modelo);
+        if (!faltan.isEmpty()) {
+            throw new IllegalArgumentException("Todavía no se puede guardar: " + String.join("; ", faltan));
+        }
+        modelo.estado = EstadoModelo.ACEPTADO;
+        try {
+            return cargar(lote);
+        } catch (RuntimeException e) {
+            modelo.estado = EstadoModelo.PENDIENTE;
+            throw e;
+        }
+    }
+
     private ResumenCarga cargarTodos(List<ModeloEnCarga> aceptados) {
         Cuenta cuenta = new Cuenta();
         for (ModeloEnCarga modelo : aceptados) {
@@ -179,6 +206,9 @@ public class CargadorModelos {
             cuenta.modelosCompletados++;
         }
         Long modeloId = modelo.getId();
+        if (enCarga.edicion) {
+            quitarLoQuitado(enCarga, modeloId);
+        }
         // Los artículos se guardan por referencia: un prototipo sin referencia todavía no tiene.
         if (modelo.getCodigo() != null) {
             Map<String, String> codigosDeColor = new LinkedHashMap<>();
@@ -208,21 +238,72 @@ public class CargadorModelos {
         return Optional.empty();
     }
 
-    /** Lo del modelo que ya existía: el nombre rellena su hueco; lo tocado pisa; la etapa solo si se ha tocado. */
+    /**
+     * Lo del modelo que ya existía: el nombre rellena su hueco; lo tocado pisa; la etapa solo si se ha tocado.
+     * Un nombre guardado que solo difiere en mayúsculas («LE NEIGE») se corrige al de la batería («Le Neige»).
+     */
     private void completar(Modelo modelo, ModeloEnCarga enCarga) {
         Long id = modelo.getId();
         boolean nombreVacio = modelo.getNombre() == null || modelo.getNombre().isEmpty();
         if (!enCarga.nombre.isEmpty() && !enCarga.nombre.equals(modelo.getNombre())
-                && (nombreVacio || enCarga.tocado("nombre"))) {
+                && (nombreVacio || enCarga.tocado("nombre") || enCarga.nombre.equalsIgnoreCase(modelo.getNombre()))) {
             modelos.editar(id, enCarga.nombre, null);
         }
         if (enCarga.tocado("tipo") && enCarga.tipo != modelo.getTipo()) {
             modelos.editar(id, null, enCarga.tipo);
         }
         if (enCarga.tocado("etapa") && enCarga.etapa != modelo.getEtapa()) {
-            modelos.cambiarEtapa(id, enCarga.etapa, MOTIVO_ETAPA, null);
+            modelos.cambiarEtapa(id, enCarga.etapa, enCarga.edicion ? MOTIVO_ETAPA_EDICION : MOTIVO_ETAPA, null);
         }
-        catalogo.vincularTemporada(id, enCarga.temporadaId);
+        if (!enCarga.edicion) {
+            catalogo.vincularTemporada(id, enCarga.temporadaId);
+        } else if (enCarga.tocado("temporadas")) {
+            // En la edición se mandan todas las temporadas del modelo: las que faltan se añaden, las que
+            // sobran se sueltan.
+            List<Long> antes = catalogo.temporadasDeModelo(id);
+            antes.stream().filter(temporada -> !enCarga.temporadas.contains(temporada))
+                    .forEach(temporada -> catalogo.quitarTemporada(id, temporada));
+            enCarga.temporadas.stream().filter(temporada -> !antes.contains(temporada))
+                    .forEach(temporada -> catalogo.vincularTemporada(id, temporada));
+        }
+    }
+
+    /**
+     * Lo guardado que se ha quitado en el panel de la edición, antes de escribir lo demás: las pieles
+     * (con sus colores, por la FK), los colores sueltos, las fotos desmarcadas y los documentos quitados.
+     * Una piel que resulta ser de otro modelo no se toca.
+     */
+    private void quitarLoQuitado(ModeloEnCarga enCarga, Long modeloId) {
+        for (String referencia : enCarga.pielesQuitadas) {
+            catalogo.articulo(enCarga.cliente, referencia)
+                    .filter(articulo -> modeloId.equals(articulo.getModeloId()))
+                    .ifPresent(articulo -> catalogo.borrarArticulo(enCarga.cliente, referencia));
+        }
+        for (String color : enCarga.coloresQuitados) {
+            int separador = color.indexOf('|');
+            String referencia = color.substring(0, separador);
+            if (enCarga.pielesQuitadas.contains(referencia)) {
+                continue;
+            }
+            catalogo.borrarColor(enCarga.cliente, referencia, color.substring(separador + 1));
+        }
+        Set<Long> suyas = new HashSet<>();
+        fotosCatalogo.de(modeloId).forEach(foto -> suyas.add(foto.id()));
+        for (FotoEnCarga foto : enCarga.fotos) {
+            if (foto.origen == FotoEnCarga.Origen.GUARDADA && !foto.seleccionada
+                    && suyas.contains(foto.fotoCatalogoId)) {
+                fotosCatalogo.borrar(foto.fotoCatalogoId);
+                // Las que quedan van en el orden de la tira: la primera es la principal.
+                enCarga.ordenTocado = true;
+            }
+        }
+        Set<Long> documentosSuyos = new HashSet<>();
+        documentos.de(modeloId).forEach(documento -> documentosSuyos.add(documento.id()));
+        for (ModeloEnCarga.DocumentoEnCarga documento : enCarga.documentos) {
+            if (documento.quitado && documentosSuyos.contains(documento.id)) {
+                documentos.borrar(documento.id);
+            }
+        }
     }
 
     private void cargarPiel(ModeloEnCarga enCarga, Long modeloId, PielEnCarga piel,

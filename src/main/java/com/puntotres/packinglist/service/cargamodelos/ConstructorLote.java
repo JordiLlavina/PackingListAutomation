@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 
 import com.puntotres.packinglist.config.CatalogoClientes;
 import com.puntotres.packinglist.modelos.api.dto.CandidataImagen;
+import com.puntotres.packinglist.modelos.api.dto.DocumentoResumen;
+import com.puntotres.packinglist.modelos.service.Documentos;
 import com.puntotres.packinglist.modelos.service.ImagenesDePdf;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
 import com.puntotres.packinglist.persistence.Articulo;
@@ -45,6 +47,7 @@ import com.puntotres.packinglist.service.cargamodelos.EdicionModelo.EdicionPiel;
 import com.puntotres.packinglist.service.cargamodelos.LecturaOrigen.ArticuloLeido;
 import com.puntotres.packinglist.service.cargamodelos.LecturaOrigen.ColorLeido;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.ColorEnCarga;
+import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.DocumentoEnCarga;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.EstadoModelo;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.FichaEnCarga;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.FotoEnCarga;
@@ -88,11 +91,12 @@ public class ConstructorLote {
     private final LectorOrigenes lectores;
     private final ConversorFotos conversor;
     private final ImagenesDePdf imagenesDePdf;
+    private final Documentos documentos;
 
     public ConstructorLote(CatalogoModelos catalogo, FotosCatalogo fotosCatalogo, ModeloRepository modelos,
                            PielRepository pieles, TablaColores tablaColores, ArchivoTemporadas temporadas,
                            CatalogoClientes clientes, LectorOrigenes lectores, ConversorFotos conversor,
-                           ImagenesDePdf imagenesDePdf) {
+                           ImagenesDePdf imagenesDePdf, Documentos documentos) {
         this.catalogo = catalogo;
         this.fotosCatalogo = fotosCatalogo;
         this.modelos = modelos;
@@ -103,6 +107,7 @@ public class ConstructorLote {
         this.lectores = lectores;
         this.conversor = conversor;
         this.imagenesDePdf = imagenesDePdf;
+        this.documentos = documentos;
     }
 
     // --- Montar el lote ---
@@ -122,7 +127,7 @@ public class ConstructorLote {
             ModeloEnCarga modelo = porCodigo.computeIfAbsent(articulo.modelo(),
                     codigo -> nuevoModelo(lote, cliente, codigo, origen.etapaDePartida()));
             if (modelo.nombre.isEmpty()) {
-                modelo.nombre = ModeloEnCarga.limpio(articulo.nombreModelo());
+                modelo.nombre = ModeloEnCarga.nombreModelo(articulo.nombreModelo());
             }
             anadirPiel(modelo, articulo);
         }
@@ -171,6 +176,32 @@ public class ConstructorLote {
     public LoteCarga manual(String cliente, Path directorio) {
         LoteCarga lote = new LoteCarga(OrigenCarga.MANUAL, cliente, null, directorio);
         anadirModelo(lote, cliente);
+        return lote;
+    }
+
+    /**
+     * «Editar» en el catálogo: un lote con ese modelo y nada más, leído entero del catálogo (sus pieles
+     * con sus colores, sus fotos, sus documentos y sus temporadas). Su identidad no se cambia aquí; lo
+     * demás sí, y además se puede QUITAR lo guardado, que en la batería no se deja.
+     *
+     * @throws IllegalArgumentException si el modelo ya no está en el catálogo
+     */
+    public LoteCarga paraEditar(Long modeloId, Path directorio) {
+        Modelo guardado = (modeloId == null ? Optional.<Modelo>empty() : modelos.findById(modeloId))
+                .orElseThrow(() -> new IllegalArgumentException("Ese modelo ya no está en el catálogo"));
+        LoteCarga lote = new LoteCarga(OrigenCarga.EDICION, guardado.getCliente(), null, directorio);
+        ModeloEnCarga modelo = new ModeloEnCarga(lote.siguiente(), guardado.getCliente());
+        modelo.edicion = true;
+        modelo.modeloId = guardado.getId();
+        modelo.codigo = guardado.getCodigo() == null ? "" : guardado.getCodigo();
+        modelo.nombrePrototipo = guardado.getNombrePrototipo() == null ? "" : guardado.getNombrePrototipo();
+        modelo.temporadaId = guardado.getTemporadaAltaId();
+        lote.modelos.add(modelo);
+        casar(modelo);
+        modelo.temporadas.addAll(catalogo.temporadasDeModelo(guardado.getId()));
+        for (DocumentoResumen documento : documentos.de(guardado.getId())) {
+            modelo.documentos.add(new DocumentoEnCarga(documento.id(), documento.nombre()));
+        }
         return lote;
     }
 
@@ -253,7 +284,7 @@ public class ConstructorLote {
             ModeloEnCarga modelo = porCodigo.get(codigo);
             if (modelo == null && crear) {
                 modelo = nuevoModelo(lote, lote.cliente, codigo, lote.origen.etapaDePartida());
-                modelo.nombre = resto;
+                modelo.nombre = ModeloEnCarga.nombreModelo(resto);
                 porCodigo.put(codigo, modelo);
             }
             if (modelo == null) {
@@ -332,7 +363,9 @@ public class ConstructorLote {
         if (delCatalogo.getNombrePrototipo() != null && modelo.nombrePrototipo.isEmpty()) {
             modelo.nombrePrototipo = delCatalogo.getNombrePrototipo();
         }
-        modelo.nombre = fundir(modelo, "nombre", modelo.nombre, delCatalogo.getNombre());
+        // También el guardado sale con mayúscula inicial por palabra: al cargar, el del catálogo se corrige si
+        // solo cambia en eso (CargadorModelos.completar).
+        modelo.nombre = fundir(modelo, "nombre", modelo.nombre, ModeloEnCarga.nombreModelo(delCatalogo.getNombre()));
         if (!modelo.tocado("tipo")) {
             modelo.tipo = delCatalogo.getTipo();
         }
@@ -442,6 +475,10 @@ public class ConstructorLote {
     }
 
     private Optional<Modelo> buscar(ModeloEnCarga modelo) {
+        if (modelo.edicion) {
+            // Abierto con «Editar»: es ese modelo y no otro, tenga o no referencia.
+            return modelos.findById(modelo.modeloId);
+        }
         if (!modelo.codigo.isEmpty()) {
             return modelos.findByClienteAndCodigo(modelo.cliente, modelo.codigo);
         }
@@ -544,7 +581,8 @@ public class ConstructorLote {
         }
         Long temporada = edicion.temporadaId() != null && temporadas.de(modelo.cliente).stream()
                 .anyMatch(guardada -> guardada.id().equals(edicion.temporadaId())) ? edicion.temporadaId() : null;
-        if (!Objects.equals(temporada, modelo.temporadaId)) {
+        // En la edición la temporada de alta es parte de la identidad: las temporadas van aparte.
+        if (!modelo.edicion && !Objects.equals(temporada, modelo.temporadaId)) {
                 modelo.temporadaId = temporada;
                 modelo.tocados.add("temporadaId");
                 cambiaIdentidad = cambiaIdentidad || modelo.codigo.isEmpty();
@@ -554,7 +592,7 @@ public class ConstructorLote {
                 }
         }
         if (edicion.nombre() != null) {
-            String nombre = ModeloEnCarga.limpio(edicion.nombre());
+            String nombre = ModeloEnCarga.nombreModelo(edicion.nombre());
             if (!nombre.equals(modelo.nombre)) {
                 modelo.nombre = nombre;
                 modelo.tocados.add("nombre");
@@ -570,6 +608,10 @@ public class ConstructorLote {
             modelo.etapa = etapa;
             modelo.tocados.add("etapa");
         }
+        if (modelo.edicion) {
+            aplicarTemporadas(modelo, edicion.temporadas());
+            aplicarDocumentos(modelo, edicion.documentosQuitados());
+        }
         if (edicion.pieles() != null) {
             aplicarPieles(modelo, edicion.pieles());
         }
@@ -584,6 +626,29 @@ public class ConstructorLote {
         }
     }
 
+    /** Las temporadas del modelo, todas: solo valen las guardadas de su cliente, sin repetir. */
+    private void aplicarTemporadas(ModeloEnCarga modelo, List<Long> editadas) {
+        if (editadas == null) {
+            return;
+        }
+        Set<Long> delCliente = new HashSet<>();
+        temporadas.de(modelo.cliente).forEach(temporada -> delCliente.add(temporada.id()));
+        List<Long> nuevas = editadas.stream().filter(Objects::nonNull).filter(delCliente::contains).distinct()
+                .toList();
+        if (!nuevas.equals(modelo.temporadas)) {
+            modelo.temporadas.clear();
+            modelo.temporadas.addAll(nuevas);
+            modelo.tocados.add("temporadas");
+        }
+    }
+
+    private static void aplicarDocumentos(ModeloEnCarga modelo, List<Long> quitados) {
+        if (quitados == null) {
+            return;
+        }
+        modelo.documentos.forEach(documento -> documento.quitado = quitados.contains(documento.id));
+    }
+
     private void aplicarPieles(ModeloEnCarga modelo, List<EdicionPiel> editadas) {
         Set<String> vistas = new HashSet<>();
         for (EdicionPiel editada : editadas) {
@@ -591,7 +656,7 @@ public class ConstructorLote {
             if (referencia.isEmpty() || !vistas.add(referencia)) {
                 continue;
             }
-            PielEnCarga piel = modelo.piel(referencia).orElseGet(() -> {
+            PielEnCarga piel = modelo.piel(referencia).or(() -> recuperarPiel(modelo, referencia)).orElseGet(() -> {
                 ReferenciaCorte partida = lectores.reglasDe(modelo.cliente).partir(referencia);
                 PielEnCarga nueva = new PielEnCarga(referencia, partida.tienePiel() ? partida.piel() : "");
                 modelo.pieles.add(nueva);
@@ -623,8 +688,43 @@ public class ConstructorLote {
             }
             compactar(piel);
         }
-        // Una piel que ya no viene se ha quitado en el panel; las del catálogo no se quitan desde aquí.
-        modelo.pieles.removeIf(piel -> !piel.existe && !vistas.contains(piel.referencia));
+        // Una piel que ya no viene se ha quitado en el panel. Las del catálogo no se quitan en la batería;
+        // en la edición sí: se borrarán al guardar, con sus colores.
+        modelo.pieles.removeIf(piel -> {
+            if (vistas.contains(piel.referencia)) {
+                return false;
+            }
+            if (piel.existe && !modelo.edicion) {
+                return false;
+            }
+            if (piel.existe) {
+                modelo.pielesQuitadas.add(piel.referencia);
+                modelo.coloresQuitados.removeIf(color -> color.startsWith(piel.referencia + "|"));
+                modelo.tocados.removeIf(campo -> campo.startsWith(piel.claveCampo("")));
+            }
+            return true;
+        });
+    }
+
+    /**
+     * En la edición, volver a escribir la referencia de una piel guardada que se había quitado la
+     * recupera tal como está en el catálogo: deja de borrarse.
+     */
+    private Optional<PielEnCarga> recuperarPiel(ModeloEnCarga modelo, String referencia) {
+        if (!modelo.edicion || !modelo.pielesQuitadas.remove(referencia)) {
+            return Optional.empty();
+        }
+        Optional<Articulo> articulo = catalogo.articulo(modelo.cliente, referencia)
+                .filter(guardado -> guardado.getModeloId().equals(modelo.modeloId));
+        if (articulo.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, String> descripciones = new LinkedHashMap<>();
+        for (ColorCliente color : tablaColores.de(modelo.cliente)) {
+            descripciones.put(color.getCodigo(), color.getDescripcion());
+        }
+        casarPiel(modelo, articulo.get(), descripciones);
+        return modelo.piel(referencia);
     }
 
     private static void aplicarColores(ModeloEnCarga modelo, PielEnCarga piel, List<EdicionColor> editados) {
@@ -635,6 +735,8 @@ public class ConstructorLote {
                 continue;
             }
             ColorEnCarga color = piel.color(candidato.clave).orElseGet(() -> {
+                // En la edición, volver a añadir un color guardado que se había quitado deja de borrarlo.
+                candidato.existe = modelo.coloresQuitados.remove(piel.referencia + "|" + candidato.clave);
                 piel.colores.add(candidato);
                 if (editado.colorPiel() == null) {
                     // La piel principal arranca con el color del bolso, como en el corte.
@@ -659,7 +761,19 @@ public class ConstructorLote {
                 }
             }
         }
-        piel.colores.removeIf(color -> !color.existe && !vistos.contains(color.clave));
+        piel.colores.removeIf(color -> {
+            if (vistos.contains(color.clave)) {
+                return false;
+            }
+            if (color.existe && !modelo.edicion) {
+                return false;
+            }
+            if (color.existe) {
+                modelo.coloresQuitados.add(piel.referencia + "|" + color.clave);
+                modelo.tocados.removeIf(campo -> campo.startsWith(color.claveCampo(piel, "")));
+            }
+            return true;
+        });
     }
 
     /**
@@ -700,8 +814,10 @@ public class ConstructorLote {
         List<FotoEnCarga> ordenadas = new ArrayList<>();
         for (EdicionFoto editada : editadas) {
             modelo.foto(editada.id()).filter(foto -> !ordenadas.contains(foto)).ifPresent(foto -> {
-                // Una foto ya guardada no se quita desde aquí: sale siempre seleccionada.
-                foto.seleccionada = foto.origen == FotoEnCarga.Origen.GUARDADA || editada.seleccionada();
+                // Una foto ya guardada no se quita en la batería: sale siempre seleccionada. En la
+                // edición sí: desmarcada, se borra al guardar.
+                foto.seleccionada = (foto.origen == FotoEnCarga.Origen.GUARDADA && !modelo.edicion)
+                        || editada.seleccionada();
                 ordenadas.add(foto);
             });
         }

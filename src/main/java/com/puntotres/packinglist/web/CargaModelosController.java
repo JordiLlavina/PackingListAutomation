@@ -3,7 +3,6 @@ package com.puntotres.packinglist.web;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,7 +31,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.puntotres.packinglist.config.ClienteConfig;
 import com.puntotres.packinglist.config.CatalogoClientes;
-import com.puntotres.packinglist.modelos.service.ImagenesDePdf;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
 import com.puntotres.packinglist.persistence.TemporadaGuardada;
 import com.puntotres.packinglist.service.cargamodelos.CargadorModelos;
@@ -52,12 +49,12 @@ import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.EstadoModelo;
 import com.puntotres.packinglist.service.cargamodelos.OrigenCarga;
 import com.puntotres.packinglist.service.cargamodelos.VistasCarga;
-import com.puntotres.packinglist.service.cargamodelos.VistasCarga.Cuentas;
 import com.puntotres.packinglist.service.cargamodelos.VistasCarga.Progreso;
 import com.puntotres.packinglist.service.cargamodelos.VistasCarga.VistaLote;
-import com.puntotres.packinglist.service.cargamodelos.VistasCarga.VistaModelo;
 import com.puntotres.packinglist.service.corte.ConversorFotos;
 import com.puntotres.packinglist.service.corte.LectorFotos;
+import com.puntotres.packinglist.web.PanelLote.EleccionFicha;
+import com.puntotres.packinglist.web.PanelLote.RespuestaModelo;
 
 /**
  * Carga de modelos: la puerta de entrada REVISADA de los modelos al catálogo.
@@ -84,17 +81,10 @@ public class CargaModelosController {
     public record OpcionCliente(String nombre, boolean conTemporada, boolean conSms) {
     }
 
-    /** La respuesta a un cambio en un modelo: el modelo, los recuentos y lo que haya que decirle al usuario. */
-    public record RespuestaModelo(VistaModelo modelo, Cuentas cuentas, Progreso fotos, List<String> avisos) {
-    }
-
     public record RespuestaCarga(ResumenCarga resumen, VistaLote lote) {
     }
 
     public record RespuestaNuevo(int id, VistaLote lote) {
-    }
-
-    public record EleccionFicha(String loteId, List<String> claves) {
     }
 
     /** No hay carga en la sesión: la pantalla lo dice y manda al origen. */
@@ -108,12 +98,12 @@ public class CargaModelosController {
     private final ConstructorLote constructor;
     private final CargadorModelos cargador;
     private final VistasCarga vistas;
-    private final ImagenesDePdf imagenesDePdf;
+    private final PanelLote panel;
 
     public CargaModelosController(CargaModelosEnCurso enCurso, CatalogoClientes catalogoClientes,
                                   ArchivoTemporadas temporadas, LectorOrigenes lectores,
                                   ConstructorLote constructor, CargadorModelos cargador, VistasCarga vistas,
-                                  ImagenesDePdf imagenesDePdf) {
+                                  PanelLote panel) {
         this.enCurso = enCurso;
         this.catalogoClientes = catalogoClientes;
         this.temporadas = temporadas;
@@ -121,7 +111,7 @@ public class CargaModelosController {
         this.constructor = constructor;
         this.cargador = cargador;
         this.vistas = vistas;
-        this.imagenesDePdf = imagenesDePdf;
+        this.panel = panel;
     }
 
     // --- Pantalla 1: el origen de la información ---
@@ -164,6 +154,10 @@ public class CargaModelosController {
         OrigenCarga elOrigen;
         try {
             elOrigen = OrigenCarga.valueOf(origen);
+            if (elOrigen == OrigenCarga.EDICION) {
+                // La edición de un modelo se abre desde el catálogo, no es un origen de la carga.
+                throw new IllegalArgumentException(origen);
+            }
         } catch (IllegalArgumentException e) {
             return error(redirect, "Elige de dónde salen los modelos.", OrigenCarga.TEMPORADA.name(), cliente,
                     temporadaId);
@@ -339,17 +333,14 @@ public class CargaModelosController {
     @GetMapping("/carga-modelos/estado")
     @ResponseBody
     public VistaLote estado() {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            return vistas.de(lote);
-        }
+        return panel.estado(lote());
     }
 
     /** Solo cómo van las fotos: la pantalla pregunta mientras se convierten. */
     @GetMapping("/carga-modelos/progreso")
     @ResponseBody
     public Progreso progreso() {
-        return vistas.progreso(lote());
+        return panel.progreso(lote());
     }
 
     /** Mantiene viva la sesión mientras se trabaja en la batería. */
@@ -364,12 +355,7 @@ public class CargaModelosController {
     @PutMapping("/carga-modelos/modelos/{id}")
     @ResponseBody
     public RespuestaModelo editar(@PathVariable int id, @RequestBody EdicionModelo edicion) {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            ModeloEnCarga modelo = modelo(lote, id);
-            constructor.aplicar(lote, modelo, edicion);
-            return respuesta(lote, modelo, List.of());
-        }
+        return panel.editar(lote(), id, edicion);
     }
 
     /** «Aceptar Modelo», «Cancelar Modelo» o devolverlo a pendiente. */
@@ -378,7 +364,7 @@ public class CargaModelosController {
     public VistaLote marcar(@PathVariable int id, @RequestParam String estado) {
         LoteCarga lote = lote();
         synchronized (lote) {
-            ModeloEnCarga modelo = modelo(lote, id);
+            ModeloEnCarga modelo = PanelLote.modelo(lote, id);
             EstadoModelo nuevo = EstadoModelo.valueOf(estado);
             if (!constructor.marcar(lote, modelo, nuevo)) {
                 throw new IllegalArgumentException("Todavía no se puede aceptar: "
@@ -414,72 +400,32 @@ public class CargaModelosController {
     @ResponseBody
     public RespuestaModelo subir(@PathVariable int id, @RequestParam List<MultipartFile> ficheros)
             throws IOException {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            ModeloEnCarga modelo = modelo(lote, id);
-            List<LectorFotos.Fichero> subidos = ficheros.stream()
-                    .filter(fichero -> !fichero.isEmpty())
-                    .map(fichero -> new LectorFotos.Fichero(fichero.getOriginalFilename(), fichero::getInputStream))
-                    .toList();
-            if (subidos.isEmpty()) {
-                throw new IllegalArgumentException("No has elegido ningún fichero");
-            }
-            return respuesta(lote, modelo, constructor.anadirFicheros(lote, modelo, subidos));
-        }
+        return panel.subir(lote(), id, ficheros);
     }
 
     /** La foto reducida de un modelo del lote; 404 mientras no esté convertida. */
     @GetMapping("/carga-modelos/modelos/{id}/fotos/{fotoId}")
     public ResponseEntity<byte[]> foto(@PathVariable int id, @PathVariable String fotoId) throws IOException {
-        LoteCarga lote = lote();
-        Optional<Path> jpeg;
-        synchronized (lote) {
-            jpeg = constructor.jpegDe(modelo(lote, id), fotoId);
-        }
-        if (jpeg.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_JPEG)
-                .cacheControl(CacheControl.noStore())
-                .body(Files.readAllBytes(jpeg.get()));
+        return panel.foto(lote(), id, fotoId);
     }
 
-    /** La ficha técnica, para abrirla en otra pestaña. Solo PDF: es lo único que el lote guarda como ficha. */
+    /** La ficha técnica, para abrirla en otra pestaña. */
     @GetMapping("/carga-modelos/modelos/{id}/fichas/{fichaId}")
     public ResponseEntity<byte[]> ficha(@PathVariable int id, @PathVariable String fichaId) throws IOException {
-        LoteCarga lote = lote();
-        Optional<Path> pdf;
-        synchronized (lote) {
-            pdf = constructor.pdfDe(modelo(lote, id), fichaId);
-        }
-        if (pdf.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .header("X-Content-Type-Options", "nosniff")
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
-                .body(Files.readAllBytes(pdf.get()));
+        return panel.ficha(lote(), id, fichaId);
     }
 
     /** Las imágenes de una ficha técnica, para el emergente donde se eligen. */
     @GetMapping("/carga-modelos/modelos/{id}/fichas/{fichaId}/candidatas")
     @ResponseBody
     public Candidatas candidatas(@PathVariable int id, @PathVariable String fichaId) throws IOException {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            return constructor.candidatas(modelo(lote, id), fichaId);
-        }
+        return panel.candidatas(lote(), id, fichaId);
     }
 
     @GetMapping("/carga-modelos/candidatas/{loteId}/{clave}")
     public ResponseEntity<byte[]> candidata(@PathVariable String loteId, @PathVariable String clave) {
         lote();
-        return imagenesDePdf.candidata(loteId, clave)
-                .map(png -> ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
-                        .cacheControl(CacheControl.noStore()).body(png))
-                .orElse(ResponseEntity.notFound().build());
+        return panel.candidata(loteId, clave);
     }
 
     /** Lo elegido en el emergente de una ficha técnica: esas, y solo esas, son sus fotos. */
@@ -487,23 +433,13 @@ public class CargaModelosController {
     @ResponseBody
     public RespuestaModelo elegir(@PathVariable int id, @PathVariable String fichaId,
                                   @RequestBody EleccionFicha eleccion) throws IOException {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            ModeloEnCarga modelo = modelo(lote, id);
-            constructor.elegirCandidatas(lote, modelo, fichaId, eleccion.loteId(), eleccion.claves());
-            return respuesta(lote, modelo, List.of());
-        }
+        return panel.elegir(lote(), id, fichaId, eleccion);
     }
 
     @DeleteMapping("/carga-modelos/modelos/{id}/fichas/{fichaId}")
     @ResponseBody
     public RespuestaModelo quitarFicha(@PathVariable int id, @PathVariable String fichaId) {
-        LoteCarga lote = lote();
-        synchronized (lote) {
-            ModeloEnCarga modelo = modelo(lote, id);
-            constructor.quitarFicha(modelo, fichaId);
-            return respuesta(lote, modelo, List.of());
-        }
+        return panel.quitarFicha(lote(), id, fichaId);
     }
 
     /** «Cargar modelos al Sistema»: los que están en verde, todos o ninguno. */
@@ -517,18 +453,8 @@ public class CargaModelosController {
         }
     }
 
-    private RespuestaModelo respuesta(LoteCarga lote, ModeloEnCarga modelo, List<String> avisos) {
-        return new RespuestaModelo(vistas.de(lote, modelo), vistas.cuentas(lote), vistas.progreso(lote),
-                new ArrayList<>(avisos));
-    }
-
     private LoteCarga lote() {
         return enCurso.lote().orElseThrow(SinCarga::new);
-    }
-
-    private static ModeloEnCarga modelo(LoteCarga lote, int id) {
-        return lote.modelo(id).orElseThrow(() -> new IllegalArgumentException(
-                "Ese modelo ya no está en la carga: recarga la página"));
     }
 
     // --- Errores de las peticiones de la batería: siempre un JSON con su mensaje ---
