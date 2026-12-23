@@ -175,8 +175,20 @@ export const crearTemporada = (cliente: string, temporada: string) =>
     (t): TemporadaOpcion => ({ id: t.id, cliente, temporada: t.temporada }),
   );
 
-/** Las candidatas a foto salen de la ruta del menú (mismo origen, fuera de /api): el servidor las saca de los documentos al pedirlas y las guarda media hora. */
-export const candidatasDe = (id: number) => api<Candidata[]>(`/propuestas/${id}/candidatas`);
+/**
+ * Las candidatas a foto salen de la ruta del menú (mismo origen, fuera de /api): el servidor las saca de los documentos al
+ * pedirlas y las guarda media hora. Con `documento`, solo las de ese documento (el emergente de «Elegir sus fotos» de un
+ * PDF); con `adjuntas`, solo las imágenes adjuntas, sin abrir ningún PDF.
+ */
+export const candidatasDe = (id: number, de: { documento?: number; adjuntas?: boolean } = {}) =>
+  api<Candidata[]>(`/propuestas/${id}/candidatas${consultaCandidatas(de)}`);
+
+/** Añade a mano la ficha técnica o fotos a una propuesta pendiente (la misma ruta que el detalle del menú). */
+export function subirDocumentos(id: number, ficheros: File[]) {
+  const cuerpo = new FormData();
+  ficheros.forEach((f) => cuerpo.append('ficheros', f));
+  return api<{ ok: boolean; guardados: string[] }>(`/propuestas/${id}/documentos`, { method: 'POST', body: cuerpo });
+}
 
 export const tokens = () => api<Token[]>('/api/propuestas/tokens');
 
@@ -484,6 +496,27 @@ export function rutaEnApp(enlace: string | null): string | null {
 
 export function esImagen(mime: string | null): boolean {
   return (mime ?? '').toLowerCase().startsWith('image/');
+}
+
+/** Un PDF por su tipo o, si quien lo subió no lo dijo (`curl` manda `application/octet-stream`), por su nombre. */
+export function esPdf(documento: Pick<DocumentoEntrada, 'nombre' | 'mime'>): boolean {
+  return (documento.mime ?? '').toLowerCase() === 'application/pdf' || documento.nombre.toLowerCase().endsWith('.pdf');
+}
+
+/** La consulta de las candidatas: de un documento, solo las adjuntas, o todas sin nada. */
+export function consultaCandidatas(de: { documento?: number; adjuntas?: boolean }): string {
+  if (de.documento !== undefined) return `?documento=${de.documento}`;
+  return de.adjuntas ? '?adjuntas=true' : '';
+}
+
+/**
+ * Lo elegido en el emergente de un PDF, sobre lo que había marcado: las suyas que se marcaron entran, las que no se
+ * quitan, y lo marcado de otros documentos se queda como estaba (en su orden).
+ */
+export function marcarDelPdf(marcadas: string[], delPdf: Candidata[], elegidas: string[]): string[] {
+  const suyas = new Set(delPdf.map((c) => c.clave));
+  const quedan = marcadas.filter((clave) => !suyas.has(clave));
+  return [...quedan, ...delPdf.filter((c) => elegidas.includes(c.clave)).map((c) => c.clave)];
 }
 
 /**

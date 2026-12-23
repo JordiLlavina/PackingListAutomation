@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import javax.imageio.ImageIO;
 
@@ -76,6 +77,25 @@ public class FotosCandidatas {
      * lista.
      */
     public List<Candidata> de(Long propuestaId) {
+        return de(propuestaId, documento -> true);
+    }
+
+    /**
+     * Las de un solo documento de la entrada: las de un PDF se eligen en su
+     * emergente, con «Elegir sus fotos» al lado de su enlace, como en la carga
+     * de modelos en batería. Un documento que no es de la entrada de esta
+     * propuesta no da ninguna.
+     */
+    public List<Candidata> delDocumento(Long propuestaId, Long documentoId) {
+        return de(propuestaId, documento -> documento.getId().equals(documentoId));
+    }
+
+    /** Solo las imágenes adjuntas, sin abrir ningún PDF: las que se ofrecen directamente entre las fotos. */
+    public List<Candidata> adjuntas(Long propuestaId) {
+        return de(propuestaId, documento -> !ProcesadorEntradas.esPdf(documento));
+    }
+
+    private List<Candidata> de(Long propuestaId, Predicate<DocumentoEntrada> cuales) {
         PropuestaIa propuesta = propuestas.findById(propuestaId).orElse(null);
         if (propuesta == null) {
             return List.of();
@@ -83,6 +103,9 @@ public class FotosCandidatas {
         boolean conPaginas = tipos.porClave(propuesta.getTipo()).map(TipoPropuesta::fotosDePaginas).orElse(false);
         List<Candidata> candidatas = new ArrayList<>();
         for (DocumentoEntrada documento : documentos.findByEntradaIdOrderById(propuesta.getEntradaId())) {
+            if (!cuales.test(documento)) {
+                continue;
+            }
             if (ProcesadorEntradas.esPdf(documento)) {
                 candidatas.addAll(delPdf(documento, conPaginas));
             } else if (ProcesadorEntradas.esImagen(documento)) {

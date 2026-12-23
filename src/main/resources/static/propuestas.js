@@ -34,22 +34,6 @@
 
     // --- El detalle ---
 
-    // El PDF, al lado del formulario. Su dirección no se puede poner de src:
-    // toda la aplicación responde con X-Frame-Options: DENY. Se pide por fetch
-    // y se enseña desde una URL local del navegador. Si algo falla, el enlace
-    // de encima lo sigue abriendo en otra pestaña.
-    document.querySelectorAll('iframe[data-pdf]').forEach(function (visor) {
-        fetch(visor.dataset.pdf)
-            .then(function (respuesta) { return respuesta.ok ? respuesta.blob() : null; })
-            .then(function (pdf) {
-                if (pdf && pdf.type === 'application/pdf') {
-                    visor.src = URL.createObjectURL(pdf);
-                    visor.hidden = false;
-                }
-            })
-            .catch(function () { /* se queda el enlace */ });
-    });
-
     var formulario = document.getElementById('formularioPropuesta');
 
     function valorDe(casilla) {
@@ -379,37 +363,152 @@
         }
     } catch (e) { /* nada que decir */ }
 
-    // Las imágenes entre las que elegir las fotos: se piden al cargar, aparte,
-    // porque sacarlas de un PDF tarda y no debe frenar la página.
+    // --- Las fotos ---
+    //
+    // Entre las fotos salen las imágenes adjuntas (se piden al cargar, sin
+    // abrir ningún PDF, y llegan sin marcar) y las que se eligen de cada PDF
+    // con «Elegir sus fotos», en su emergente, como en la carga en batería
+    // (llegan ya marcadas). Lo marcado es lo que se manda al aceptar.
     var zonaFotos = document.getElementById('fotosCandidatas');
     if (zonaFotos) {
-        fetch(zonaFotos.dataset.url, { headers: { Accept: 'application/json' } })
+        var lista = document.getElementById('listaCandidatas');
+        var botonesPdf = document.querySelectorAll('button.elegir-fotos-pdf');
+        var adjuntas = [];
+        /** Por documento, sus candidatas: se sacan la primera vez que se abre su emergente y valen media hora. */
+        var delPdf = {};
+        /** Por documento, las elegidas en su emergente, en el orden del PDF. */
+        var elegidasPdf = {};
+        /** Las claves marcadas, de las adjuntas y de los PDF. */
+        var marcadas = {};
+
+        var candidataEn = function (candidata, conMarca) {
+            var etiqueta = document.createElement('label');
+            etiqueta.className = 'candidata';
+            var marca = document.createElement('input');
+            marca.type = 'checkbox';
+            marca.value = candidata.clave;
+            marca.checked = !!conMarca;
+            var imagen = document.createElement('img');
+            imagen.src = candidata.url;
+            imagen.alt = candidata.origen;
+            imagen.loading = 'lazy';
+            var pie = document.createElement('span');
+            pie.className = 'candidata-pie';
+            pie.textContent = candidata.origen + ' · ' + candidata.ancho + '×' + candidata.alto;
+            etiqueta.appendChild(marca);
+            etiqueta.appendChild(imagen);
+            etiqueta.appendChild(pie);
+            return etiqueta;
+        };
+
+        var pintarFotos = function () {
+            lista.textContent = '';
+            var todas = adjuntas.slice();
+            botonesPdf.forEach(function (boton) {
+                var suyas = elegidasPdf[boton.dataset.documento] || [];
+                todas = todas.concat(suyas);
+                var cuantas = suyas.filter(function (c) { return marcadas[c.clave]; }).length;
+                boton.textContent = cuantas ? 'Cambiar sus fotos (' + cuantas + ')' : 'Elegir sus fotos';
+            });
+            todas.forEach(function (candidata) {
+                var etiqueta = candidataEn(candidata, marcadas[candidata.clave]);
+                etiqueta.querySelector('input').addEventListener('change', function (evento) {
+                    if (evento.target.checked) {
+                        marcadas[candidata.clave] = true;
+                    } else {
+                        delete marcadas[candidata.clave];
+                    }
+                    pintarFotos();
+                });
+                lista.appendChild(etiqueta);
+            });
+            zonaFotos.hidden = todas.length === 0;
+        };
+
+        fetch(zonaFotos.dataset.url + '?adjuntas=true', { headers: { Accept: 'application/json' } })
             .then(function (respuesta) { return respuesta.ok ? respuesta.json() : []; })
             .then(function (candidatas) {
-                if (!candidatas.length) {
-                    return;
-                }
-                var lista = document.getElementById('listaCandidatas');
-                candidatas.forEach(function (candidata) {
-                    var etiqueta = document.createElement('label');
-                    etiqueta.className = 'candidata';
-                    var marca = document.createElement('input');
-                    marca.type = 'checkbox';
-                    marca.value = candidata.clave;
-                    var imagen = document.createElement('img');
-                    imagen.src = candidata.url;
-                    imagen.alt = candidata.origen;
-                    imagen.loading = 'lazy';
-                    var pie = document.createElement('span');
-                    pie.className = 'candidata-pie';
-                    pie.textContent = candidata.origen + ' · ' + candidata.ancho + '×' + candidata.alto;
-                    etiqueta.appendChild(marca);
-                    etiqueta.appendChild(imagen);
-                    etiqueta.appendChild(pie);
-                    lista.appendChild(etiqueta);
-                });
-                zonaFotos.hidden = false;
+                adjuntas = candidatas;
+                pintarFotos();
             })
             .catch(function () { /* sin fotos que ofrecer: la propuesta se acepta igual */ });
+
+        var dialogoFicha = document.getElementById('dialogoFicha');
+        var rejilla = document.getElementById('candidatasFicha');
+        var aceptarFicha = document.getElementById('aceptarFicha');
+        var fichaAbierta = null;
+
+        var ponerEnRejilla = function (candidatas) {
+            rejilla.textContent = '';
+            if (!candidatas.length) {
+                var nada = document.createElement('p');
+                nada.className = 'ayuda';
+                nada.textContent = 'Este PDF no tiene ninguna imagen que se pueda usar.';
+                rejilla.appendChild(nada);
+                return;
+            }
+            candidatas.forEach(function (candidata) {
+                rejilla.appendChild(candidataEn(candidata, marcadas[candidata.clave]));
+            });
+            aceptarFicha.disabled = false;
+        };
+
+        botonesPdf.forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                var documento = boton.dataset.documento;
+                fichaAbierta = null;
+                aceptarFicha.disabled = true;
+                document.getElementById('tituloFicha').textContent = 'Imágenes de ' + boton.dataset.nombre;
+                rejilla.textContent = '';
+                var sacando = document.createElement('p');
+                sacando.className = 'ayuda';
+                sacando.textContent = 'Sacando las imágenes del PDF…';
+                rejilla.appendChild(sacando);
+                dialogoFicha.showModal();
+                var yaSacadas = delPdf[documento];
+                var pedidas = yaSacadas ? Promise.resolve(yaSacadas)
+                    : fetch(zonaFotos.dataset.url + '?documento=' + encodeURIComponent(documento),
+                        { headers: { Accept: 'application/json' } })
+                        .then(function (respuesta) {
+                            if (!respuesta.ok) {
+                                throw new Error('No se han podido sacar las imágenes del PDF: vuelve a intentarlo.');
+                            }
+                            return respuesta.json();
+                        });
+                pedidas.then(function (candidatas) {
+                    delPdf[documento] = candidatas;
+                    fichaAbierta = documento;
+                    ponerEnRejilla(candidatas);
+                }).catch(function (fallo) {
+                    rejilla.textContent = '';
+                    var aviso = document.createElement('p');
+                    aviso.className = 'alerta error';
+                    aviso.textContent = fallo.message;
+                    rejilla.appendChild(aviso);
+                });
+            });
+        });
+
+        document.getElementById('cancelarFicha').addEventListener('click', function () { dialogoFicha.close(); });
+        aceptarFicha.addEventListener('click', function () {
+            if (fichaAbierta === null) {
+                return;
+            }
+            var suyas = delPdf[fichaAbierta] || [];
+            var elegidas = {};
+            rejilla.querySelectorAll('input[type="checkbox"]:checked').forEach(function (casilla) {
+                elegidas[casilla.value] = true;
+            });
+            suyas.forEach(function (candidata) {
+                if (elegidas[candidata.clave]) {
+                    marcadas[candidata.clave] = true;
+                } else {
+                    delete marcadas[candidata.clave];
+                }
+            });
+            elegidasPdf[fichaAbierta] = suyas.filter(function (candidata) { return elegidas[candidata.clave]; });
+            dialogoFicha.close();
+            pintarFotos();
+        });
     }
 })();

@@ -227,7 +227,10 @@ class PropuestasControllerTest {
         assertTrue(html.contains("<span class=\"aviso-campo revisar\">«USD 5.20 / sq.ft»"),
                 "y lo que pide revisar, destacado");
         assertTrue(html.contains("Proveedor nuevo"));
-        assertTrue(html.contains("data-pdf=\"/propuestas/documento/" + documento + "\""), "el PDF se ve en la página");
+        assertTrue(html.contains("href=\"/propuestas/documento/" + documento + "\""), "el PDF, con su enlace");
+        assertFalse(html.contains("<iframe"), "y sin enseñarlo dentro: solo el enlace, como en la carga en batería");
+        assertTrue(html.contains("data-documento=\"" + documento + "\"") && html.contains("Elegir sus fotos"),
+                "al lado, el botón que abre sus imágenes");
         assertTrue(html.contains("data-url=\"/propuestas/" + propuesta.getId() + "/aceptar\""));
         assertTrue(html.contains("Leída con "), "dice con qué modelo se leyó");
         assertTrue(html.contains("id=\"fotosCandidatas\""));
@@ -384,6 +387,18 @@ class PropuestasControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG));
 
+        Long pdf = documentos.findByEntradaIdOrderById(entrada).get(0).getId();
+        JsonNode delPdf = mapper.readTree(mvc.perform(get("/propuestas/" + id + "/candidatas?documento=" + pdf))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(1, delPdf.size(), "las de «Elegir sus fotos»: solo las de ese PDF: " + delPdf);
+        assertTrue(delPdf.get(0).path("clave").asText().startsWith("pdf:"));
+        JsonNode adjuntas = mapper.readTree(mvc.perform(get("/propuestas/" + id + "/candidatas?adjuntas=true"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(1, adjuntas.size(), "solo la foto adjunta, sin abrir el PDF: " + adjuntas);
+        assertEquals("doc:" + foto, adjuntas.get(0).path("clave").asText());
+        assertEquals(0, mapper.readTree(mvc.perform(get("/propuestas/" + id + "/candidatas?documento=999999"))
+                .andReturn().getResponse().getContentAsString()).size(), "un documento de otra entrada no da ninguna");
+
         String respuesta = mvc.perform(post("/propuestas/" + id + "/aceptar").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"datos\": {}, \"fotos\": [\"" + incrustada.path("clave").asText() + "\"]}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -501,8 +516,8 @@ class PropuestasControllerTest {
 
         String detalle = mvc.perform(get("/propuestas/" + id)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(detalle.contains("ficha subida.pdf") && detalle.contains("data-pdf="),
-                "el PDF sale en los documentos, para verlo en grande");
+        assertTrue(detalle.contains("ficha subida.pdf") && detalle.contains("data-nombre=\"ficha subida.pdf\""),
+                "el PDF sale en los documentos, con «Elegir sus fotos» aunque curl no dijera que es un PDF");
         assertTrue(propuestas.findById(id).orElseThrow().getDatos().contains("Bolso tecleado"),
                 "lo tecleado antes de subir se ha guardado: la página se recarga");
 

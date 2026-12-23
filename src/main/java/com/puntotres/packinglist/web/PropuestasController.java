@@ -293,7 +293,7 @@ public class PropuestasController {
     @GetMapping(BASE + "/temporadas")
     @ResponseBody
     public List<TemporadaDto> temporadasDe(@RequestParam String cliente) {
-        return temporadas.de(cliente).stream()
+        return temporadas.activasDe(cliente).stream()
                 .map(resumen -> new TemporadaDto(resumen.id(), cliente, resumen.temporada())).toList();
     }
 
@@ -317,7 +317,8 @@ public class PropuestasController {
         }
         if (temporadas.yaExiste(cliente, nombre, null)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", "Ya existe la temporada "
-                    + nombre + " de " + config.getNombre() + ": elígela en la lista."));
+                    + nombre + " de " + config.getNombre() + (temporadas.existeInactiva(cliente, nombre)
+                    ? ", pero está inactiva: actívala en Temporadas y ficheros." : ": elígela en la lista.")));
         }
         TemporadaGuardada guardada = temporadas.guardar(null, cliente, nombre, (FicheroExcel) null, null);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", guardada.getId(), "cliente", cliente,
@@ -384,12 +385,10 @@ public class PropuestasController {
      * tipo lo declara quien manda el fichero, y un HTML servido en línea sería
      * una página de este mismo sitio.
      *
-     * El PDF se ve al lado del formulario, pero <b>no se puede enmarcar esta
-     * dirección</b>: Spring Security pone {@code X-Frame-Options: DENY} a toda
-     * la aplicación y pisa lo que diga el controlador. En vez de relajarlo
-     * para todas las pantallas, {@code propuestas.js} pide el PDF por fetch y
-     * lo enseña desde una URL local del navegador (blob), que no lleva esa
-     * cabecera.
+     * El detalle no enmarca el PDF (petición del usuario, diciembre de 2026:
+     * solo el enlace, como en la carga en batería), y esta dirección tampoco
+     * se dejaría: Spring Security pone {@code X-Frame-Options: DENY} a toda la
+     * aplicación y pisa lo que diga el controlador.
      */
     @GetMapping(BASE + "/documento/{documentoId}")
     public ResponseEntity<byte[]> documento(@PathVariable Long documentoId) {
@@ -420,11 +419,20 @@ public class PropuestasController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Las imágenes entre las que elegir las fotos: se sacan al abrir el detalle, por fetch, para no frenar la página. */
+    /**
+     * Las imágenes entre las que elegir las fotos: se sacan por fetch, para no
+     * frenar la página. Con {@code documento}, solo las de ese documento (el
+     * emergente de «Elegir sus fotos» de un PDF); con {@code adjuntas=true},
+     * solo las imágenes adjuntas, sin abrir ningún PDF; sin nada, todas.
+     */
     @GetMapping(BASE + "/{id:\\d+}/candidatas")
     @ResponseBody
-    public List<Candidata> candidatas(@PathVariable Long id) {
-        return candidatas.de(id);
+    public List<Candidata> candidatas(@PathVariable Long id, @RequestParam(required = false) Long documento,
+                                      @RequestParam(defaultValue = "false") boolean adjuntas) {
+        if (documento != null) {
+            return candidatas.delDocumento(id, documento);
+        }
+        return adjuntas ? candidatas.adjuntas(id) : candidatas.de(id);
     }
 
     @GetMapping(BASE + "/candidata/{lote}/{clave}")
