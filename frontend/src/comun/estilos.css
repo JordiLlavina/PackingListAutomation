@@ -97,10 +97,11 @@
 :root[data-fondo="zonas"][data-estilo="soft-p3"] { --muted: #5a4c41; }
 :root[data-fondo="zonas"][data-estilo="soft-p3"] .enlace { color: #8a3b05; }
 :root[data-fondo="zonas"][data-estilo="good-coffee"] { --muted: #503f34; }
+:root[data-fondo="zonas"] {
+  --fuerte: color-mix(in srgb, var(--tinte) var(--zona), transparent);
+  --suave: color-mix(in srgb, var(--tinte) calc(var(--zona) * .6), transparent); }
 /* En una capa fija y no en body: así no se mueve ni se estira con el scroll. */
 :root[data-fondo="zonas"] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  --fuerte: color-mix(in srgb, var(--tinte) var(--zona), transparent);
-  --suave: color-mix(in srgb, var(--tinte) calc(var(--zona) * .6), transparent);
   background:
     radial-gradient(ellipse 75% 36% at 100% 46%, var(--fuerte), transparent),
     radial-gradient(ellipse 85% 42% at 0% 88%, var(--fuerte), transparent),
@@ -163,6 +164,12 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+/* Con zonas en el fondo, la barra lleva las mismas en espejo (izquierda por derecha) y más altas, que ella es muy baja. */
+:root[data-fondo="zonas"] .nav { background:
+  radial-gradient(ellipse 60% 110% at 0% 40%, var(--fuerte), transparent),
+  radial-gradient(ellipse 55% 110% at 100% 100%, var(--fuerte), transparent),
+  radial-gradient(ellipse 35% 80% at 100% 0%, var(--suave), transparent),
+  var(--surface); }
 .nav button { position: relative; border: 0; background: none; min-height: 68px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: .9rem; color: var(--muted); border-radius: 12px; }
 .nav button[aria-current="page"] { color: var(--fg); font-weight: 700; }
 .nav button svg { width: 28px; height: 28px; }
