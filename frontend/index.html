@@ -12,6 +12,7 @@
       try {
         const estilo = localStorage.getItem('modelos.estilo');
         if (estilo) document.documentElement.dataset.estilo = estilo;
+        if (localStorage.getItem('modelos.fondo') === 'zonas') document.documentElement.dataset.fondo = 'zonas';
       } catch {}
     </script>
     <title>Modelos Puntotres</title>

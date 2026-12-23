@@ -80,6 +80,32 @@
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.22);
   color-scheme: dark;
 }
+/* Las mismas paletas con zonas más oscuras difuminadas en el fondo (la segunda
+   fila de estilos de Inicio). Cada zona sale de la propia paleta: su fondo
+   teñido de --tinte. En los estilos oscuros el fondo ya es casi negro y no
+   cabe otra más oscura: allí la zona es la que clarea y lo oscuro, el resto.
+   Arriba del todo no hay zona, para que la cabecera de la ficha de un modelo
+   (del color liso del fondo) no deje un corte. */
+:root[data-fondo="zonas"] { --tinte: var(--accent); --zona: 24%; }
+:root[data-fondo="zonas"]:not([data-estilo]) { --tinte: #5b7196; --zona: 30%; }
+:root[data-fondo="zonas"][data-estilo="soft-p3"] { --zona: 30%; }
+:root[data-fondo="zonas"][data-estilo="good-coffee"] { --tinte: #9a6a48; --zona: 38%; }
+:root[data-fondo="zonas"][data-estilo="espresso"] { --tinte: #a8693a; --zona: 34%; }
+:root[data-fondo="zonas"][data-estilo="chocolate"] { --tinte: #140b07; --zona: 62%; }
+/* Encima de una zona, el gris de la letra pequeña de los estilos claros se leería justo. */
+@media not (prefers-color-scheme: dark) { :root[data-fondo="zonas"]:not([data-estilo]) { --muted: #465064; } }
+:root[data-fondo="zonas"][data-estilo="soft-p3"] { --muted: #5a4c41; }
+:root[data-fondo="zonas"][data-estilo="soft-p3"] .enlace { color: #8a3b05; }
+:root[data-fondo="zonas"][data-estilo="good-coffee"] { --muted: #503f34; }
+:root[data-fondo="zonas"] {
+  --fuerte: color-mix(in srgb, var(--tinte) var(--zona), transparent);
+  --suave: color-mix(in srgb, var(--tinte) calc(var(--zona) * .6), transparent); }
+/* En una capa fija y no en body: así no se mueve ni se estira con el scroll. */
+:root[data-fondo="zonas"] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 36% at 100% 46%, var(--fuerte), transparent),
+    radial-gradient(ellipse 85% 42% at 0% 88%, var(--fuerte), transparent),
+    radial-gradient(ellipse 45% 26% at 0% 36%, var(--suave), transparent); }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.35; }
@@ -138,6 +164,12 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+/* Con zonas en el fondo, la barra lleva las mismas en espejo (izquierda por derecha) y más altas, que ella es muy baja. */
+:root[data-fondo="zonas"] .nav { background:
+  radial-gradient(ellipse 60% 110% at 0% 40%, var(--fuerte), transparent),
+  radial-gradient(ellipse 55% 110% at 100% 100%, var(--fuerte), transparent),
+  radial-gradient(ellipse 35% 80% at 100% 0%, var(--suave), transparent),
+  var(--surface); }
 .nav button { position: relative; border: 0; background: none; min-height: 68px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: .9rem; color: var(--muted); border-radius: 12px; }
 .nav button[aria-current="page"] { color: var(--fg); font-weight: 700; }
 .nav button svg { width: 28px; height: 28px; }
@@ -895,6 +927,8 @@ a.boton { text-decoration: none; color: var(--fg); }
 /* En el móvil, tres y dos centrados; en la tablet, los cinco en una fila. */
 @media (min-width: 640px) { .elegir-estilo button { flex-basis: calc((100% - 32px) / 5); } }
 .elegir-estilo button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
+/* La segunda fila, la del fondo con zonas, pegada a la primera. */
+.elegir-estilo + .elegir-estilo { margin-top: 8px; }
 /* Cada muestra enseña el fondo y el color de marca de su estilo, sea cual sea el puesto. */
 .elegir-estilo .muestra { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--muted); flex: none; }
 .elegir-estilo [data-muestra="clasico"] { background: linear-gradient(135deg, #f1f3f6 50%, #61372e 50%); }
@@ -902,6 +936,12 @@ a.boton { text-decoration: none; color: var(--fg); }
 .elegir-estilo [data-muestra="good-coffee"] { background: linear-gradient(135deg, #efe6dc 50%, #4a2a1a 50%); }
 .elegir-estilo [data-muestra="espresso"] { background: linear-gradient(135deg, #17100c 50%, #dba871 50%); }
 .elegir-estilo [data-muestra="chocolate"] { background: linear-gradient(135deg, #3a261d 50%, #f5982a 50%); }
+/* Las del fondo con zonas, los mismos dos colores fundidos en vez de partidos. */
+.elegir-estilo [data-zonas][data-muestra="clasico"] { background: linear-gradient(135deg, #f1f3f6 20%, #61372e); }
+.elegir-estilo [data-zonas][data-muestra="soft-p3"] { background: linear-gradient(135deg, #faf4ec 20%, #d9620f); }
+.elegir-estilo [data-zonas][data-muestra="good-coffee"] { background: linear-gradient(135deg, #efe6dc 20%, #4a2a1a); }
+.elegir-estilo [data-zonas][data-muestra="espresso"] { background: linear-gradient(135deg, #17100c 20%, #dba871); }
+.elegir-estilo [data-zonas][data-muestra="chocolate"] { background: linear-gradient(135deg, #3a261d 20%, #f5982a); }
 
 /* El idioma, debajo de los estilos: el interruptor de la cola, con la altura de un dedo. */
 .elegir-idioma { display: flex; width: fit-content; min-height: 64px; margin: 16px auto 0; padding: 0 14px; gap: 12px; font-size: 1rem; color: var(--muted); }
