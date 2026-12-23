@@ -479,6 +479,16 @@ public class CatalogoModelos {
                 .toList();
     }
 
+    /**
+     * Los ids de los modelos que solo van en temporadas inactivas (alguna, y
+     * ninguna activa), de todos los clientes. El catálogo y la app de modelos
+     * no los enseñan salvo que se pida (decisión del usuario, diciembre de
+     * 2026); uno sin temporada sí se enseña.
+     */
+    public Set<Long> idsSoloEnTemporadasInactivas() {
+        return temporadasDeModelo.idsSoloEnTemporadasInactivas();
+    }
+
     /** Los ids de las temporadas en que ha ido un modelo. */
     public List<Long> temporadasDe(String cliente, String codigoModelo) {
         return modelo(cliente, codigoModelo).map(modelo -> temporadasDeModelo(modelo.getId())).orElse(List.of());

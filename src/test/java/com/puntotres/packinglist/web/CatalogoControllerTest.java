@@ -325,4 +325,69 @@ class CatalogoControllerTest {
         assertTrue(pagina.contains("data-col=\"unidades\"") && pagina.contains("data-col=\"forro\""),
                 "las columnas se marcan por nombre para poder ocultarlas");
     }
+
+    /**
+     * Un modelo que solo va en temporadas inactivas no sale si no se marca
+     * «Mostrar temporadas inactivas»; uno que va también en una activa, o que
+     * no va en ninguna, sale siempre. Las inactivas tampoco salen en el
+     * desplegable sin la casilla.
+     */
+    @Test
+    void losModelosDeTemporadasInactivasSoloSalenConLaCasilla() throws Exception {
+        Long inactivaA = archivo.guardar(null, "AMI", "CAT-INACTIVA-A", "p.xlsx", new byte[] {1}).getId();
+        Long inactivaB = archivo.guardar(null, "AMI", "CAT-INACTIVA-B", "p.xlsx", new byte[] {1}).getId();
+        Long activa = archivo.guardar(null, "AMI", "CAT-ACTIVA", "p.xlsx", new byte[] {1}).getId();
+        archivo.cambiarActiva(inactivaA, false);
+        archivo.cambiarActiva(inactivaB, false);
+        catalogo.asegurarArticulo("AMI", "ULL975.AL0001");
+        catalogo.asegurarArticulo("AMI", "ULL976.AL0001");
+        catalogo.asegurarArticulo("AMI", "ULL977.AL0001");
+        catalogo.asegurarArticulo("AMI", "ULL978.AL0001");
+        Long soloInactivas = catalogo.modelo("AMI", "ULL975").orElseThrow().getId();
+        Long unaDeCada = catalogo.modelo("AMI", "ULL976").orElseThrow().getId();
+        Long soloUnaInactiva = catalogo.modelo("AMI", "ULL978").orElseThrow().getId();
+        catalogo.vincularTemporada(soloInactivas, inactivaA);
+        catalogo.vincularTemporada(soloInactivas, inactivaB);
+        catalogo.vincularTemporada(unaDeCada, inactivaA);
+        catalogo.vincularTemporada(unaDeCada, activa);
+        catalogo.vincularTemporada(soloUnaInactiva, inactivaB);
+        // ULL977 no va en ninguna temporada.
+
+        MvcResult sinCasilla = mvc.perform(get("/catalogo").param("cliente", "AMI"))
+                .andExpect(status().isOk()).andReturn();
+        List<String> vistos = filas(sinCasilla).stream().map(FilaCatalogoVista::codigoModelo).toList();
+        assertFalse(vistos.contains("ULL975"), "solo en dos inactivas: no sale");
+        assertFalse(vistos.contains("ULL978"), "solo en una inactiva: no sale");
+        assertTrue(vistos.contains("ULL976"), "en una inactiva y una activa: sale");
+        assertTrue(vistos.contains("ULL977"), "sin temporada: sale");
+        String pagina = sinCasilla.getResponse().getContentAsString();
+        assertFalse(pagina.contains("<option value=\"" + inactivaA + "\""), "la inactiva no sale en el desplegable");
+        assertTrue(pagina.contains("<option value=\"" + activa + "\""), "la activa sí");
+        assertTrue(pagina.contains("Mostrar temporadas inactivas"));
+
+        MvcResult conCasilla = mvc.perform(get("/catalogo").param("cliente", "AMI").param("inactivas", "true"))
+                .andExpect(status().isOk()).andReturn();
+        List<String> todos = filas(conCasilla).stream().map(FilaCatalogoVista::codigoModelo).toList();
+        assertTrue(todos.containsAll(List.of("ULL975", "ULL976", "ULL977", "ULL978")));
+        assertTrue(conCasilla.getResponse().getContentAsString().contains("CAT-INACTIVA-A (inactiva)"),
+                "con la casilla, la inactiva sale en el desplegable y marcada");
+
+        // Filtrar por una inactiva solo vale con la casilla: sin ella no filtra.
+        MvcResult porInactiva = mvc.perform(get("/catalogo").param("cliente", "AMI")
+                        .param("temporada", String.valueOf(inactivaA)).param("inactivas", "true"))
+                .andExpect(status().isOk()).andReturn();
+        assertEquals(List.of("ULL975", "ULL976"), filas(porInactiva).stream()
+                .map(FilaCatalogoVista::codigoModelo).sorted().toList());
+    }
+
+    /** Tocar un modelo con la casilla marcada vuelve al catálogo con ella marcada. */
+    @Test
+    void lasAccionesVuelvenConLaCasillaMarcada() throws Exception {
+        mvc.perform(post("/catalogo/articulo/nuevo").param("cliente", "AMI")
+                        .param("referencia", "ULL975.AL0002").param("inactivas", "true"))
+                .andExpect(redirectedUrl("/catalogo?cliente=AMI&inactivas=true"));
+        mvc.perform(post("/catalogo/articulo/nuevo").param("cliente", "AMI")
+                        .param("referencia", "ULL975.AL0003"))
+                .andExpect(redirectedUrl("/catalogo?cliente=AMI"));
+    }
 }

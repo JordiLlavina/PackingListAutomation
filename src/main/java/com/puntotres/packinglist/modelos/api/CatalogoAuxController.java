@@ -61,9 +61,10 @@ public class CatalogoAuxController {
                 .toList();
     }
 
+    /** Las activas del cliente: una inactiva no sale en ningún desplegable. */
     @GetMapping("/temporadas")
     public List<TemporadaDto> temporadas(@RequestParam String cliente) {
-        return temporadas.de(cliente).stream()
+        return temporadas.activasDe(cliente).stream()
                 .map(resumen -> new TemporadaDto(resumen.id(), resumen.temporada()))
                 .toList();
     }
@@ -80,7 +81,8 @@ public class CatalogoAuxController {
             throw new IllegalArgumentException("No hay ningún cliente " + nueva.cliente());
         }
         if (temporadas.yaExiste(clave, nombre, null)) {
-            throw new IllegalArgumentException("Ya existe la temporada " + nombre + " de " + clave);
+            throw new IllegalArgumentException("Ya existe la temporada " + nombre + " de " + clave
+                    + (temporadas.existeInactiva(clave, nombre) ? ", pero está inactiva: actívala en /temporadas" : ""));
         }
         TemporadaGuardada guardada = temporadas.guardar(null, clave, nombre, (FicheroExcel) null, null);
         return ResponseEntity.status(HttpStatus.CREATED)

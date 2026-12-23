@@ -86,12 +86,13 @@ public class EdicionModeloController {
     /** El lápiz del catálogo: empieza (o vuelve a empezar) la edición de ese modelo y abre su página. */
     @GetMapping("/catalogo/modelos/{modeloId}/editar")
     public String abrir(@PathVariable Long modeloId, @RequestParam(required = false) Long temporada,
+                        @RequestParam(defaultValue = "false") boolean inactivas,
                         RedirectAttributes redirect) {
         Path directorio = null;
         try {
             directorio = Files.createTempDirectory(ConversorFotos.PREFIJO_DIRECTORIO);
             LoteCarga lote = constructor.paraEditar(modeloId, directorio);
-            enCurso.empezar(modeloId, lote, temporada);
+            enCurso.empezar(modeloId, lote, temporada, inactivas);
             return "redirect:/catalogo/modelos/" + modeloId + "/edicion";
         } catch (IllegalArgumentException e) {
             CorteEnCurso.borrar(directorio);
@@ -119,7 +120,7 @@ public class EdicionModeloController {
         }
         model.addAttribute("modeloId", modeloId);
         model.addAttribute("titulo", "Editar el modelo " + visible);
-        model.addAttribute("volver", volver(lote.cliente(), edicion.temporadaCatalogo()));
+        model.addAttribute("volver", volver(lote.cliente(), edicion.temporadaCatalogo(), edicion.inactivasCatalogo()));
         return "catalogo-editar-modelo";
     }
 
@@ -144,7 +145,7 @@ public class EdicionModeloController {
         }
         enCurso.terminar(modeloId);
         redirect.addFlashAttribute("mensaje", "Guardado el modelo " + visible + ".");
-        return "redirect:" + volver(lote.cliente(), edicion.temporadaCatalogo());
+        return "redirect:" + volver(lote.cliente(), edicion.temporadaCatalogo(), edicion.inactivasCatalogo());
     }
 
     /** «Cancelar»: no se guarda nada y se vuelve al catálogo. */
@@ -153,7 +154,7 @@ public class EdicionModeloController {
         Edicion edicion = enCurso.de(modeloId).orElse(null);
         enCurso.terminar(modeloId);
         return "redirect:" + (edicion == null ? "/catalogo" : volver(edicion.lote().cliente(),
-                edicion.temporadaCatalogo()));
+                edicion.temporadaCatalogo(), edicion.inactivasCatalogo()));
     }
 
     /** Un documento que el modelo ya tiene, para abrirlo desde la edición. Solo los de ese modelo. */
@@ -248,12 +249,18 @@ public class EdicionModeloController {
         return enCurso.de(modeloId).map(Edicion::lote).orElseThrow(SinEdicion::new);
     }
 
-    /** El catálogo con el cliente del modelo y la temporada con la que estaba filtrado. */
-    private static String volver(String cliente, Long temporada) {
+    /**
+     * El catálogo con el cliente del modelo, la temporada con la que estaba
+     * filtrado y «Mostrar temporadas inactivas» si estaba marcado.
+     */
+    private static String volver(String cliente, Long temporada, boolean inactivas) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/catalogo")
                 .queryParam("cliente", cliente == null ? "" : cliente.trim().toUpperCase(Locale.ROOT));
         if (temporada != null) {
             uri.queryParam("temporada", temporada);
+        }
+        if (inactivas) {
+            uri.queryParam("inactivas", true);
         }
         return uri.build().toUriString();
     }

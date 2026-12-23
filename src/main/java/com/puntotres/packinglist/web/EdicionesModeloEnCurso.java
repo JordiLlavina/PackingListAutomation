@@ -27,8 +27,11 @@ import jakarta.annotation.PreDestroy;
 @SessionScope
 public class EdicionesModeloEnCurso {
 
-    /** Una edición en marcha: su lote y adónde volver del catálogo. */
-    public record Edicion(LoteCarga lote, Long temporadaCatalogo) {
+    /**
+     * Una edición en marcha: su lote y adónde volver del catálogo (la
+     * temporada y si enseñaba las temporadas inactivas).
+     */
+    public record Edicion(LoteCarga lote, Long temporadaCatalogo, boolean inactivasCatalogo) {
     }
 
     private final Map<Long, Edicion> ediciones = new HashMap<>();
@@ -39,8 +42,14 @@ public class EdicionesModeloEnCurso {
 
     /** Empieza la edición de ese modelo; la que hubiera del mismo modelo se tira. */
     public synchronized void empezar(Long modeloId, LoteCarga lote, Long temporadaCatalogo) {
+        empezar(modeloId, lote, temporadaCatalogo, false);
+    }
+
+    /** Como la otra, recordando si el catálogo enseñaba las temporadas inactivas. */
+    public synchronized void empezar(Long modeloId, LoteCarga lote, Long temporadaCatalogo,
+                                     boolean inactivasCatalogo) {
         terminar(modeloId);
-        ediciones.put(modeloId, new Edicion(lote, temporadaCatalogo));
+        ediciones.put(modeloId, new Edicion(lote, temporadaCatalogo, inactivasCatalogo));
     }
 
     /** Guardada o cancelada: el lote se suelta y su directorio se borra. */

@@ -1540,6 +1540,11 @@ main.catalogo { max-width: 100rem; }
 .catalogo-cabecera .fila-filtros { display: flex; flex-wrap: wrap; gap: 1rem 1.4rem; align-items: flex-end; }
 .catalogo-cabecera .fila-filtros label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
 .catalogo-cabecera #buscar { min-width: 18rem; }
+/* «Mostrar temporadas inactivas», a la derecha de todo de la fila de filtros. */
+.catalogo-cabecera .fila-filtros .casilla-inactivas {
+    margin-left: auto; flex-direction: row; align-items: center; gap: 0.4rem; padding-bottom: 0.5rem;
+}
+.catalogo-cabecera .fila-filtros .casilla-inactivas input { margin: 0; }
 .vistas { display: inline-flex; border: 1px solid var(--borde-tarjeta-fuerte); border-radius: 6px; overflow: hidden; }
 .vistas button {
     margin: 0; border: 0; border-radius: 0; background: var(--superficie); color: var(--tinta);
@@ -1923,6 +1928,9 @@ button.enlace:hover { background: none; color: var(--acento); }
 .temporada-guardada .temporada-nombre { min-width: 14rem; display: flex; gap: 0.6rem; align-items: baseline; }
 .temporada-guardada .texto-suave { color: var(--texto-suave); }
 .temporada-guardada.editandose { background: var(--acento-suave-fin); }
+/* Una temporada inactiva: atenuada, pero sus botones (Activar, Editar) a plena vista. */
+.temporada-guardada.inactiva .temporada-nombre strong,
+.temporada-guardada.inactiva .pie-temporada { color: var(--texto-tenue); }
 /* El filtro por cliente de la lista esconde filas con hidden, y el display:flex
    de la fila le ganaría al atributo. */
 .temporada-guardada[hidden], #sinTemporadasDelCliente[hidden] { display: none !important; }
@@ -2750,8 +2758,7 @@ header.cabecera .estrella-propuestas {
 .crear-temporada { align-self: flex-start; }
 .instruccion-entrada { padding: 0.3rem 0.6rem; border-left: 3px solid var(--acento); background: var(--acento-suave-fin); }
 .texto-correo pre { white-space: pre-wrap; font: inherit; font-size: 0.9rem; max-height: 16rem; overflow: auto; }
-.nombre-documento { margin: 0.8rem 0 0.3rem; }
-.visor-pdf { width: 100%; height: 72vh; border: 1px solid var(--borde); border-radius: 4px; background: #fff; }
+.nombre-documento { margin: 0.8rem 0 0.3rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .visor-imagen { max-width: 100%; max-height: 60vh; border: 1px solid var(--borde); border-radius: 4px; }
 .lecturas { margin: 0.6rem 0 0; font-size: 0.85rem; }
 

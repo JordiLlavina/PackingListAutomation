@@ -30,7 +30,8 @@
             <label>Temporada
                 <select name="temporada" id="temporada" onchange="this.form.submit()">
                     <option value="" th:selected="${temporadaId == null}">Todas</option>
-                    <option th:each="t : ${temporadas}" th:value="${t.id}" th:text="${t.temporada}"
+                    <option th:each="t : ${temporadas}" th:value="${t.id}"
+                            th:text="${t.activa} ? ${t.temporada} : |${t.temporada} (inactiva)|"
                             th:selected="${t.id == temporadaId}"></option>
                 </select>
             </label>
@@ -41,6 +42,14 @@
                 <button type="button" data-vista="todo">Todo</button>
                 <button type="button" data-vista="personalizada" hidden>Personalizada</button>
             </div>
+            <!-- Apagada de entrada: los modelos que solo van en temporadas
+                 inactivas no salen, ni esas temporadas en el desplegable. -->
+            <label class="casilla-inactivas"
+                   title="Enseña también los modelos que solo van en temporadas inactivas, y esas temporadas en el desplegable">
+                <input type="checkbox" name="inactivas" value="true" id="inactivas"
+                       th:checked="${inactivas}" onchange="this.form.submit()">
+                Mostrar temporadas inactivas
+            </label>
         </form>
         <div class="chips" id="columnasActivas">
             <div class="desplegable-columnas" id="desplegableColumnas" hidden>
@@ -276,6 +285,25 @@
         const CLIENTE = /*[[${cliente}]]*/ '';
         const BASE = /*[[@{/}]]*/ '/';
         /*]]>*/
+        // Con «Mostrar temporadas inactivas» marcado, cada envío de la página
+        // (altas, bajas, fotos) y el lápiz lo llevan consigo: el servidor
+        // vuelve con él al catálogo, y sin él el modelo de una temporada
+        // inactiva que se acaba de tocar desaparecería de la vista.
+        (function () {
+            if (!document.getElementById('inactivas').checked) { return; }
+            document.querySelectorAll('form[method="post"]').forEach(function (formulario) {
+                const oculto = document.createElement('input');
+                oculto.type = 'hidden';
+                oculto.name = 'inactivas';
+                oculto.value = 'true';
+                formulario.appendChild(oculto);
+            });
+            document.querySelectorAll('.acciones-modelo a.boton-icono').forEach(function (enlace) {
+                const destino = new URL(enlace.href, location.href);
+                destino.searchParams.set('inactivas', 'true');
+                enlace.href = destino.pathname + destino.search;
+            });
+        })();
         (function () {
             if (!CLIENTE) { return; }
             // --- Columnas: vistas por tarea, chips y el desplegable para añadir ---

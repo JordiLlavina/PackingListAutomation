@@ -105,12 +105,23 @@ public class VistasCarga {
         }
         normales.addAll(grises);
         // En «Añadir modelo» se puede elegir cualquier cliente; en lo demás solo cuenta el del lote.
+        // Las temporadas inactivas no se ofrecen, salvo las que ya lleva un
+        // modelo del lote (editar uno de una temporada inactiva): sin su
+        // nombre, su chip o su desplegable se quedarían en blanco.
+        java.util.Set<Long> yaElegidas = new java.util.HashSet<>();
+        for (ModeloEnCarga modelo : lote.modelos) {
+            if (modelo.temporadaId != null) {
+                yaElegidas.add(modelo.temporadaId);
+            }
+            yaElegidas.addAll(modelo.temporadas);
+        }
         Map<String, VistaCliente> losClientes = new LinkedHashMap<>();
         clientes.getClientes().forEach((clave, config) -> {
             if (lote.origen == OrigenCarga.MANUAL || clave.equals(lote.cliente)) {
                 losClientes.put(clave, new VistaCliente(clave, config.getNombre(),
                         constructor.parteReferencias(clave),
                         temporadas.de(clave).stream()
+                                .filter(temporada -> temporada.activa() || yaElegidas.contains(temporada.id()))
                                 .map(temporada -> new Opcion(String.valueOf(temporada.id()), temporada.temporada()))
                                 .toList()));
             }

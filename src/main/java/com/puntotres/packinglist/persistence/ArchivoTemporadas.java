@@ -35,25 +35,38 @@ public class ArchivoTemporadas {
         return repositorio.resumenes();
     }
 
-    /** Todas las de un cliente, tengan los excels que tengan. */
+    /**
+     * Todas las de un cliente, tengan los excels que tengan, activas o no.
+     * Para validar o para poner nombre a un id; un desplegable usa
+     * {@link #activasDe}.
+     */
     public List<ResumenTemporada> de(String cliente) {
         return cliente == null ? List.of() : repositorio.resumenesDe(cliente);
     }
 
-    /** Solo las que tienen excel de pedido: las que /colores puede leer. */
-    public List<ResumenTemporada> dePedido(String cliente) {
-        return de(cliente).stream().filter(ResumenTemporada::conPedido).toList();
+    /**
+     * Las activas de un cliente: las que se ofrecen en un desplegable. Una
+     * inactiva no sale en ninguno (decisión del usuario, diciembre de 2026).
+     */
+    public List<ResumenTemporada> activasDe(String cliente) {
+        return de(cliente).stream().filter(ResumenTemporada::activa).toList();
     }
 
-    /** Las que tienen excel de pedido, agrupadas por clave de cliente. */
+    /** Solo las activas que tienen excel de pedido: las que /colores ofrece. */
+    public List<ResumenTemporada> dePedido(String cliente) {
+        return activasDe(cliente).stream().filter(ResumenTemporada::conPedido).toList();
+    }
+
+    /** Las activas que tienen excel de pedido, agrupadas por clave de cliente. */
     public Map<String, List<ResumenTemporada>> porCliente() {
         return agrupar(ResumenTemporada::conPedido);
     }
 
+    /** Las ACTIVAS que pasan el filtro, agrupadas por cliente: todo lo que sale de aquí va a un desplegable. */
     private Map<String, List<ResumenTemporada>> agrupar(Predicate<ResumenTemporada> filtro) {
         Map<String, List<ResumenTemporada>> agrupadas = new LinkedHashMap<>();
         for (ResumenTemporada temporada : todas()) {
-            if (filtro.test(temporada)) {
+            if (temporada.activa() && filtro.test(temporada)) {
                 agrupadas.computeIfAbsent(temporada.cliente(), clave -> new ArrayList<>())
                         .add(temporada);
             }
@@ -153,6 +166,17 @@ public class ArchivoTemporadas {
                 .isPresent();
     }
 
+    /**
+     * ¿La temporada de ese nombre que ya existe está inactiva? Para decir
+     * «actívala» y no «elígela en la lista» a quien intenta crearla otra vez
+     * desde un formulario, cuyo desplegable no la ofrece.
+     */
+    public boolean existeInactiva(String cliente, String temporada) {
+        return repositorio.findByClienteAndTemporadaIgnoreCase(cliente, temporada)
+                .filter(existente -> !existente.isActiva())
+                .isPresent();
+    }
+
     /** Alta o corrección con solo el excel de pedido; ver la versión con los dos. */
     @Transactional
     public TemporadaGuardada guardar(Long id, String cliente, String temporada,
@@ -182,6 +206,14 @@ public class ArchivoTemporadas {
     @Transactional
     public void quitarPedido(Long id) {
         conFichero(id).ifPresent(TemporadaGuardada::quitarPedido);
+    }
+
+    /** Activa o inactiva una temporada; no toca sus excels ni sus modelos. Vacío si ya no existe. */
+    @Transactional
+    public Optional<TemporadaGuardada> cambiarActiva(Long id, boolean activa) {
+        Optional<TemporadaGuardada> temporada = conFichero(id);
+        temporada.ifPresent(guardada -> guardada.cambiarActiva(activa));
+        return temporada;
     }
 
     @Transactional

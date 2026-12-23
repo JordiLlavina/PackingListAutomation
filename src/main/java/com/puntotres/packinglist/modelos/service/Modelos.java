@@ -161,7 +161,12 @@ public class Modelos {
             candidatos = repositorio.findAll();
         }
         String texto = vacio(f.texto()) ? null : f.texto().trim().toUpperCase(Locale.ROOT);
+        // Los que solo van en temporadas inactivas no salen en las listas
+        // (decisión del usuario, diciembre de 2026); su ficha, por id o QR, sí.
+        // Con una temporada pedida a propósito no se esconde nada de ella.
+        Set<Long> escondidos = f.temporadaId() != null ? Set.of() : catalogo.idsSoloEnTemporadasInactivas();
         List<Modelo> elegidos = candidatos.stream()
+                .filter(modelo -> !escondidos.contains(modelo.getId()))
                 .filter(modelo -> cliente == null || cliente.equals(modelo.getCliente()))
                 .filter(modelo -> f.etapa() == null || f.etapa() == modelo.getEtapa())
                 .filter(modelo -> !Boolean.TRUE.equals(f.sinEtiqueta()) || modelo.getEtiquetaImpresaEn() == null)

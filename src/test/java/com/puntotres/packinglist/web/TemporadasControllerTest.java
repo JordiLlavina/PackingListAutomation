@@ -481,4 +481,43 @@ class TemporadasControllerTest {
         assertTrue(archivo.conProduccionParaElEnvio(id, "KAMI").isPresent());
         assertTrue(archivo.paraElEnvio(id, "KAMI").isPresent(), "por el nombre sí sigue valiendo");
     }
+
+    /**
+     * Inactivar una temporada desde la lista la quita de todos los
+     * desplegables sin borrar nada, y activarla la devuelve.
+     */
+    @Test
+    void unaTemporadaInactivaNoSaleEnLosDesplegables() throws Exception {
+        Long id = alta("AMI", "INACTIVABLE", "inactivable.xlsx");
+        assertTrue(enLosDesplegables(id), "recién guardada está activa");
+
+        mvc.perform(post("/temporadas/activa").param("id", String.valueOf(id)).param("activa", "false"))
+                .andExpect(redirectedUrl("/temporadas"))
+                .andExpect(flash().attribute("mensaje", containsString("Inactivada la temporada INACTIVABLE")));
+        assertFalse(enLosDesplegables(id));
+        assertTrue(archivo.de("AMI").stream().anyMatch(t -> t.id().equals(id) && !t.activa()),
+                "sigue guardada, y la lista de /temporadas la enseña");
+        assertTrue(archivo.conPedidoParaElEnvio(id, "AMI").isPresent(), "sus excels no se tocan");
+        mvc.perform(get("/temporadas"))
+                .andExpect(content().string(containsString("Inactiva")))
+                .andExpect(content().string(containsString(">Activar<")));
+
+        mvc.perform(post("/temporadas/activa").param("id", String.valueOf(id)).param("activa", "true"))
+                .andExpect(flash().attribute("mensaje", containsString("Activada")));
+        assertTrue(enLosDesplegables(id));
+    }
+
+    private boolean enLosDesplegables(Long id) {
+        String elId = String.valueOf(id);
+        boolean entrada = archivo.paraElDesplegable().getOrDefault("AMI", List.of()).stream()
+                .anyMatch(t -> t.get("id").equals(elId));
+        boolean corte = archivo.paraElDesplegableDelCorte().getOrDefault("AMI", List.of()).stream()
+                .anyMatch(t -> t.get("id").equals(elId));
+        boolean colores = archivo.dePedido("AMI").stream().anyMatch(t -> t.id().equals(id));
+        boolean activas = archivo.activasDe("AMI").stream().anyMatch(t -> t.id().equals(id));
+        assertEquals(entrada, corte, "todos los desplegables dicen lo mismo");
+        assertEquals(entrada, colores, "todos los desplegables dicen lo mismo");
+        assertEquals(entrada, activas, "todos los desplegables dicen lo mismo");
+        return entrada;
+    }
 }

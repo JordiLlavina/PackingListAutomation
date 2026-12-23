@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -83,7 +85,8 @@ public class CatalogoController {
 
     @GetMapping("/catalogo")
     public String catalogo(@RequestParam(required = false) String cliente,
-                           @RequestParam(required = false) Long temporada, Model model) {
+                           @RequestParam(required = false) Long temporada,
+                           @RequestParam(defaultValue = "false") boolean inactivas, Model model) {
         Map<String, String> clientes = new LinkedHashMap<>();
         catalogoClientes.getClientes().forEach((clave, config) -> clientes.put(clave, config.getNombre()));
         String elegido = cliente == null || cliente.isBlank() ? null : cliente.trim().toUpperCase(Locale.ROOT);
@@ -93,7 +96,9 @@ public class CatalogoController {
         model.addAttribute("clientes", clientes);
         model.addAttribute("cliente", elegido);
         model.addAttribute("nombreCliente", elegido == null ? "" : clientes.get(elegido));
-        List<ResumenTemporada> delCliente = elegido == null ? List.of() : temporadas.de(elegido);
+        // Las temporadas inactivas solo salen en el desplegable con «Mostrar temporadas inactivas».
+        List<ResumenTemporada> delCliente = elegido == null ? List.of()
+                : inactivas ? temporadas.de(elegido) : temporadas.activasDe(elegido);
         // El selector de cliente envía el formulario entero, con la temporada del
         // cliente anterior: una que no sea de este no filtra nada.
         Long laTemporada = temporada != null && delCliente.stream().anyMatch(t -> t.id().equals(temporada))
@@ -102,7 +107,8 @@ public class CatalogoController {
         model.addAttribute("temporadaId", laTemporada);
         model.addAttribute("nombreTemporada", delCliente.stream().filter(t -> t.id().equals(laTemporada))
                 .map(ResumenTemporada::temporada).findFirst().orElse(""));
-        model.addAttribute("filas", elegido == null ? List.of() : filas(elegido, laTemporada));
+        model.addAttribute("inactivas", inactivas);
+        model.addAttribute("filas", elegido == null ? List.of() : filas(elegido, laTemporada, inactivas));
         model.addAttribute("tamanos", taras.tamanosDeMayorAMenor());
         model.addAttribute("tipos", TipoArticulo.values());
         model.addAttribute("coloresCliente", elegido == null ? List.of() : tablaColores.de(elegido));
@@ -356,8 +362,14 @@ public class CatalogoController {
 
     // --- Internos ---
 
-    private List<FilaCatalogoVista> filas(String cliente, Long temporadaId) {
+    /**
+     * Las filas del catálogo. Sin {@code inactivas}, los modelos que solo van
+     * en temporadas inactivas no salen (decisión del usuario, diciembre de
+     * 2026); uno sin temporada, o que va también en una activa, sí.
+     */
+    private List<FilaCatalogoVista> filas(String cliente, Long temporadaId, boolean inactivas) {
         Set<Long> enLaTemporada = temporadaId == null ? null : catalogo.idsDeModeloEn(cliente, temporadaId);
+        Set<Long> escondidos = inactivas ? Set.of() : catalogo.idsSoloEnTemporadasInactivas();
         Map<String, String> nombreDeTemporada = new LinkedHashMap<>();
         for (ResumenTemporada temporada : temporadas.de(cliente)) {
             nombreDeTemporada.put(String.valueOf(temporada.id()), temporada.temporada());
@@ -379,7 +391,8 @@ public class CatalogoController {
         Map<String, List<ResumenFoto>> fotosDe = fotos.de(cliente,
                 modelos.stream().map(Modelo::getCodigo).filter(Objects::nonNull).toList());
         for (Modelo modelo : modelos) {
-            if (enLaTemporada != null && !enLaTemporada.contains(modelo.getId())) {
+            if (enLaTemporada != null && !enLaTemporada.contains(modelo.getId())
+                    || escondidos.contains(modelo.getId())) {
                 continue;
             }
             List<String> nombresTemporada = catalogo.temporadasDeModelo(modelo.getId()).stream()
@@ -427,12 +440,28 @@ public class CatalogoController {
         }
     }
 
+    /**
+     * De vuelta al catálogo con el cliente y la temporada en que se estaba, y
+     * con «Mostrar temporadas inactivas» si estaba marcado: el script de la
+     * página añade {@code inactivas=true} a cada formulario POST cuando lo
+     * está; sin eso, tras tocar un modelo de una temporada inactiva, este
+     * desaparecería de la vista.
+     */
     private static String volver(String cliente, Long temporada) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/catalogo")
                 .queryParam("cliente", cliente == null ? "" : cliente.trim().toUpperCase(Locale.ROOT));
         if (temporada != null) {
             uri.queryParam("temporada", temporada);
         }
+        if (conInactivas()) {
+            uri.queryParam("inactivas", true);
+        }
         return "redirect:" + uri.build().toUriString();
+    }
+
+    /** ¿Lleva la petición en curso {@code inactivas=true}? */
+    private static boolean conInactivas() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes atributos
+                && "true".equals(atributos.getRequest().getParameter("inactivas"));
     }
 }
