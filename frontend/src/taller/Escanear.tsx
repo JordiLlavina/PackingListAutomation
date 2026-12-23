@@ -10,6 +10,7 @@ import type { ModeloFicha } from '../comun/modelos';
 import { idDeModelo } from '../comun/qr';
 import { toast } from '../comun/toast';
 import { useBorrador } from './cambio/Borrador';
+import { tr } from '../comun/idioma';
 
 /** Lo que usamos del BarcodeDetector, que TypeScript todavía no trae. */
 type DetectorQr = { detect: (fuente: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
@@ -40,7 +41,7 @@ export default function Escanear() {
       ultimo.current = { texto, hora: ahora };
       const id = idDeModelo(texto);
       if (id === null) {
-        toast('Este código no es de una etiqueta de patrón');
+        toast(tr('Este código no es de una etiqueta de patrón'));
         return;
       }
       if (!paraCambio) {
@@ -58,7 +59,7 @@ export default function Escanear() {
         })
         .catch((e: unknown) => {
           ocupado.current = false;
-          toast(e instanceof ErrorApi ? e.message : 'No se ha podido cargar el modelo');
+          toast(e instanceof ErrorApi ? e.message : tr('No se ha podido cargar el modelo'));
         });
     },
     [paraCambio, navegar, elegirModelo],
@@ -125,18 +126,17 @@ export default function Escanear() {
 
   return (
     <>
-      <h2 className="pregunta">Apunta al QR de la etiqueta del patrón</h2>
       {sinCamara ? (
-        <p className="ayuda" role="alert">No puedo usar la cámara.</p>
+        <p className="ayuda" role="alert">{tr('No puedo usar la cámara.')}</p>
       ) : (
         <div className="escaner">
-          <video ref={video} playsInline muted autoPlay aria-label="Vista de la cámara" />
+          <video ref={video} playsInline muted autoPlay aria-label={tr('Vista de la cámara')} />
           <div className="marco" />
         </div>
       )}
       <div className="acciones">
         <button className="boton ancho" type="button" onClick={() => navegar(paraCambio ? '/cambio' : '/modelos')}>
-          No puedo escanear: elegir en la lista
+          {tr('No puedo escanear: elegir en la lista')}
         </button>
       </div>
     </>

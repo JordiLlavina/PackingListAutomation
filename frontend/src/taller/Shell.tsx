@@ -1,6 +1,7 @@
-// El marco de la cara de taller (la tablet), copiado de la maqueta: cabecera
-// pegada arriba con el título y, si hace falta, «atrás»; el contenido con
-// scroll; la barra inferior con los cuatro destinos, y el botón flotante de
+// El marco de la cara de taller (la tablet): la cabecera pegada arriba solo en
+// las pantallas con «atrás», con la flecha y el título (o la pregunta) en la
+// misma línea; las demás no llevan, para dar espacio; el contenido con scroll;
+// la barra inferior con los cuatro destinos, y el botón flotante de
 // escanear en las pantallas de consulta. Cada ruta dice en su `handle` cómo
 // se pinta el marco (ver Pantalla). El marco también lleva la consulta de la
 // bandeja (useBandeja), que comparten la pepita de «Bandeja de Entrada», la losa
@@ -8,15 +9,16 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Outlet, useMatches, useNavigate, type Params } from 'react-router';
 import { Icono, type NombreIcono } from '../comun/iconos';
-import { LogoPuntotres } from '../comun/LogoPuntotres';
 import { llegaronNuevas } from '../comun/modificaciones';
 import { toast } from '../comun/toast';
 import { ProveedorBandeja, useBandeja } from '../comun/useBandeja';
+import { tr, useIdioma } from '../comun/idioma';
 
 export type Seccion = 'inicio' | 'ordenes' | 'avisos' | 'modelos';
 
 /** Lo que cada ruta del taller le dice al marco. */
 export type Pantalla = {
+  /** Al lado de la flecha; sin `atras` no hay cabecera y solo lo oye un lector de pantalla. */
   titulo: string;
   /**
    * Destino de «atrás» si no hay historial; sin él no hay botón. Con una
@@ -39,11 +41,11 @@ const DESTINOS: { seccion: Seccion; ruta: string; texto: string; icono: NombreIc
   { seccion: 'modelos', ruta: '/modelos', texto: 'Modelos', icono: 'bolso' },
 ];
 
-const PANTALLA_POR_DEFECTO: Pantalla = { titulo: 'Inicio · Puntotres', seccion: 'inicio' };
+const PANTALLA_POR_DEFECTO: Pantalla = { titulo: 'Inicio', seccion: 'inicio' };
 
 /**
  * El título que una pantalla pone en la cabecera cuando el de su ruta no basta
- * (la ficha de un modelo lleva su referencia, como en la maqueta). Mientras
+ * (la ficha de un modelo lleva su referencia; la nota de voz, según se graba). Mientras
  * llega, o con null, se ve el título fijo de la ruta; al salir de la pantalla
  * vuelve el fijo.
  */
@@ -67,13 +69,14 @@ function useAvisoDeOrdenNueva(nuevas: number | undefined) {
     if (nuevas === undefined) return;
     if (llegaronNuevas(anterior.current, nuevas)) {
       navigator.vibrate?.(200);
-      toast('Tienes una orden nueva');
+      toast(tr('Tienes una orden nueva'));
     }
     anterior.current = nuevas;
   }, [nuevas]);
 }
 
 function Marco() {
+  const idioma = useIdioma();
   const navegar = useNavigate();
   const matches = useMatches();
   const ultima = matches.at(-1);
@@ -91,26 +94,27 @@ function Marco() {
 
   return (
     <>
-      <header className="cabecera">
-        {destinoAtras && (
-          <button className="atras" type="button" aria-label="Volver" onClick={atras}>
+      {destinoAtras ? (
+        <header className="cabecera con-atras">
+          <button className="atras" type="button" aria-label={tr('Volver')} onClick={atras}>
             <Icono nombre="atras" />
           </button>
-        )}
-        <LogoPuntotres className="logo" />
-        <h1>{tituloPropio ?? pantalla.titulo}</h1>
-      </header>
+          <h1>{tituloPropio ?? tr(pantalla.titulo)}</h1>
+        </header>
+      ) : (
+        <h1 className="solo-lector">{tr(pantalla.titulo)}</h1>
+      )}
       <main>
         <TituloContexto.Provider value={setTituloPropio}>
           <Outlet />
         </TituloContexto.Provider>
       </main>
       {pantalla.fab && (
-        <button className="fab" type="button" aria-label="Escanear etiqueta" title="Escanear etiqueta" onClick={() => navegar('/escanear')}>
+        <button className="fab" type="button" aria-label={tr('Escanear etiqueta')} title={tr('Escanear etiqueta')} onClick={() => navegar('/escanear')}>
           <Icono nombre="qr" />
         </button>
       )}
-      <nav className="nav" aria-label="Secciones">
+      <nav className="nav" aria-label={tr('Secciones')}>
         {DESTINOS.map((d) => {
           const numero = pendientes[d.seccion] ?? 0;
           return (
@@ -121,9 +125,9 @@ function Marco() {
               onClick={() => navegar(d.ruta)}
             >
               <Icono nombre={d.icono} />
-              <span>{d.texto}</span>
+              <span>{tr(d.texto)}</span>
               {numero > 0 && (
-                <span className="pepita" aria-label={`${numero} ${numero === 1 ? 'nueva' : 'nuevas'}`}>
+                <span className="pepita" aria-label={numero === 1 && idioma === 'es' ? '1 nueva' : tr('{n} nuevas', { n: numero })}>
                   {numero}
                 </span>
               )}

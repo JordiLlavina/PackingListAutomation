@@ -3,29 +3,29 @@
 // las fotos cuando hay al menos una.
 import { Navigate, useNavigate } from 'react-router';
 import { Icono } from '../../comun/iconos';
-import { useTitulo } from '../Shell';
 import { useBorrador } from './Borrador';
 import Pasos from './Pasos';
 import { useTiposCambio } from './tipos';
+import { tr } from '../../comun/idioma';
 
 export default function QueHasCambiado() {
   const navegar = useNavigate();
   const { modelo, tipos: marcados, alternarTipo } = useBorrador();
   const { tipos, error, reintentar } = useTiposCambio();
-  useTitulo(modelo ? `${modelo.referencia} · ${modelo.nombre}` : null);
 
   if (!modelo) return <Navigate to="/cambio" replace />;
 
   return (
     <>
       <Pasos />
-      <h2 className="pregunta">¿Qué has cambiado?</h2>
-      <p className="sub">Puedes marcar varias.</p>
+      <p className="sub">
+        {modelo.referencia} · {modelo.nombre}. {tr('Puedes marcar varias.')}
+      </p>
       {error ? (
         <div className="vacio">
           <b>{error}</b>
           <button className="boton" type="button" onClick={reintentar}>
-            Reintentar
+            {tr('Reintentar')}
           </button>
         </div>
       ) : (
@@ -34,13 +34,13 @@ export default function QueHasCambiado() {
             {tipos?.map((t) => (
               <button key={t.clave} className="opcion" type="button" aria-pressed={marcados.includes(t.clave)} onClick={() => alternarTipo(t.clave)}>
                 <Icono nombre={t.icono} />
-                <span>{t.texto}</span>
+                <span>{tr(t.texto)}</span>
               </button>
             ))}
           </div>
           <div className="acciones">
-            <button className="boton ok ancho" type="button" disabled={marcados.length === 0} onClick={() => navegar('/cambio/fotos')}>
-              {marcados.length > 1 ? `Siguiente (${marcados.length})` : 'Siguiente'}
+            <button className="boton fino ok ancho" type="button" disabled={marcados.length === 0} onClick={() => navegar('/cambio/fotos')}>
+              {marcados.length > 1 ? tr('Siguiente ({n})', { n: marcados.length }) : tr('Siguiente')}
             </button>
           </div>
         </>

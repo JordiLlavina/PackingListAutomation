@@ -5,12 +5,13 @@
 // usuario). La misma en la bandeja y en la cola del despacho, en el detalle
 // de una orden y en la Bandeja de Entrada del taller.
 import { estiloFechaObjetivo } from './modificaciones';
+import { tr } from './idioma';
 
 export default function FechaObjetivo({ fecha, hoy }: { fecha: string | null; hoy?: Date }) {
   if (!fecha) return null;
   const e = estiloFechaObjetivo(fecha, hoy);
   return (
-    <span className="pill fecha-objetivo" style={{ background: e.fondo, color: e.tinta }} title={`Fecha objetivo: ${e.detalle}`} data-dias={e.dias}>
+    <span className="pill fecha-objetivo" style={{ background: e.fondo, color: e.tinta }} title={tr('Fecha objetivo: {d}', { d: e.detalle })} data-dias={e.dias}>
       {e.texto}
     </span>
   );

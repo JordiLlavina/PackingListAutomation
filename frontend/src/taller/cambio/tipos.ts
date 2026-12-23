@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorApi, api } from '../../comun/api';
 import { esNombreIcono, type NombreIcono } from '../../comun/iconos';
+import { tr } from '../../comun/idioma';
 
 export type TipoCambio = { clave: string; texto: string; icono: NombreIcono };
 
@@ -27,7 +28,7 @@ export function useTiposCambio(): { tipos: TipoCambio[] | null; error: string | 
     setError(null);
     pedir()
       .then(setTipos)
-      .catch((e: unknown) => setError(e instanceof ErrorApi ? e.message : 'No se han podido cargar los tipos de cambio'));
+      .catch((e: unknown) => setError(e instanceof ErrorApi ? e.message : tr('No se han podido cargar los tipos de cambio')));
   }, []);
   useEffect(cargar, [cargar]);
   return { tipos, error, reintentar: cargar };

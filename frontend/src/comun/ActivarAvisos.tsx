@@ -14,6 +14,7 @@ import { api } from './api';
 import { Icono } from './iconos';
 import { activarPush, estadoPush, type ClavePublica, type EstadoPush } from './push';
 import { toast } from './toast';
+import { tr } from './idioma';
 
 const DESCARTADA = 'modelos.activar-avisos.descartada';
 
@@ -66,10 +67,10 @@ export default function ActivarAvisos({ motivo, compacta = false }: { motivo: st
     return (
       <p className={compacta ? 'avisos-bloqueados compacta' : 'avisos-bloqueados'} role="status">
         <Icono nombre="campana" />
-        <b>Este aparato no recibe los avisos.</b>
+        <b>{tr('Este aparato no recibe los avisos.')}</b>
         {estado === 'denegado'
-          ? 'Las notificaciones están bloqueadas en el navegador: hay que permitirlas en los ajustes del sitio.'
-          : 'Este navegador no admite notificaciones: usa Chrome e instala la app desde su menú.'}
+          ? tr('Las notificaciones están bloqueadas en el navegador: hay que permitirlas en los ajustes del sitio.')
+          : tr('Este navegador no admite notificaciones: usa Chrome e instala la app desde su menú.')}
       </p>
     );
   }
@@ -86,23 +87,23 @@ export default function ActivarAvisos({ motivo, compacta = false }: { motivo: st
     const activo = await activarPush();
     setOcupado(false);
     setEstado(estadoPush());
-    if (activo) toast('Avisos activados');
-    else if (estadoPush() !== 'denegado') toast('No se han podido activar los avisos');
+    if (activo) toast(tr('Avisos activados'));
+    else if (estadoPush() !== 'denegado') toast(tr('No se han podido activar los avisos'));
   };
 
   return (
-    <div className={compacta ? 'activar-avisos compacta' : 'activar-avisos'} role="region" aria-label="Activar los avisos">
+    <div className={compacta ? 'activar-avisos compacta' : 'activar-avisos'} role="region" aria-label={tr('Activar los avisos')}>
       <Icono nombre="campana" />
       <span className="texto">
-        <b>Activar los avisos</b>
+        <b>{tr('Activar los avisos')}</b>
         <span>{motivo}</span>
       </span>
       <span className="botones">
         <button className="boton marca" type="button" disabled={ocupado} onClick={() => void activar()}>
-          Activar
+          {tr('Activar')}
         </button>
         <button className="enlace" type="button" onClick={ahoraNo}>
-          Ahora no
+          {tr('Ahora no')}
         </button>
       </span>
     </div>

@@ -14,6 +14,7 @@ import type { ModificacionCreada } from '../../comun/modificaciones';
 import { useBorrador } from './Borrador';
 import { motivoNoEnviar } from './reglas';
 import { useTiposCambio } from './tipos';
+import { tr } from '../../comun/idioma';
 
 /** El nombre con el que viaja una foto: el suyo si no se ha podido reducir (sigue siendo el fichero original). */
 function nombreFoto(blob: Blob, indice: number): string {
@@ -51,16 +52,15 @@ export default function Revisar() {
       // Sin vuelta atrás a esta pantalla: el aviso ya está en despacho.
       navegar('/cambio/enviado', { replace: true });
     } catch (e: unknown) {
-      setError(e instanceof ErrorApi ? e.message : 'No se ha podido enviar');
+      setError(e instanceof ErrorApi ? e.message : tr('No se ha podido enviar'));
       setEnviando(false);
     }
   };
 
-  const textoEnviar = enviando ? 'Enviando…' : null;
+  const textoEnviar = enviando ? tr('Enviando…') : null;
 
   return (
     <>
-      <h2 className="pregunta">¿Está bien?</h2>
       <div className="resumen">
         <div className="ficha">
           <FotoModelo modelo={modelo} />
@@ -76,8 +76,8 @@ export default function Revisar() {
           <div className="ficha razones">
             <Icono nombre={razones[0]?.icono ?? 'otro'} className="foto" />
             <div className="texto">
-              <b>{razones.length > 0 ? razones.map((t) => t.texto).join(' · ') : marcados.join(' · ')}</b>
-              <span>{marcados.length === 1 ? 'Razón del cambio' : 'Razones del cambio'}</span>
+              <b>{razones.length > 0 ? razones.map((t) => tr(t.texto)).join(' · ') : marcados.join(' · ')}</b>
+              <span>{marcados.length === 1 ? tr('Razón del cambio') : tr('Razones del cambio')}</span>
             </div>
           </div>
         )}
@@ -85,7 +85,7 @@ export default function Revisar() {
         {fotos.length > 0 && (
           <div className="miniaturas">
             {fotos.map((f, i) => (
-              <img key={f.url} src={f.url} alt={`Foto ${i + 1} del cambio`} />
+              <img key={f.url} src={f.url} alt={tr('Foto {n} del cambio', { n: i + 1 })} />
             ))}
           </div>
         )}
@@ -94,7 +94,7 @@ export default function Revisar() {
         {error && (
           <>
             <button className="boton marca ancho" type="button" disabled={enviando} onClick={() => void enviar()}>
-              {textoEnviar ?? 'Volver a intentar'}
+              {textoEnviar ?? tr('Volver a intentar')}
             </button>
             <p className="error-envio ancho" role="alert">
               {error}
@@ -102,11 +102,11 @@ export default function Revisar() {
           </>
         )}
         <button className="boton" type="button" disabled={enviando} onClick={() => navegar('/cambio/tipo')}>
-          Cambiar algo
+          {tr('Cambiar algo')}
         </button>
         {!error && (
           <button className="boton ok" type="button" disabled={motivo !== null || enviando} onClick={() => void enviar()}>
-            <Icono nombre="check" /> {textoEnviar ?? 'Enviar a despacho'}
+            <Icono nombre="check" /> {textoEnviar ?? tr('Enviar a despacho')}
           </button>
         )}
       </div>

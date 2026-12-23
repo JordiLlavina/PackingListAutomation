@@ -1,5 +1,5 @@
 // Inicio del taller: el saludo (cambia con la hora, ver comun/saludo.ts), las dos cosas que se vienen a hacer (mirar lo
-// que pide despacho y avisar de un cambio) y, debajo, los modelos. Arriba, la
+// que pide despacho y avisar de un cambio) y, debajo, «Escanear». Arriba, la
 // primera vez, la tarjeta para activar los avisos al móvil.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -8,7 +8,9 @@ import { Icono } from '../comun/iconos';
 import { apuntarSaludo, conNombre, elegirSaludo, HISTORIAL_VACIO, type HistorialSaludo } from '../comun/saludo';
 import { useSesion } from '../comun/sesion';
 import { useBandeja } from '../comun/useBandeja';
-import RejillaModelos from './RejillaModelos';
+import ElegirEstilo from './ElegirEstilo';
+import ElegirIdioma from './ElegirIdioma';
+import { tr, useIdioma } from '../comun/idioma';
 
 // Lo que ya ha salido en esta tablet: las frases de franja de hoy y la última
 // divertida (ver comun/saludo.ts).
@@ -53,10 +55,12 @@ function useSaludo(nombre: string | undefined): string {
     apuntada.current = true;
     guardarHistorial(apuntarSaludo(leerHistorial(), eleccion, new Date()));
   }, [eleccion]);
-  return conNombre(eleccion.plantilla, nombre);
+  return conNombre(tr(eleccion.plantilla), nombre);
 }
 
 export default function Inicio() {
+  // Repinta la pantalla al cambiar de idioma aquí mismo.
+  useIdioma();
   const navegar = useNavigate();
   const { sesion } = useSesion();
   const saludo = useSaludo(sesion?.nombre);
@@ -67,29 +71,29 @@ export default function Inicio() {
   return (
     <>
       <h2 className="saludo inicio">{saludo}</h2>
-      <ActivarAvisos motivo="Para que suene cuando despacho mande una orden" />
+      <ActivarAvisos motivo={tr('Para que suene cuando despacho mande una orden')} />
       <div className="losas">
         <button className="losa" type="button" onClick={() => navegar('/ordenes')}>
           <span className={nuevas ? 'badge' : 'badge cero'}>{nuevas}</span>
           <Icono nombre="bandeja" />
           <span>
-            <span className="t">Bandeja de Entrada</span>
+            <span className="t">{tr('Bandeja de Entrada')}</span>
           </span>
         </button>
         <button className="losa primaria" type="button" onClick={() => navegar('/cambio')}>
           <Icono nombre="mic" />
           <span>
-            <span className="t">Crear Modificación</span>
+            <span className="t">{tr('Crear Modificación')}</span>
           </span>
         </button>
       </div>
-      <div className="fila-titulo">
-        <h2>Modelos</h2>
-        <button className="chip" type="button" onClick={() => navegar('/escanear')}>
-          <Icono nombre="qr" /> Escanear
+      <div className="acciones">
+        <button className="boton fino ancho" type="button" onClick={() => navegar('/escanear')}>
+          <Icono nombre="qr" /> {tr('Escanear')}
         </button>
       </div>
-      <RejillaModelos onElegir={(id) => navegar(`/modelos/${id}`)} />
+      <ElegirEstilo />
+      <ElegirIdioma />
     </>
   );
 }

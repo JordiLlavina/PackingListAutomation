@@ -2,9 +2,11 @@
 // de tablet; despacho y admin → el suyo de PC. Cada cara tiene su router
 // (basename /app, donde la sirve Spring Boot), y una ruta que no existe
 // vuelve al inicio.
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { aplicarEstilo, leerEstilo } from './comun/estilo';
+import { aplicarSentido, fijarIdioma, idiomaActual, leerIdioma } from './comun/idioma';
 import { useSesion, type Sesion } from './comun/sesion';
 import AdminDespacho from './despacho/Admin';
 import ShellDespacho from './despacho/Shell';
@@ -44,12 +46,12 @@ function pantalla(datos: Pantalla): { handle: Pantalla } {
  * escáner flotante: taparía los botones de abajo y aquí no hace falta.
  */
 const rutasCambio: RouteObject[] = [
-  { index: true, element: <ElegirModelo />, ...pantalla({ titulo: '¿Qué modelo?', atras: '/', seccion: 'inicio' }) },
-  // El título lo pone el paso con la referencia y el nombre del modelo.
-  { path: 'tipo', element: <QueHasCambiado />, ...pantalla({ titulo: 'Crear Modificación', atras: '/cambio', seccion: 'inicio' }) },
-  { path: 'fotos', element: <Fotos />, ...pantalla({ titulo: 'Fotos del cambio', atras: '/cambio/tipo', seccion: 'inicio' }) },
-  { path: 'voz', element: <Grabar />, ...pantalla({ titulo: 'Nota de voz', atras: '/cambio/fotos', seccion: 'inicio' }) },
-  { path: 'revisar', element: <Revisar />, ...pantalla({ titulo: 'Revisar y enviar', atras: '/cambio/voz', seccion: 'inicio' }) },
+  { index: true, element: <ElegirModelo />, ...pantalla({ titulo: '¿Qué modelo has cambiado?', atras: '/', seccion: 'inicio' }) },
+  { path: 'tipo', element: <QueHasCambiado />, ...pantalla({ titulo: '¿Qué has cambiado?', atras: '/cambio', seccion: 'inicio' }) },
+  { path: 'fotos', element: <Fotos />, ...pantalla({ titulo: 'Haz fotos del cambio', atras: '/cambio/tipo', seccion: 'inicio' }) },
+  // El título lo cambia el paso según se graba.
+  { path: 'voz', element: <Grabar />, ...pantalla({ titulo: 'Toca y explica qué has cambiado', atras: '/cambio/fotos', seccion: 'inicio' }) },
+  { path: 'revisar', element: <Revisar />, ...pantalla({ titulo: '¿Está bien?', atras: '/cambio/voz', seccion: 'inicio' }) },
   { path: 'enviado', element: <Enviado />, ...pantalla({ titulo: 'Enviado', seccion: 'inicio' }) },
   { path: '*', element: <Navigate to="/cambio" replace /> },
 ];
@@ -63,7 +65,8 @@ const rutasTaller: RouteObject[] = [
       </BorradorProvider>
     ),
     children: [
-      { index: true, element: <InicioTaller />, ...pantalla({ titulo: 'Inicio · Puntotres', seccion: 'inicio', fab: true }) },
+      // Sin escáner flotante: Inicio ya tiene su botón «Escanear».
+      { index: true, element: <InicioTaller />, ...pantalla({ titulo: 'Inicio', seccion: 'inicio' }) },
       { path: 'ordenes', element: <Ordenes />, ...pantalla({ titulo: 'Bandeja de Entrada', seccion: 'ordenes', fab: true }) },
       // El título lo pone la orden con el suyo. Sin escáner: taparía «Hecho».
       { path: 'ordenes/:id', element: <Orden />, ...pantalla({ titulo: 'Orden', atras: '/ordenes', seccion: 'ordenes' }) },
@@ -73,7 +76,7 @@ const rutasTaller: RouteObject[] = [
       { path: 'modelos', element: <ModelosTaller />, ...pantalla({ titulo: 'Modelos', seccion: 'modelos', fab: true }) },
       { path: 'modelos/:id', element: <FichaModeloTaller />, ...pantalla({ titulo: 'Modelo', atras: '/modelos', seccion: 'modelos', fab: true }) },
       { path: 'cambio', children: rutasCambio },
-      { path: 'escanear', element: <Escanear />, ...pantalla({ titulo: 'Escanear etiqueta', atras: '/' }) },
+      { path: 'escanear', element: <Escanear />, ...pantalla({ titulo: 'Apunta al QR de la etiqueta del patrón', atras: '/' }) },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
@@ -110,10 +113,18 @@ function rutasDespacho(esAdmin: boolean): RouteObject[] {
 }
 
 function Router({ rol }: { rol: Sesion['rol'] }) {
-  const router = useMemo(
-    () => createBrowserRouter(rol === 'TALLER' ? rutasTaller : rutasDespacho(rol === 'ADMIN'), { basename: '/app' }),
-    [rol],
-  );
+  // El estilo elegido es solo del taller: despacho no tiene dónde cambiarlo.
+  useLayoutEffect(() => aplicarEstilo(rol === 'TALLER' ? leerEstilo() : 'clasico'), [rol]);
+  const router = useMemo(() => {
+    // El idioma también es solo del taller, y tiene que estar puesto antes de que se pinte la primera pantalla.
+    fijarIdioma(rol === 'TALLER' ? leerIdioma() : 'es');
+    return createBrowserRouter(rol === 'TALLER' ? rutasTaller : rutasDespacho(rol === 'ADMIN'), { basename: '/app' });
+  }, [rol]);
+  useLayoutEffect(() => {
+    aplicarSentido(idiomaActual());
+    // La entrada, al salir, va en español.
+    return () => aplicarSentido('es');
+  }, [rol]);
   return <RouterProvider router={router} />;
 }
 

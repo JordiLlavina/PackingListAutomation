@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Icono } from '../../comun/iconos';
 import { useBorrador } from './Borrador';
+import { tr } from '../../comun/idioma';
 
 export default function Enviado() {
   const navegar = useNavigate();
@@ -17,9 +18,9 @@ export default function Enviado() {
         <Icono nombre="check" />
       </div>
       <h2 className="pregunta" style={{ margin: 0 }}>
-        Enviado a despacho
+        {tr('Enviado a despacho')}
       </h2>
-      <p className="sub">Lo verás en «Mis avisos» cuando lo lean y cuando esté hecho.</p>
+      <p className="sub">{tr('Lo verás en «Mis avisos» cuando lo lean y cuando esté hecho.')}</p>
       <div className="acciones" style={{ width: '100%', maxWidth: 520 }}>
         <button
           className="boton marca ancho"
@@ -29,7 +30,7 @@ export default function Enviado() {
             navegar('/');
           }}
         >
-          Volver al inicio
+          {tr('Volver al inicio')}
         </button>
       </div>
     </div>

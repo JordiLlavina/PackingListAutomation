@@ -3,6 +3,7 @@
 // dos modelos sin foto no se vean iguales en la rejilla. El tamaño lo pone la
 // hoja de estilos según dónde vaya (.tarjeta-modelo .foto, .ficha .foto...).
 import { fotoUrl, type ModeloResumen } from './modelos';
+import { tr } from './idioma';
 
 type Props = {
   modelo: Pick<ModeloResumen, 'id' | 'referencia' | 'tipo' | 'fotoPrincipalId'>;
@@ -26,7 +27,7 @@ export default function FotoModelo({ modelo, className = 'foto' }: Props) {
   const piel = `hsl(${h} ${s}% 38%)`;
   const oscuro = `hsl(${h} ${s}% 26%)`;
   return (
-    <svg className={className} viewBox="0 0 100 100" role="img" aria-label={`Foto de ${modelo.referencia}`} style={{ background: fondo }}>
+    <svg className={className} viewBox="0 0 100 100" role="img" aria-label={tr('Foto de {r}', { r: modelo.referencia })} style={{ background: fondo }}>
       {modelo.tipo === 'CINTURON' ? (
         <>
           <rect x="6" y="42" width="88" height="16" rx="6" fill={piel} />

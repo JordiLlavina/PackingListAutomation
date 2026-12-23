@@ -49,7 +49,7 @@ const modelos = [
 const ids = (lista: ModeloResumen[]) => lista.map((m) => m.id);
 
 describe('filtrarRejilla', () => {
-  const sin = { texto: '', cliente: '', etapa: '', cinturones: false } as const;
+  const sin = { texto: '', cliente: '', etapa: '' } as const;
 
   it('sin filtros devuelve todos los modelos', () => {
     expect(ids(filtrarRejilla(modelos, sin))).toEqual([1, 2, 3, 4, 5]);
@@ -94,12 +94,10 @@ describe('filtrarRejilla', () => {
     expect(filtrarRejilla(modelos, { ...sin, texto: 'XYZ' })).toEqual([]);
   });
 
-  it('los cinturones solo salen si se piden, también buscándolos', () => {
+  it('los cinturones no salen, ni buscándolos', () => {
     const lista = [...modelos, { ...modelo(6, 'AMI', 'PRODUCCION'), tipo: 'CINTURON' as const, codigo: 'UBL029', referencia: 'UBL029' }];
     expect(ids(filtrarRejilla(lista, sin))).toEqual([1, 2, 3, 4, 5]);
     expect(ids(filtrarRejilla(lista, { ...sin, texto: 'UBL029' }))).toEqual([]);
-    expect(ids(filtrarRejilla(lista, { ...sin, cinturones: true }))).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(ids(filtrarRejilla(lista, { ...sin, cinturones: true, texto: 'UBL' }))).toEqual([6]);
   });
 });
 

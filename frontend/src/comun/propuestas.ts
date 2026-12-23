@@ -395,17 +395,19 @@ export type FormOrden = {
  * La orden leída, como se teclea. El modelo es el que identificó el servidor
  * o, si no, el de los datos cuando está entre los candidatos (de otro modo no
  * se sabría cómo enseñarlo: se elige a mano). Un «antes de» que ya no está en
- * la cola pasa a «al final»: mandarlo sería un 400.
+ * la cola pasa a «al final», y una razón que ya no se ofrece se quita: mandarlos
+ * sería un 400.
  */
 export function formularioOrden(datos: DatosOrden, opciones: OpcionesOrden): FormOrden {
   const candidatos = opciones.candidatos ?? [];
   const cola = opciones.cola ?? [];
+  const admitidas = new Set((opciones.razones ?? []).map((r) => r.clave));
   const enCola = datos.antesDe !== null && datos.antesDe !== undefined && cola.some((o) => o.id === datos.antesDe);
   return {
     modelo: opciones.modelo ?? candidatos.find((m) => m.id === datos.modeloId) ?? null,
     titulo: datos.titulo ?? '',
     texto: datos.texto ?? '',
-    razones: datos.razones ?? [],
+    razones: (datos.razones ?? []).filter((r) => admitidas.has(r)),
     urgente: datos.urgente === true,
     antesDe: enCola ? String(datos.antesDe) : '',
     fechaObjetivo: datos.fechaObjetivo ?? '',

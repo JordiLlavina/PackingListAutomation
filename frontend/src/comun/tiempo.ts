@@ -1,6 +1,7 @@
 // Cómo se dice el tiempo en la app: «hace 3 horas» en las listas y «02:05»
 // en las notas de voz. Funciones puras, sin depender del reloj si se les pasa
 // `ahora`, para poder probarlas.
+import { idiomaActual, tr } from './idioma';
 
 const MINUTO = 60;
 const HORA = 60 * MINUTO;
@@ -15,6 +16,16 @@ function dosCifras(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/** El plural árabe cambia con el número (2, 3-10, 11 en adelante): lo sabe el navegador. Con las cifras de siempre. */
+function haceEnArabe(segundos: number, fecha: Date): string {
+  const relativo = new Intl.RelativeTimeFormat('ar-u-nu-latn');
+  if (segundos < HORA) return relativo.format(-Math.floor(segundos / MINUTO), 'minute');
+  if (segundos < DIA) return relativo.format(-Math.floor(segundos / HORA), 'hour');
+  if (segundos < SEMANA) return relativo.format(-Math.floor(segundos / DIA), 'day');
+  if (segundos < 4 * SEMANA) return relativo.format(-Math.floor(segundos / SEMANA), 'week');
+  return `${dosCifras(fecha.getDate())}/${dosCifras(fecha.getMonth() + 1)}/${fecha.getFullYear()}`;
+}
+
 /**
  * Cuánto hace de `fechaIso`, como lo diría una persona. Hasta cuatro semanas
  * en palabras; más allá, la fecha (`el 12/03/2026`), porque «hace 7 semanas»
@@ -24,7 +35,8 @@ function dosCifras(n: number): string {
 export function hace(fechaIso: string, ahora: Date = new Date()): string {
   const fecha = new Date(fechaIso);
   const segundos = Math.floor((ahora.getTime() - fecha.getTime()) / 1000);
-  if (segundos < MINUTO) return 'ahora mismo';
+  if (segundos < MINUTO) return tr('ahora mismo');
+  if (idiomaActual() === 'ar') return haceEnArabe(segundos, fecha);
   if (segundos < HORA) return `hace ${Math.floor(segundos / MINUTO)} min`;
   if (segundos < DIA) return `hace ${plural(Math.floor(segundos / HORA), 'hora', 'horas')}`;
   if (segundos < SEMANA) return `hace ${plural(Math.floor(segundos / DIA), 'día', 'días')}`;
@@ -58,7 +70,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 /** «11 noviembre», y con el año solo si no es el de `hoy` («3 enero 2027»). */
 export function diaYMes(fechaIso: string, hoy: Date = new Date()): string {
   const fecha = diaLocal(fechaIso);
-  const base = `${fecha.getDate()} ${MESES[fecha.getMonth()]}`;
+  const base = `${fecha.getDate()} ${tr(MESES[fecha.getMonth()] ?? '')}`;
   return fecha.getFullYear() === hoy.getFullYear() ? base : `${base} ${fecha.getFullYear()}`;
 }
 

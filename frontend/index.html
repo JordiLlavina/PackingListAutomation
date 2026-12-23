@@ -7,6 +7,13 @@
     <meta name="description" content="Los cambios de cada modelo, entre el taller y despacho." />
     <link rel="icon" type="image/png" href="/icono-192.png" />
     <link rel="apple-touch-icon" href="/icono-192.png" />
+    <script>
+      // El estilo elegido, antes de pintar (ver src/comun/estilo.ts).
+      try {
+        const estilo = localStorage.getItem('modelos.estilo');
+        if (estilo) document.documentElement.dataset.estilo = estilo;
+      } catch {}
+    </script>
     <title>Modelos Puntotres</title>
   </head>
   <body>

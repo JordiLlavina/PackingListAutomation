@@ -1,6 +1,7 @@
 // Los modelos tal como los da la API (/api/modelos) y lo poco que se calcula
 // con ellos en el navegador. Las fechas llegan en ISO sin zona (hora local
 // del servidor), que es como las lee hace().
+import { tr } from './idioma';
 
 export type Etapa = 'PROTOTIPO' | 'SMS' | 'PRODUCCION' | 'INACTIVO';
 export type TipoArticulo = 'BOLSO' | 'CINTURON';
@@ -56,11 +57,11 @@ export type Evento = {
  * tienen el suyo. El texto es lo que se lee al pasar por encima (y el lector de pantalla).
  */
 export function puntoEvento(e: Pick<Evento, 'tipo' | 'estado'>): { clase: string; texto: string | null } {
-  if (e.tipo === 'ETAPA') return { clase: 'etapa-p', texto: 'Cambio de etapa' };
+  if (e.tipo === 'ETAPA') return { clase: 'etapa-p', texto: tr('Cambio de etapa') };
   if (e.tipo !== 'MODIFICACION' || e.estado === null) return { clase: '', texto: null };
-  if (e.estado === 'HECHA') return { clase: 'hecha-p', texto: 'Hecha' };
-  if (e.estado === 'DESCARTADA') return { clase: 'descartada-p', texto: 'Descartada' };
-  return { clase: 'abierta-p', texto: 'Sin hacer' };
+  if (e.estado === 'HECHA') return { clase: 'hecha-p', texto: tr('Hecha') };
+  if (e.estado === 'DESCARTADA') return { clase: 'descartada-p', texto: tr('Descartada') };
+  return { clase: 'abierta-p', texto: tr('Sin hacer') };
 }
 
 export type ModeloFicha = {
@@ -101,7 +102,7 @@ const TEXTO_ETAPA: Record<Etapa, string> = {
 };
 
 export function etapaTexto(etapa: Etapa): string {
-  return TEXTO_ETAPA[etapa];
+  return tr(TEXTO_ETAPA[etapa]);
 }
 
 export function fotoUrl(id: number): string {
@@ -110,13 +111,13 @@ export function fotoUrl(id: number): string {
 
 /**
  * Los filtros de la rejilla del taller: texto libre, cliente y etapa (vacío =
- * sin ese filtro) y si se enseñan los cinturones, que por defecto no.
+ * sin ese filtro).
  */
-export type FiltroRejilla = { texto: string; cliente: string; etapa: Etapa | ''; cinturones: boolean };
+export type FiltroRejilla = { texto: string; cliente: string; etapa: Etapa | '' };
 
 /**
  * Los cinturones no salen en las listas de modelos salvo que se pidan con la
- * etiqueta «Cinturones: sí» (decisión del usuario: de momento no se trabaja
+ * etiqueta «Cinturones: sí», que solo tiene despacho (decisión del usuario: de momento no se trabaja
  * con ellos).
  */
 export function conOSinCinturones(modelos: ModeloResumen[], cinturones: boolean): ModeloResumen[] {
@@ -145,11 +146,11 @@ function paraBuscar(texto: string): string {
  * DENTRO de la referencia (el código o el nombre de prototipo, también el
  * prototipo de un modelo que ya tiene código) y del nombre, así «77» o «770»
  * encuentran «ULL770»; y además, si se eligen, el cliente y la etapa. Los
- * cinturones, solo si se piden.
+ * cinturones no salen nunca.
  */
 export function filtrarRejilla(modelos: ModeloResumen[], filtro: FiltroRejilla): ModeloResumen[] {
   const buscado = paraBuscar(filtro.texto);
-  return conOSinCinturones(modelos, filtro.cinturones).filter(
+  return conOSinCinturones(modelos, false).filter(
     (m) =>
       (filtro.cliente === '' || m.cliente === filtro.cliente) &&
       (filtro.etapa === '' || m.etapa === filtro.etapa) &&

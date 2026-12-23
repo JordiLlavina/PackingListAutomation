@@ -6,6 +6,7 @@
 
 import type { Etapa, Subida } from './modelos';
 import { diaYMes, diasDesde, diasHasta, mmss } from './tiempo';
+import { idiomaActual, tr } from './idioma';
 
 export type EstadoModificacion = 'NUEVA' | 'VISTA' | 'EN_CURSO' | 'HECHA' | 'DESCARTADA';
 export type Direccion = 'DESPACHO_A_TALLER' | 'TALLER_A_DESPACHO';
@@ -141,13 +142,13 @@ export function ordenarAvisos(lista: ModificacionResumen[]): ModificacionResumen
 export function estadoOrden(estado: EstadoModificacion): { texto: string; pill: string } {
   switch (estado) {
     case 'NUEVA':
-      return { texto: 'Nueva', pill: 'nueva' };
+      return { texto: tr('Nueva'), pill: 'nueva' };
     case 'HECHA':
-      return { texto: 'Hecha', pill: 'hecha' };
+      return { texto: tr('Hecha'), pill: 'hecha' };
     case 'DESCARTADA':
-      return { texto: 'Descartada', pill: 'vista' };
+      return { texto: tr('Descartada'), pill: 'vista' };
     default:
-      return { texto: 'Vista', pill: 'vista' };
+      return { texto: tr('Vista'), pill: 'vista' };
   }
 }
 
@@ -158,13 +159,13 @@ export function estadoOrden(estado: EstadoModificacion): { texto: string; pill: 
 export function estadoAviso(estado: EstadoModificacion): { texto: string; pill: string; franja: string } {
   switch (estado) {
     case 'NUEVA':
-      return { texto: 'Enviado', pill: 'enviado', franja: 'aviso-enviado' };
+      return { texto: tr('Enviado'), pill: 'enviado', franja: 'aviso-enviado' };
     case 'HECHA':
-      return { texto: 'Hecho', pill: 'hecha', franja: 'aviso-hecho' };
+      return { texto: tr('Hecho'), pill: 'hecha', franja: 'aviso-hecho' };
     case 'DESCARTADA':
-      return { texto: 'Descartado', pill: 'vista', franja: 'aviso-descartado' };
+      return { texto: tr('Descartado'), pill: 'vista', franja: 'aviso-descartado' };
     default:
-      return { texto: 'Visto', pill: 'vista', franja: 'aviso-visto' };
+      return { texto: tr('Visto'), pill: 'vista', franja: 'aviso-visto' };
   }
 }
 
@@ -183,7 +184,7 @@ export function fotoDelModelo(r: ModificacionResumen): { id: number; referencia:
 
 /** «00:35 de voz» o «sin voz»: lo que dura la nota de voz del cuerpo de una modificación. */
 export function textoVoz(duracionAudioSeg: number | null): string {
-  return duracionAudioSeg === null ? 'sin voz' : `${mmss(duracionAudioSeg)} de voz`;
+  return duracionAudioSeg === null ? tr('sin voz') : tr('{t} de voz', { t: mmss(duracionAudioSeg) });
 }
 
 /**
@@ -198,15 +199,15 @@ export function numeroBandejaDespacho(resumen: ResumenBandeja | null): number {
 export function estadoModificacion(estado: EstadoModificacion): { texto: string; pill: string } {
   switch (estado) {
     case 'NUEVA':
-      return { texto: 'Nueva', pill: 'nueva' };
+      return { texto: tr('Nueva'), pill: 'nueva' };
     case 'VISTA':
-      return { texto: 'Vista', pill: 'vista' };
+      return { texto: tr('Vista'), pill: 'vista' };
     case 'EN_CURSO':
       return { texto: 'En curso', pill: 'en-curso' };
     case 'HECHA':
-      return { texto: 'Hecha', pill: 'hecha' };
+      return { texto: tr('Hecha'), pill: 'hecha' };
     default:
-      return { texto: 'Descartada', pill: 'descartada' };
+      return { texto: tr('Descartada'), pill: 'descartada' };
   }
 }
 
@@ -263,12 +264,12 @@ export function destinosEditables(estado: EstadoModificacion): boolean {
  * modelo, «Piel · ULL027». La misma regla en las dos caras: nunca «Sin título».
  */
 export function tituloVisible(m: Pick<ModificacionResumen, 'titulo' | 'tipoCambioTexto' | 'modeloReferencia'>): string {
-  return m.titulo ?? `${m.tipoCambioTexto ?? 'Cambio'} · ${m.modeloReferencia}`;
+  return m.titulo ?? `${m.tipoCambioTexto ?? tr('Cambio')} · ${m.modeloReferencia}`;
 }
 
 /** «1ª», «12ª»: el puesto en la cola como se dice. */
 export function puesto(n: number): string {
-  return `${n}ª`;
+  return tr('{n}ª', { n });
 }
 
 /** Cómo se mueve una orden en la cola con los botones. */
@@ -344,6 +345,7 @@ export function opcionesPosicion(cola: ModificacionResumen[]): { valor: string; 
 
 /** «1º», «12º»: el puesto como posición (masculino, «el 2º puesto»); puesto() es la orden («la 2ª»). */
 export function puestoOrdinal(n: number): string {
+  if (idiomaActual() === 'ar') return String(n);
   return n === 1 ? 'primer' : `${n}º`;
 }
 
@@ -353,7 +355,7 @@ export function puestoOrdinal(n: number): string {
  * usuario): sin sonido ni vibración, y se va en el siguiente refresco.
  */
 export function textoCambioPuesto(n: number): string {
-  return `Prioridad cambiada al ${puestoOrdinal(n)} puesto`;
+  return tr('Prioridad cambiada al {p} puesto', { p: puestoOrdinal(n) });
 }
 
 /** Los puestos de la cola por id de orden, tal como se guardan para comparar en la siguiente carga. */
@@ -409,28 +411,28 @@ export type EstiloFecha = {
  */
 export function estiloFechaObjetivo(fechaIso: string, hoy: Date = new Date()): EstiloFecha {
   const dias = diasHasta(fechaIso, hoy);
-  const texto = `Fecha: ${diaYMes(fechaIso, hoy)}`;
+  const texto = tr('Fecha: {d}', { d: diaYMes(fechaIso, hoy) });
   if (dias > DIAS_AVISO_FECHA) {
-    return { texto, detalle: `faltan ${dias} días`, fondo: 'var(--line)', tinta: 'var(--fg)', dias };
+    return { texto, detalle: tr('faltan {n} días', { n: dias }), fondo: 'var(--line)', tinta: 'var(--fg)', dias };
   }
   if (dias > 0) {
     const parte = Math.round(((DIAS_AVISO_FECHA + 1 - dias) / (DIAS_AVISO_FECHA + 1)) * 100);
     return {
       texto,
-      detalle: dias === 1 ? 'es mañana' : `faltan ${dias} días`,
+      detalle: dias === 1 ? tr('es mañana') : tr('faltan {n} días', { n: dias }),
       fondo: `color-mix(in oklab, var(--alta) ${parte}%, var(--line))`,
       tinta: parte >= 50 ? '#fff' : 'var(--fg)',
       dias,
     };
   }
   if (dias === 0) {
-    return { texto, detalle: 'es hoy', fondo: 'var(--alta)', tinta: '#fff', dias };
+    return { texto, detalle: tr('es hoy'), fondo: 'var(--alta)', tinta: '#fff', dias };
   }
   const pasados = Math.min(DIAS_HASTA_NEGRO, -dias);
   const negro = Math.round((pasados / DIAS_HASTA_NEGRO) * 100);
   return {
     texto,
-    detalle: pasados === 1 && dias === -1 ? 'pasó ayer' : `pasó hace ${-dias} días`,
+    detalle: pasados === 1 && dias === -1 ? tr('pasó ayer') : tr('pasó hace {n} días', { n: -dias }),
     fondo: `color-mix(in oklab, #000 ${negro}%, var(--alta))`,
     tinta: '#fff',
     dias,
@@ -484,11 +486,11 @@ export function avisoEditable(estado: EstadoModificacion): boolean {
 export function motivoNoEditable(estado: EstadoModificacion): string | null {
   switch (estado) {
     case 'EN_CURSO':
-      return 'Despacho ya está aplicando este aviso: ya no se puede cambiar ni borrar.';
+      return tr('Despacho ya está aplicando este aviso: ya no se puede cambiar ni borrar.');
     case 'HECHA':
-      return 'Este aviso ya está hecho: ya no se puede cambiar ni borrar.';
+      return tr('Este aviso ya está hecho: ya no se puede cambiar ni borrar.');
     case 'DESCARTADA':
-      return 'Despacho descartó este aviso: ya no se puede cambiar ni borrar.';
+      return tr('Despacho descartó este aviso: ya no se puede cambiar ni borrar.');
     default:
       return null;
   }

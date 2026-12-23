@@ -88,7 +88,7 @@ function datosOrden(cambios: Partial<DatosOrden> = {}): DatosOrden {
     clienteLeido: 'AMI',
     titulo: 'Cambiar el forro',
     texto: 'El forro pasa a ser de ante.',
-    razones: ['CONSTRUCCION'],
+    razones: ['REFUERZOS'],
     urgente: false,
     antesDe: null,
     fechaObjetivo: null,
@@ -101,7 +101,7 @@ const OPCIONES_ORDEN: OpcionesOrden = {
     { id: 12, texto: 'ULL770 · CANDY POUCH BAG · AMI' },
     { id: 15, texto: 'ULL771 · CANDY TOTE · AMI' },
   ],
-  razones: [{ clave: 'CONSTRUCCION', texto: 'Construcción' }],
+  razones: [{ clave: 'REFUERZOS', texto: 'Refuerzos' }],
   cola: [
     { id: 40, puesto: 1, titulo: 'Asa más corta' },
     { id: 41, puesto: 2, titulo: 'Forro de ante' },
@@ -253,6 +253,8 @@ describe('formularioOrden y datosDeOrden', () => {
   it('lo nulo se teclea como vacío; un «antes de» que ya no está en la cola pasa a «al final»', () => {
     const form = formularioOrden(datosOrden({ titulo: null, texto: null, razones: null as unknown as string[], antesDe: 41, fechaObjetivo: '2026-12-04' }), OPCIONES_ORDEN);
     expect(form).toMatchObject({ titulo: '', texto: '', razones: [], urgente: false, antesDe: '41', fechaObjetivo: '2026-12-04' });
+    // Una propuesta de antes de quitar «Construcción»: esa razón no se manda, o aceptar daría un 400.
+    expect(formularioOrden(datosOrden({ razones: ['CONSTRUCCION', 'REFUERZOS'] }), OPCIONES_ORDEN).razones).toEqual(['REFUERZOS']);
     expect(formularioOrden(datosOrden({ antesDe: 77 }), OPCIONES_ORDEN).antesDe).toBe('');
   });
 
@@ -262,12 +264,12 @@ describe('formularioOrden y datosDeOrden', () => {
       modelo: { id: 15, texto: 'ULL771' },
       titulo: ' Forro nuevo ',
       texto: ' De ante. ',
-      razones: ['CONSTRUCCION', 'OTROS'],
+      razones: ['REFUERZOS', 'OTROS'],
       urgente: true,
       antesDe: '40',
       fechaObjetivo: '',
     });
-    expect(datos).toEqual({ ...original, modeloId: 15, titulo: 'Forro nuevo', texto: 'De ante.', razones: ['CONSTRUCCION', 'OTROS'], urgente: true, antesDe: 40, fechaObjetivo: null });
+    expect(datos).toEqual({ ...original, modeloId: 15, titulo: 'Forro nuevo', texto: 'De ante.', razones: ['REFUERZOS', 'OTROS'], urgente: true, antesDe: 40, fechaObjetivo: null });
     expect(datos.modeloLeido).toBe('ULL770');
     expect(datosDeOrden(original, { ...formularioOrden(original, OPCIONES_ORDEN), modelo: null }).modeloId).toBeNull();
   });
