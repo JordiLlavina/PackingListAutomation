@@ -24,6 +24,7 @@ export const ARABE: Record<string, string> = {
   'Crear Modificación': 'تسجيل تعديل',
   Escanear: 'مسح الرمز',
   'Estilo de la app': 'ألوان التطبيق',
+  'Estilo de la app, con zonas de color en el fondo': 'ألوان التطبيق مع خلفية متدرجة',
   Clásico: 'كلاسيكي',
   'Para que suene cuando despacho mande una orden': 'ليرنّ الجهاز عندما يرسل المكتب مهمة',
 
