@@ -57,6 +57,7 @@ public class LectorOrigenes {
             case TEMPORADA -> reglas.clientePara(cliente).isPresent();
             case SMS -> sms.admite(cliente);
             case PRODUCCION, GRUPO, MANUAL -> true;
+            case EDICION -> false;
         };
     }
 

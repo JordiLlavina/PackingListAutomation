@@ -75,6 +75,14 @@ public class TemporadaGuardada {
     @Column(name = "fecha_actualizacion", nullable = false)
     private LocalDateTime fechaActualizacion;
 
+    /**
+     * Una temporada inactiva no sale en los desplegables, y los modelos que
+     * solo van en temporadas inactivas no salen en el catálogo ni en la app de
+     * modelos. No borra nada: se vuelve a activar desde /temporadas.
+     */
+    @Column(name = "activa", nullable = false)
+    private boolean activa = true;
+
     protected TemporadaGuardada() {
         // Constructor para JPA.
     }
@@ -129,6 +137,15 @@ public class TemporadaGuardada {
 
     public LocalDateTime getFechaActualizacion() {
         return fechaActualizacion;
+    }
+
+    public boolean isActiva() {
+        return activa;
+    }
+
+    /** Activa o inactiva; no cuenta como actualización de sus excels, así que la fecha no cambia. */
+    public void cambiarActiva(boolean activa) {
+        this.activa = activa;
     }
 
     /** Corrige el cliente o el nombre; los excels se quedan como estaban. */

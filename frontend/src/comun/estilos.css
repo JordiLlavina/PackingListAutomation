@@ -775,6 +775,11 @@ a.boton { text-decoration: none; color: var(--fg); }
 .paneles-propuestas.con-detalle > .panel-lista { display: none; }
 .paneles-propuestas.con-detalle .volver-lista { display: block; justify-self: start; margin-bottom: 8px; }
 .propuesta-detalle .miniaturas figcaption, .propuesta .candidatas .meta { color: var(--muted); font-size: .85em; overflow-wrap: anywhere; }
+/* Cada PDF de la propuesta con su enlace y «Elegir sus fotos», como en la carga en batería del menú. */
+.fichas-pdf { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.fichas-pdf li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fichas-pdf svg { width: 22px; height: 22px; color: var(--alta); flex: none; }
+.fichas-pdf a { overflow-wrap: anywhere; }
 .avisos-propuesta { display: grid; gap: 6px; }
 /* Aquí la caja de «Aceptada / Descartada» va sobre el panel blanco, no dentro del panel gris de acciones. */
 .propuesta-detalle .estado-cerrada { background: var(--surface); }

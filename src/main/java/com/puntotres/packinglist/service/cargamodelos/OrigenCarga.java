@@ -17,7 +17,12 @@ public enum OrigenCarga {
     /** Una carpeta de carpetas: cada subcarpeta es un modelo. */
     GRUPO(Etapa.PROTOTIPO, false),
     /** A mano, de uno en uno. */
-    MANUAL(Etapa.PROTOTIPO, false);
+    MANUAL(Etapa.PROTOTIPO, false),
+    /**
+     * No es un origen de /carga-modelos: un modelo del catálogo abierto con «Editar» para cambiarlo
+     * entero. Su etapa es la que ya tiene; la de partida no se usa.
+     */
+    EDICION(Etapa.PROTOTIPO, false);
 
     private final Etapa etapaDePartida;
     private final boolean conExcel;

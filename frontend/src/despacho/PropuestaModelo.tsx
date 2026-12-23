@@ -13,15 +13,15 @@
 // (que parten de lo que ya tiene). La etapa se elige con tres botones:
 // Prototipo, Muestras y Producción.
 //
-// Debajo, las imágenes de los documentos que podrían ser foto del modelo
-// (las adjuntas, las incrustadas en el PDF y sus páginas pintadas), todas sin
-// marcar: solo entran las que se tocan, o el catálogo se llenaría de logos y
-// muestras de color.
+// Debajo, las fotos del modelo: cada PDF con su enlace y «Elegir sus fotos»,
+// que abre sus imágenes (las incrustadas y sus páginas pintadas) en un
+// emergente, como en la carga en batería; y las imágenes adjuntas. Solo entran
+// las que se marcan, o el catálogo se llenaría de logos y muestras de color.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorApi } from '../comun/api';
 import { Icono } from '../comun/iconos';
-import { alternarEnTira } from '../comun/modelos';
+import { alternarEnTira, tamanoTexto } from '../comun/modelos';
 import {
   CAMPOS_MODELO,
   avisosDeCampo,
@@ -30,20 +30,25 @@ import {
   conTemporadasDe,
   crearTemporada,
   datosDeModelo,
+  documentoUrl,
+  esPdf,
   faltaEnModelo,
   formularioConExistente,
   formularioModelo,
+  marcarDelPdf,
   temporadaPorCrear,
   temporadasDe,
   temporadasDelCliente,
   type Candidata,
   type DetalleModelo,
+  type DocumentoEntrada,
   type EnvioAceptar,
   type FormModelo,
   type Opcion,
   type TemporadaOpcion,
   type TipoModelo,
 } from '../comun/propuestas';
+import ElegirFotosDePdf from './ElegirFotosDePdf';
 import { AvisosCampo, BotonesPropuesta, Leido } from './PropuestaPartes';
 
 type Props = {
@@ -68,11 +73,20 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
   const { propuesta, datos, opciones } = detalle;
   const avisos = detalle.avisos ?? [];
   const [form, setForm] = useState<FormModelo>(() => formularioModelo(datos));
-  const [candidatas, setCandidatas] = useState<Candidata[] | null>(null);
+  /** Las imágenes adjuntas que pueden ser foto; null mientras se piden. */
+  const [adjuntas, setAdjuntas] = useState<Candidata[] | null>(null);
   const [errorCandidatas, setErrorCandidatas] = useState(false);
   const [intento, setIntento] = useState(0);
+  /** Por PDF, las imágenes ya sacadas (valen media hora) y las elegidas en su emergente. */
+  const [sacadasPdf, setSacadasPdf] = useState<Record<number, Candidata[]>>({});
+  const [elegidasPdf, setElegidasPdf] = useState<Record<number, Candidata[]>>({});
+  const [pdfAbierto, setPdfAbierto] = useState<DocumentoEntrada | null>(null);
   /** Las claves de las candidatas tocadas; de partida, ninguna. */
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  const documentos = detalle.documentos ?? [];
+  const pdfs = documentos.filter(esPdf);
+  // Al subir un documento nuevo, las adjuntas se vuelven a pedir.
+  const idsDocumentos = documentos.map((d) => d.id).join(',');
   /** Las temporadas que se pueden elegir: las que vinieron, más las creadas aquí o en la otra pestaña. */
   const [todasTemporadas, setTodasTemporadas] = useState<TemporadaOpcion[]>(() => opciones.temporadas ?? []);
   const [eligeTemporada, setEligeTemporada] = useState('');
@@ -80,18 +94,27 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
   const [creando, setCreando] = useState(false);
   const [errorTemporada, setErrorTemporada] = useState<string | null>(null);
 
-  // Las candidatas se piden aparte y al abrir: el servidor las saca de los PDF en ese momento y las guarda media hora.
+  // Las adjuntas se piden aparte y al abrir, sin abrir ningún PDF: las de un PDF se sacan en su emergente.
   useEffect(() => {
     if (soloLectura) return;
     let vigente = true;
     setErrorCandidatas(false);
-    candidatasDe(propuesta.id)
-      .then((c) => vigente && setCandidatas(c ?? []))
+    candidatasDe(propuesta.id, { adjuntas: true })
+      .then((c) => vigente && setAdjuntas(c ?? []))
       .catch(() => vigente && setErrorCandidatas(true));
     return () => {
       vigente = false;
     };
-  }, [propuesta.id, soloLectura, intento]);
+  }, [propuesta.id, soloLectura, intento, idsDocumentos]);
+
+  /** Las que se enseñan entre las fotos: las adjuntas y las elegidas de cada PDF, en el orden de los documentos. */
+  const fotos = [...(adjuntas ?? []), ...pdfs.flatMap((d) => elegidasPdf[d.id] ?? [])];
+  const marcadasDe = (documento: DocumentoEntrada) =>
+    (elegidasPdf[documento.id] ?? []).filter((c) => marcadas.includes(c.clave)).length;
+  const usarDelPdf = (documento: DocumentoEntrada, delPdf: Candidata[], elegidas: string[]) => {
+    setMarcadas((antes) => marcarDelPdf(antes, delPdf, elegidas));
+    setElegidasPdf((antes) => ({ ...antes, [documento.id]: delPdf.filter((c) => elegidas.includes(c.clave)) }));
+  };
 
   const existente = opciones.existente ?? null;
 
@@ -170,9 +193,8 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
 
   const aceptar = () => {
     if (falta.length > 0) return;
-    // Solo las que siguen entre las candidatas (tras un «Reintentar» pueden ser otras).
-    const fotos = marcadas.filter((clave) => candidatas?.some((c) => c.clave === clave));
-    onAceptar({ datos: nuevos, fotos });
+    // Solo las que siguen entre las fotos (tras un «Reintentar» pueden ser otras).
+    onAceptar({ datos: nuevos, fotos: marcadas.filter((clave) => fotos.some((c) => c.clave === clave)) });
   };
 
   const etapas = botonesEtapa(opciones.etapas ?? [], form.etapa);
@@ -350,22 +372,42 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
       {!soloLectura && (
         <section className="fotos-propuesta" aria-label="Fotos del modelo">
           <h3>Fotos del modelo</h3>
-          {candidatas === null ? (
-            errorCandidatas ? (
-              <p className="ayuda">
-                No se han podido sacar las imágenes de los documentos; la propuesta se puede aceptar igual, sin fotos.{' '}
-                <button className="enlace" type="button" onClick={() => setIntento((n) => n + 1)}>
-                  Reintentar
-                </button>
-              </p>
-            ) : (
-              <p className="ayuda">Sacando las imágenes de los documentos…</p>
-            )
-          ) : candidatas.length === 0 ? (
+          {pdfs.length > 0 && (
+            <ul className="fichas-pdf">
+              {pdfs.map((d) => {
+                const cuantas = marcadasDe(d);
+                return (
+                  <li key={d.id}>
+                    <Icono nombre="pdf" />
+                    <a href={documentoUrl(d.id)} target="_blank" rel="noopener">
+                      {d.nombre}
+                    </a>
+                    <span className="meta">{tamanoTexto(d.tamano)}</span>
+                    <button className="boton pequeno" type="button" disabled={ocupado} onClick={() => setPdfAbierto(d)}>
+                      {cuantas > 0 ? `Cambiar sus fotos (${cuantas})` : 'Elegir sus fotos'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {errorCandidatas && (
             <p className="ayuda">
-              {propuesta.canal === 'CLAUDE'
-                ? 'Claude no ha subido ninguna imagen ni ficha. Pídele que las suba (herramienta subir_documentos) y vuelve a abrir la propuesta.'
-                : 'Los documentos no traen ninguna imagen que pueda ser foto del modelo.'}
+              No se han podido cargar las imágenes adjuntas; la propuesta se puede aceptar igual.{' '}
+              <button className="enlace" type="button" onClick={() => setIntento((n) => n + 1)}>
+                Reintentar
+              </button>
+            </p>
+          )}
+          {adjuntas === null && !errorCandidatas ? (
+            <p className="ayuda">Cargando las imágenes…</p>
+          ) : fotos.length === 0 ? (
+            <p className="ayuda">
+              {pdfs.length > 0
+                ? 'Elige las fotos de cada PDF con «Elegir sus fotos»: ninguna se guarda sin marcarla.'
+                : propuesta.canal === 'CLAUDE'
+                  ? 'Claude no ha subido ninguna imagen ni ficha. Pídele que las suba (herramienta subir_documentos) o añádelas arriba, en Documentos.'
+                  : 'No ha llegado ninguna imagen ni PDF. Puedes añadirlos arriba, en Documentos.'}
             </p>
           ) : (
             <>
@@ -374,7 +416,7 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
                 {marcadas.length > 0 && <b> {marcadas.length === 1 ? '1 elegida.' : `${marcadas.length} elegidas.`}</b>}
               </p>
               <div className="candidatas">
-                {candidatas.map((c) => {
+                {fotos.map((c) => {
                   const marcada = marcadas.includes(c.clave);
                   return (
                     <figure key={c.clave} className={marcada ? 'marcada' : undefined}>
@@ -399,6 +441,18 @@ export default function PropuestaModelo({ detalle, tipo, soloLectura, ocupado, o
                 })}
               </div>
             </>
+          )}
+          {pdfAbierto && (
+            <ElegirFotosDePdf
+              key={pdfAbierto.id}
+              propuestaId={propuesta.id}
+              documento={pdfAbierto}
+              sacadas={sacadasPdf[pdfAbierto.id]}
+              marcadas={marcadas}
+              onSacadas={(c) => setSacadasPdf((antes) => ({ ...antes, [pdfAbierto.id]: c }))}
+              onUsar={(delPdf, elegidas) => usarDelPdf(pdfAbierto, delPdf, elegidas)}
+              onCerrar={() => setPdfAbierto(null)}
+            />
           )}
         </section>
       )}

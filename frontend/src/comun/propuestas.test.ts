@@ -7,9 +7,12 @@ import {
   avisosGenerales,
   camposConSitio,
   comandoClaude,
+  consultaCandidatas,
   datosDeModelo,
   datosDeOrden,
   esImagen,
+  esPdf,
+  marcarDelPdf,
   esOrdenTaller,
   esTipoModelo,
   estadoPropuesta,
@@ -332,6 +335,35 @@ describe('rutaEnApp', () => {
     expect(rutaEnApp('/application/x')).toBeNull();
     expect(rutaEnApp(null)).toBeNull();
     expect(rutaEnApp('')).toBeNull();
+  });
+});
+
+describe('esPdf', () => {
+  it('por su tipo o, si no lo dice, por el nombre', () => {
+    expect(esPdf({ nombre: 'ficha', mime: 'application/pdf' })).toBe(true);
+    expect(esPdf({ nombre: 'Ficha.PDF', mime: 'application/octet-stream' })).toBe(true);
+    expect(esPdf({ nombre: 'foto.jpg', mime: 'image/jpeg' })).toBe(false);
+  });
+});
+
+describe('consultaCandidatas', () => {
+  it('de un documento, solo las adjuntas o todas', () => {
+    expect(consultaCandidatas({ documento: 7 })).toBe('?documento=7');
+    expect(consultaCandidatas({ adjuntas: true })).toBe('?adjuntas=true');
+    expect(consultaCandidatas({})).toBe('');
+  });
+});
+
+describe('marcarDelPdf', () => {
+  const candidata = (clave: string) => ({ clave, url: '', ancho: 400, alto: 400, origen: 'imagen' });
+  const delPdf = [candidata('pdf:a:imagen-1'), candidata('pdf:a:pagina-1'), candidata('pdf:a:pagina-2')];
+
+  it('entran las marcadas del PDF, en su orden, detrás de lo que ya había de otros documentos', () => {
+    expect(marcarDelPdf(['doc:3'], delPdf, ['pdf:a:pagina-2', 'pdf:a:imagen-1'])).toEqual(['doc:3', 'pdf:a:imagen-1', 'pdf:a:pagina-2']);
+  });
+
+  it('las del PDF que se desmarcan salen y lo de otros documentos se queda', () => {
+    expect(marcarDelPdf(['pdf:a:imagen-1', 'doc:3', 'pdf:a:pagina-1'], delPdf, ['pdf:a:pagina-1'])).toEqual(['doc:3', 'pdf:a:pagina-1']);
   });
 });
 

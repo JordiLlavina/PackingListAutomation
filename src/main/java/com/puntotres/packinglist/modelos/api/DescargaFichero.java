@@ -22,7 +22,7 @@ import org.springframework.http.ResponseEntity;
  * tipos que el navegador enseña sin ejecutar nada (ver
  * {@link #seAbreEnLinea}); lo demás se descarga.
  */
-final class DescargaFichero {
+public final class DescargaFichero {
 
     /** Un fichero subido no cambia nunca con el mismo id: se puede guardar un día en el navegador, sin compartir. */
     static final String CACHE = "private, max-age=86400";
@@ -33,7 +33,7 @@ final class DescargaFichero {
     }
 
     /** La respuesta con los bytes, el tipo si se puede abrir en línea (si no, binario y {@code attachment}) y su nombre. */
-    static ResponseEntity<Resource> servir(String nombre, String mime, byte[] bytes) {
+    public static ResponseEntity<Resource> servir(String nombre, String mime, byte[] bytes) {
         MediaType tipo = tipo(mime);
         boolean enLinea = seAbreEnLinea(tipo);
         return ResponseEntity.ok()

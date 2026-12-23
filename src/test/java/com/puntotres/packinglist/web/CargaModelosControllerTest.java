@@ -95,13 +95,13 @@ class CargaModelosControllerTest {
     }
 
     @Test
-    void elMenuLlevaALaCargaDeModelosDebajoDeLasTemporadas() throws Exception {
+    void elMenuLlevaALaCargaDeModelosDebajoDelCatalogo() throws Exception {
         String menu = mvc.perform(get("/menu")).andReturn().getResponse().getContentAsString();
 
         assertTrue(menu.contains("href=\"/carga-modelos\""));
-        assertTrue(menu.indexOf("href=\"/temporadas\"") < menu.indexOf("href=\"/carga-modelos\""));
-        assertTrue(menu.indexOf("href=\"/carga-modelos\"") < menu.indexOf("href=\"/catalogo\""),
-                "justo debajo de las temporadas");
+        assertTrue(menu.indexOf("href=\"/temporadas\"") < menu.indexOf("href=\"/catalogo\""));
+        assertTrue(menu.indexOf("href=\"/catalogo\"") < menu.indexOf("href=\"/carga-modelos\""),
+                "justo debajo del catálogo");
     }
 
     @Test
@@ -261,7 +261,7 @@ class CargaModelosControllerTest {
         assertEquals(2, lote.path("modelos").size());
         JsonNode primero = lote.path("modelos").get(0);
         assertEquals("CMZ800", primero.path("codigo").asText());
-        assertEquals("bolso uno", primero.path("nombre").asText());
+        assertEquals("Bolso Uno", primero.path("nombre").asText());
         assertEquals(temporadaId.longValue(), primero.path("temporadaId").asLong(),
                 "la carpeta raíz es el nombre de la temporada");
         assertEquals("PROTOTIPO", primero.path("etapa").asText());

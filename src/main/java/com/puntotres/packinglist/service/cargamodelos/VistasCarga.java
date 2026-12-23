@@ -53,18 +53,29 @@ public class VistasCarga {
     public record VistaFicha(String id, String nombre) {
     }
 
+    /** Un documento que el modelo ya tiene; {@code quitado}: se borrará al guardar la edición. */
+    public record VistaDocumento(Long id, String nombre, boolean quitado) {
+    }
+
     /**
      * @param gris              ya existe y no trae nada nuevo
      * @param identidadEditable se pueden cambiar la referencia y la de prototipo
      * @param clienteEditable   se puede cambiar el cliente (solo en «Añadir modelo»)
      * @param faltan            lo que impide aceptarlo; vacío = completo
      * @param novedades         lo que gana un modelo que ya existe
+     * @param modeloId          su id en el catálogo, o null si es nuevo
+     * @param edicion           abierto con «Editar» desde el catálogo
+     * @param temporadas        solo en la edición: todas las temporadas del modelo
+     * @param documentos        solo en la edición: los documentos que ya tiene
+     * @param quitados          solo en la edición: lo guardado que se borrará al guardar
      */
     public record VistaModelo(int id, String estado, boolean existe, boolean gris, boolean identidadEditable,
                               boolean clienteEditable, String cliente, String visible, String codigo,
                               String nombrePrototipo, Long temporadaId, String nombre, String tipo, String etapa,
                               List<String> faltan, List<String> novedades, boolean sinFotos,
-                              List<VistaPiel> pieles, List<VistaFoto> fotos, List<VistaFicha> fichas) {
+                              List<VistaPiel> pieles, List<VistaFoto> fotos, List<VistaFicha> fichas,
+                              Long modeloId, boolean edicion, List<Long> temporadas,
+                              List<VistaDocumento> documentos, List<String> quitados) {
     }
 
     public record VistaLote(String origen, String cliente, List<VistaModelo> modelos, List<String> avisos,
@@ -94,12 +105,23 @@ public class VistasCarga {
         }
         normales.addAll(grises);
         // En «Añadir modelo» se puede elegir cualquier cliente; en lo demás solo cuenta el del lote.
+        // Las temporadas inactivas no se ofrecen, salvo las que ya lleva un
+        // modelo del lote (editar uno de una temporada inactiva): sin su
+        // nombre, su chip o su desplegable se quedarían en blanco.
+        java.util.Set<Long> yaElegidas = new java.util.HashSet<>();
+        for (ModeloEnCarga modelo : lote.modelos) {
+            if (modelo.temporadaId != null) {
+                yaElegidas.add(modelo.temporadaId);
+            }
+            yaElegidas.addAll(modelo.temporadas);
+        }
         Map<String, VistaCliente> losClientes = new LinkedHashMap<>();
         clientes.getClientes().forEach((clave, config) -> {
             if (lote.origen == OrigenCarga.MANUAL || clave.equals(lote.cliente)) {
                 losClientes.put(clave, new VistaCliente(clave, config.getNombre(),
                         constructor.parteReferencias(clave),
                         temporadas.de(clave).stream()
+                                .filter(temporada -> temporada.activa() || yaElegidas.contains(temporada.id()))
                                 .map(temporada -> new Opcion(String.valueOf(temporada.id()), temporada.temporada()))
                                 .toList()));
             }
@@ -143,12 +165,15 @@ public class VistasCarga {
                     foto.origen == FotoEnCarga.Origen.GUARDADA, foto.fotoCatalogoId, foto.lista(), foto.ilegible()));
         }
         List<VistaFicha> fichas = modelo.fichas.stream().map(ficha -> new VistaFicha(ficha.id, ficha.nombre)).toList();
+        List<VistaDocumento> documentos = modelo.documentos.stream()
+                .map(documento -> new VistaDocumento(documento.id, documento.nombre, documento.quitado)).toList();
         boolean identidadEditable = !modelo.existe() || modelo.identidadLibre;
         return new VistaModelo(modelo.id, modelo.estado.name(), modelo.existe(),
                 modelo.existe() && novedades.isEmpty(), identidadEditable,
                 lote.origen == OrigenCarga.MANUAL && identidadEditable, modelo.cliente, modelo.nombreVisible(),
                 modelo.codigo, modelo.nombrePrototipo, modelo.temporadaId, modelo.nombre, modelo.tipo.name(),
                 modelo.etapa.name(), constructor.faltan(lote, modelo), novedades, modelo.sinFotos(), pieles, fotos,
-                fichas);
+                fichas, modelo.modeloId, modelo.edicion, List.copyOf(modelo.temporadas), documentos,
+                modelo.quitados());
     }
 }

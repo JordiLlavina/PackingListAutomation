@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head(${titulo})}"></head>
+<body>
+<header th:replace="~{fragmentos :: cabecera(${titulo})}"></header>
+<!-- La edición de un modelo del catálogo: el panel de la carga en batería con
+     ese modelo solo, pintado por /carga-modelos.js en modo edición desde
+     .../edicion/estado. Lo tecleado vive en la sesión del servidor hasta
+     «Guardar cambios» o «Cancelar», así que recargar no pierde nada. -->
+<main class="bateria bateria-edicion" id="bateria" data-modo="edicion"
+      th:attr="data-base=@{/catalogo/modelos/{id}/edicion(id=${modeloId})}, data-foto-catalogo=@{/catalogo/foto/},
+               data-catalogo=@{${volver}}">
+
+    <div class="bateria-barra" id="barra">
+        <div class="bateria-barra-estado">
+            <p class="bateria-recuento" id="recuento">Cargando…</p>
+            <p class="bateria-pendientes" id="pendientes" hidden></p>
+            <p class="bateria-fotos" id="progresoFotos" hidden></p>
+        </div>
+        <div class="bateria-barra-acciones">
+            <form th:action="@{/catalogo/modelos/{id}/edicion/descartar(id=${modeloId})}" method="post" class="en-linea">
+                <button type="submit" class="secundario" id="botonCancelarEdicion"
+                        title="Vuelve al catálogo sin guardar nada">Cancelar</button>
+            </form>
+            <form th:action="@{/catalogo/modelos/{id}/edicion/guardar(id=${modeloId})}" method="post" class="en-linea"
+                  id="formGuardar">
+                <button type="submit" id="botonGuardar" disabled>Guardar cambios</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="alerta error" th:if="${mensajeError}" th:text="${mensajeError}"></div>
+    <div class="alerta error" id="errorGeneral" hidden></div>
+
+    <section class="bateria-panel tarjeta" id="panel" aria-live="polite">
+        <p class="ayuda">Cargando el modelo…</p>
+    </section>
+
+    <!-- Las imágenes de una ficha técnica subida aquí: ninguna entra sin elegirla. -->
+    <dialog class="emergente emergente-ficha" id="dialogoFicha">
+        <h3 id="tituloFicha">Imágenes de la ficha técnica</h3>
+        <p class="ayuda">Marca las que son fotos del modelo. Las demás (logos, muestras de color, páginas de
+            texto) no se guardan.</p>
+        <div class="candidatas" id="candidatas"></div>
+        <div class="acciones-emergente">
+            <button type="button" class="secundario" id="cancelarFicha">Cancelar</button>
+            <button type="button" id="aceptarFicha">Usar las marcadas</button>
+        </div>
+    </dialog>
+
+    <script th:src="@{/carga-modelos.js}"></script>
+</main>
+</body>
+</html>

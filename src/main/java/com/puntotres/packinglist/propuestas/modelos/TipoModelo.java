@@ -281,7 +281,7 @@ abstract class TipoModelo implements TipoPropuesta {
                 .map(cliente -> Map.of("clave", cliente.getKey(), "nombre", nombreDe(cliente.getKey(),
                         cliente.getValue())))
                 .toList());
-        opciones.put("temporadas", temporadas.todas().stream()
+        opciones.put("temporadas", temporadas.todas().stream().filter(ResumenTemporada::activa)
                 .map(temporada -> Map.<String, Object>of("id", temporada.id(), "cliente", temporada.cliente(),
                         "temporada", temporada.temporada()))
                 .toList());
@@ -474,13 +474,13 @@ abstract class TipoModelo implements TipoPropuesta {
         return "";
     }
 
-    /** La temporada guardada de ese cliente que se llama así, sin mirar mayúsculas ni espacios. */
+    /** La temporada guardada y activa de ese cliente que se llama así, sin mirar mayúsculas ni espacios. */
     private Optional<Long> temporadaDe(String cliente, String leida) {
         String buscada = compacto(leida);
         if (buscada.isEmpty()) {
             return Optional.empty();
         }
-        return temporadas.de(cliente).stream()
+        return temporadas.activasDe(cliente).stream()
                 .filter(temporada -> compacto(temporada.temporada()).equals(buscada))
                 .map(ResumenTemporada::id).findFirst();
     }

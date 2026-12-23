@@ -15,7 +15,7 @@
 // nota grabada siguen ahí. Un 400 solo enseña el mensaje.
 //
 // Una propuesta ya resuelta se ve igual pero no se toca.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ErrorApi } from '../comun/api';
 import { Icono } from '../comun/iconos';
@@ -37,6 +37,7 @@ import {
   origenTexto,
   pideRecargar,
   rutaEnApp,
+  subirDocumentos,
   tituloPropuesta,
   type Detalle,
   type DetalleModelo,
@@ -61,18 +62,67 @@ function EnlaceCreado({ enlace }: { enlace: string }) {
   return ruta ? <Link to={ruta}>Ver lo creado</Link> : <a href={enlace}>Ver lo creado</a>;
 }
 
-/** Los documentos de la entrada: las imágenes en miniatura y lo demás en una lista; todo se abre en otra pestaña. */
-function Documentos({ documentos, canal }: { documentos: DocumentoEntrada[]; canal: Item['canal'] }) {
+/**
+ * Los documentos de la entrada: las imágenes en miniatura y lo demás en una lista; todo se abre en otra pestaña. Con la
+ * propuesta pendiente se añaden más a mano (la ficha que no vino, fotos hechas con el móvil), como en el detalle del menú:
+ * se suben al elegirlos y se vuelve a pedir el detalle, sin tocar lo tecleado en el formulario.
+ */
+function Documentos({
+  documentos,
+  canal,
+  propuestaId,
+  pendiente,
+  onSubidos,
+}: {
+  documentos: DocumentoEntrada[];
+  canal: Item['canal'];
+  propuestaId: number;
+  pendiente: boolean;
+  onSubidos: () => Promise<void>;
+}) {
   const imagenes = documentos.filter((d) => esImagen(d.mime));
   const otros = documentos.filter((d) => !esImagen(d.mime));
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorSubida, setErrorSubida] = useState<string | null>(null);
+
+  const subir = async (e: ChangeEvent<HTMLInputElement>) => {
+    const ficheros = [...(e.target.files ?? [])];
+    e.target.value = '';
+    if (ficheros.length === 0) return;
+    setSubiendo(true);
+    setErrorSubida(null);
+    try {
+      await subirDocumentos(propuestaId, ficheros);
+      toast(ficheros.length === 1 ? 'Documento añadido' : `${ficheros.length} documentos añadidos`);
+      await onSubidos();
+    } catch (err) {
+      setErrorSubida(mensaje(err, 'No se ha podido subir: vuelve a intentarlo'));
+    } finally {
+      setSubiendo(false);
+    }
+  };
+
   return (
     <section className="bloque-propuesta documentos-llegados" aria-label="Documentos">
       <h3>Documentos</h3>
       {documentos.length === 0 && (
         <p className="ayuda">
           {canal === 'CLAUDE'
-            ? 'Claude no ha subido la ficha técnica ni fotos. Pídele en la conversación que las suba (herramienta subir_documentos) y vuelve a abrir la propuesta.'
+            ? 'Claude no ha subido la ficha técnica ni fotos. Pídele en la conversación que las suba (herramienta subir_documentos) o súbelas aquí.'
             : 'No llegó ningún documento.'}
+        </p>
+      )}
+      {pendiente && (
+        <div className="botones">
+          <label className="boton subir" aria-disabled={subiendo}>
+            {subiendo ? 'Subiendo…' : 'Añadir la ficha técnica o fotos'}
+            <input type="file" multiple accept=".pdf,image/*,.heic,.heif" disabled={subiendo} onChange={(e) => void subir(e)} />
+          </label>
+        </div>
+      )}
+      {errorSubida && (
+        <p className="error" role="alert">
+          {errorSubida}
         </p>
       )}
       {otros.length > 0 && (
@@ -312,7 +362,7 @@ export default function Propuesta({ id, onCambiado }: { id: number; onCambiado: 
             </details>
           )}
         </div>
-        <Documentos documentos={documentos} canal={p.canal} />
+        <Documentos documentos={documentos} canal={p.canal} propuestaId={p.id} pendiente={pendiente} onSubidos={cargar} />
       </section>
 
       <section className="propuesto" aria-label="Lo que se propone">

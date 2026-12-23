@@ -6,6 +6,39 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
+<!-- Las acciones del modelo, en la primera columna (siempre visible): editarlo
+     entero (lápiz) y, a su derecha, borrarlo (papelera roja). Borrar va por
+     cliente + código, así que un prototipo sin referencia no lo ofrece. -->
+<th:block th:fragment="accionesModelo(fila, cliente, temporadaId)">
+    <span class="acciones-modelo">
+        <a class="boton-icono" th:href="${temporadaId == null} ? @{/catalogo/modelos/{id}/editar(id=${fila.modeloId})}
+                : @{/catalogo/modelos/{id}/editar(id=${fila.modeloId}, temporada=${temporadaId})}"
+           th:title="|Editar el modelo ${fila.nombreVisible}: fotos, documentos, pieles, colores, embalaje, etapa…|"
+           th:attr="aria-label=|Editar el modelo ${fila.nombreVisible}|">
+            <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>
+            </svg>
+        </a>
+        <form th:if="${fila.tieneCodigo}" th:action="@{/catalogo/modelo/borrar}" method="post" class="en-linea">
+            <input type="hidden" name="cliente" th:value="${cliente}">
+            <input type="hidden" name="codigo" th:value="${fila.codigoModelo}">
+            <input type="hidden" name="temporada" th:value="${temporadaId}">
+            <button type="submit" class="boton-icono boton-borrar"
+                    th:title="|Borrar el modelo ${fila.nombreVisible}|"
+                    th:attr="aria-label=|Borrar el modelo ${fila.nombreVisible}|,
+                             data-confirmar=|¿Borrar el modelo ${fila.nombreVisible} con sus artículos, colores y fotos? Si tiene historial del taller, no se podrá borrar.|"
+                    onclick="return confirm(this.dataset.confirmar)">
+                <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/>
+                    <path d="M10 11v6M14 11v6"/>
+                </svg>
+            </button>
+        </form>
+    </span>
+</th:block>
+
 <!-- La celda de la foto es la galería del modelo plegada: la miniatura de la
      principal (o un guion) abre las demás, con marcar principal, borrar y
      subir. Son formularios normales porque cambian la forma de la celda. -->

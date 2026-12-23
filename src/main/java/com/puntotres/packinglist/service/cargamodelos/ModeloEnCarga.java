@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.puntotres.packinglist.persistence.Etapa;
 import com.puntotres.packinglist.persistence.TipoArticulo;
@@ -55,6 +57,23 @@ public class ModeloEnCarga {
     boolean identidadLibre;
     /** Campos que en el catálogo estaban vacíos y el origen trae: cuentan como novedad. */
     int huecosRellenados;
+
+    // --- Solo en la edición de un modelo del catálogo (origen EDICION) ---
+
+    /**
+     * Abierto con «Editar» desde el catálogo: es siempre el modelo {@code modeloId}, su identidad no se
+     * cambia, y lo guardado (pieles, colores, fotos, documentos, temporadas) también se puede quitar.
+     */
+    boolean edicion;
+
+    /** Referencias de pieles guardadas que se han quitado en el panel: se borran al guardar. */
+    final Set<String> pielesQuitadas = new java.util.LinkedHashSet<>();
+    /** Colores guardados que se han quitado, como «referencia|clave»: se borran al guardar. */
+    final Set<String> coloresQuitados = new java.util.LinkedHashSet<>();
+    /** Los documentos que el modelo ya tiene (fichas técnicas y demás), con los que se quitarán. */
+    final List<DocumentoEnCarga> documentos = new ArrayList<>();
+    /** Las temporadas a las que va el modelo; solo cuenta si se ha tocado ({@code tocado("temporadas")}). */
+    final List<Long> temporadas = new ArrayList<>();
 
     ModeloEnCarga(int id, String cliente) {
         this.id = id;
@@ -202,7 +221,10 @@ public class ModeloEnCarga {
             return new FotoEnCarga(id, nombre, origen, null, null, null, jpeg, seleccionada);
         }
 
-        /** Una foto que el modelo ya tiene en el catálogo: sale en la tira para ordenarla, y no se quita. */
+        /**
+         * Una foto que el modelo ya tiene en el catálogo: sale en la tira para ordenarla. En la batería no
+         * se quita; en la edición de un modelo, desmarcada se borra al guardar.
+         */
         static FotoEnCarga guardada(String id, String nombre, Long fotoCatalogoId) {
             return new FotoEnCarga(id, nombre, Origen.GUARDADA, fotoCatalogoId, null, null, null, true);
         }
@@ -223,6 +245,42 @@ public class ModeloEnCarga {
         boolean ilegible() {
             return conversion != null && conversion.terminada() && conversion.reducida(original).isEmpty();
         }
+    }
+
+    /** Un documento que el modelo ya tiene en el catálogo ({@code documento_modelo}). */
+    static class DocumentoEnCarga {
+
+        final Long id;
+        final String nombre;
+        /** Quitado en el panel: se borra al guardar. */
+        boolean quitado;
+
+        DocumentoEnCarga(Long id, String nombre) {
+            this.id = id;
+            this.nombre = nombre;
+        }
+    }
+
+    /** Lo que se borrará del catálogo al guardar la edición, contado para enseñarlo en el panel. */
+    List<String> quitados() {
+        List<String> quitados = new ArrayList<>();
+        long fotos = this.fotos.stream()
+                .filter(foto -> foto.origen == FotoEnCarga.Origen.GUARDADA && !foto.seleccionada).count();
+        long docs = documentos.stream().filter(documento -> documento.quitado).count();
+        if (!pielesQuitadas.isEmpty()) {
+            quitados.add(pielesQuitadas.size() == 1 ? "la piel " + pielesQuitadas.iterator().next()
+                    : pielesQuitadas.size() + " pieles (" + String.join(", ", pielesQuitadas) + ")");
+        }
+        if (!coloresQuitados.isEmpty()) {
+            quitados.add(coloresQuitados.size() == 1 ? "1 color" : coloresQuitados.size() + " colores");
+        }
+        if (fotos > 0) {
+            quitados.add(fotos == 1 ? "1 foto" : fotos + " fotos");
+        }
+        if (docs > 0) {
+            quitados.add(docs == 1 ? "1 documento" : docs + " documentos");
+        }
+        return quitados;
     }
 
     /** Una ficha técnica (PDF) del modelo, en el directorio del lote. */
@@ -253,5 +311,27 @@ public class ModeloEnCarga {
 
     static String mayusculas(String texto) {
         return limpio(texto).toUpperCase(Locale.ROOT);
+    }
+
+    /** Una palabra: letras y cifras, con el apóstrofo dentro («l'atelier» es una sola). */
+    private static final Pattern PALABRA = Pattern.compile("[\\p{L}\\p{N}'’]+");
+
+    /**
+     * El nombre del modelo como sale siempre en la batería, venga de donde venga (el excel, la carpeta, el
+     * catálogo o el teclado): cada palabra con la inicial en mayúscula y el resto en minúscula («LE NEIGE» y
+     * «le neige» son «Le Neige»), con sus espacios y guiones. Una palabra con cifras va entera en mayúsculas,
+     * porque es un código o una medida («SAC 24H», «BOLSO ED100»), no una palabra.
+     */
+    static String nombreModelo(String texto) {
+        Matcher palabras = PALABRA.matcher(limpio(texto));
+        StringBuilder nombre = new StringBuilder();
+        while (palabras.find()) {
+            String palabra = palabras.group();
+            String bien = palabra.chars().anyMatch(Character::isDigit) ? palabra.toUpperCase(Locale.ROOT)
+                    : palabra.substring(0, 1).toUpperCase(Locale.ROOT) + palabra.substring(1).toLowerCase(Locale.ROOT);
+            palabras.appendReplacement(nombre, Matcher.quoteReplacement(bien));
+        }
+        palabras.appendTail(nombre);
+        return nombre.toString();
     }
 }

@@ -144,6 +144,22 @@ public class TemporadasController {
         return "redirect:/temporadas";
     }
 
+    /**
+     * Activa o inactiva una temporada. Una inactiva no sale en los
+     * desplegables y sus modelos, si no van también en una activa, no salen en
+     * el catálogo ni en la app de modelos. No se borra nada.
+     */
+    @PostMapping("/temporadas/activa")
+    public String cambiarActiva(@RequestParam Long id, @RequestParam boolean activa, RedirectAttributes redirect) {
+        archivo.cambiarActiva(id, activa).ifPresentOrElse(
+                temporada -> redirect.addFlashAttribute("mensaje", (activa ? "Activada" : "Inactivada")
+                        + " la temporada " + temporada.getTemporada() + "."
+                        + (activa ? "" : " Ya no sale en los desplegables, y sus modelos que no van en otra "
+                        + "temporada activa solo se ven en el catálogo con «Mostrar temporadas inactivas».")),
+                () -> redirect.addFlashAttribute("mensajeError", "Esa temporada ya no existe."));
+        return "redirect:/temporadas";
+    }
+
     @PostMapping("/temporadas/borrar")
     public String borrar(@RequestParam Long id, RedirectAttributes redirect) {
         archivo.conFichero(id).ifPresent(temporada -> redirect.addFlashAttribute("mensaje",

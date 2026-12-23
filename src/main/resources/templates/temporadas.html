@@ -129,15 +129,27 @@
 
         <div class="temporada-guardada" th:each="temporada : ${temporadas}"
              th:attr="data-cliente=${temporada.cliente}"
-             th:classappend="${editando != null and editando.id == temporada.id} ? 'editandose'">
+             th:classappend="${(editando != null and editando.id == temporada.id) ? 'editandose' : ''} + ${temporada.activa ? '' : ' inactiva'}">
             <span class="temporada-nombre">
                 <strong th:text="${temporada.temporada}">H26</strong>
                 <span class="texto-suave"
                       th:text="${clientes[temporada.cliente] != null} ? ${clientes[temporada.cliente].nombre} : ${temporada.cliente}">AMI</span>
+                <span class="etiqueta-inactivo" th:unless="${temporada.activa}"
+                      title="No sale en los desplegables; sus modelos que no van en otra temporada activa no salen en el catálogo ni en la app de modelos">Inactiva</span>
             </span>
             <a class="boton secundario boton-fila" th:href="@{/temporadas(editar=${temporada.id})} + '#formulario'">Editar</a>
-            <a class="boton secundario boton-fila"
+            <a class="boton secundario boton-fila" th:if="${temporada.activa}"
                th:href="@{/catalogo(cliente=${temporada.cliente}, temporada=${temporada.id})}">Ver en el catálogo</a>
+            <!-- Una inactiva solo sale en el desplegable del catálogo con «Mostrar temporadas inactivas». -->
+            <a class="boton secundario boton-fila" th:unless="${temporada.activa}"
+               th:href="@{/catalogo(cliente=${temporada.cliente}, temporada=${temporada.id}, inactivas=true)}">Ver en el catálogo</a>
+            <form th:action="@{/temporadas/activa}" method="post" class="form-borrar">
+                <input type="hidden" name="id" th:value="${temporada.id}">
+                <input type="hidden" name="activa" th:value="${!temporada.activa}">
+                <button type="submit" class="secundario boton-fila"
+                        th:text="${temporada.activa} ? 'Inactivar' : 'Activar'"
+                        th:title="${temporada.activa} ? 'Deja de salir en los desplegables y esconde los modelos que solo van en temporadas inactivas. No borra nada.' : 'Vuelve a salir en los desplegables, y sus modelos en el catálogo y en la app.'">Inactivar</button>
+            </form>
             <form th:action="@{/temporadas/borrar}" method="post" class="form-borrar">
                 <input type="hidden" name="id" th:value="${temporada.id}">
                 <button type="submit" class="secundario boton-fila"

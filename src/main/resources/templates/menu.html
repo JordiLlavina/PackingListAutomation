@@ -41,14 +41,26 @@
             </ul>
         </a>
 
-        <a class="tarjeta menu-tarjeta" th:href="@{/documentos-corte}">
+        <!-- La app de modelos (PWA en /app): no es una pantalla de Thymeleaf,
+             la sirve SpaController y pide entrar con usuario o con el código
+             de alta de la tablet. El enlace va sin th:href a propósito: el
+             encadenado de recursos versionados (spring.web.resources.chain)
+             ve que /app/ es una carpeta de static/ cuando se arranca desde
+             target/classes y lo reescribe como si fuera un fichero
+             ("/app-<hash>.null"). Va en el sitio que tenía «Documentos del
+             Corte», y ese en el suyo (decisión del usuario, diciembre de 2026). -->
+        <a class="tarjeta menu-tarjeta" href="/app/">
             <h2 class="menu-titulo">
-                <svg th:replace="~{fragmentos :: iconoPiel('menu-icono')}"></svg>
-                Documentos del Corte
+                <svg class="menu-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="5" y="2.5" width="14" height="19" rx="2"/>
+                    <path d="M10 18.5h4M8.5 8.5h7M8.5 12h7"/>
+                </svg>
+                App de Modificaciones
             </h2>
             <ul class="menu-entrada">
-                <li>Órdenes de corte</li>
-                <li>Fotos de los modelos</li>
+                <li>Tracker de modificaciones</li>
+                <li>Etiquetas de patrones con QR</li>
             </ul>
         </a>
 
@@ -80,25 +92,14 @@
             <p class="menu-entrada">Lo que se sabe de cada piel y de su proveedor.</p>
         </a>
 
-        <!-- La app de modelos (PWA en /app): no es una pantalla de Thymeleaf,
-             la sirve SpaController y pide entrar con usuario o con el código
-             de alta de la tablet. El enlace va sin th:href a propósito: el
-             encadenado de recursos versionados (spring.web.resources.chain)
-             ve que /app/ es una carpeta de static/ cuando se arranca desde
-             target/classes y lo reescribe como si fuera un fichero
-             ("/app-<hash>.null"). -->
-        <a class="tarjeta menu-tarjeta" href="/app/">
+        <a class="tarjeta menu-tarjeta" th:href="@{/documentos-corte}">
             <h2 class="menu-titulo">
-                <svg class="menu-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="5" y="2.5" width="14" height="19" rx="2"/>
-                    <path d="M10 18.5h4M8.5 8.5h7M8.5 12h7"/>
-                </svg>
-                App de Modificaciones
+                <svg th:replace="~{fragmentos :: iconoPiel('menu-icono')}"></svg>
+                Documentos del Corte
             </h2>
             <ul class="menu-entrada">
-                <li>Tracker de modificaciones</li>
-                <li>Etiquetas de patrones con QR</li>
+                <li>Órdenes de corte</li>
+                <li>Fotos de los modelos</li>
             </ul>
         </a>
 
@@ -139,19 +140,6 @@
                 <span class="menu-panel-titulo">Guarda Temporadas</span>
             </a>
 
-            <!-- Debajo de las temporadas, porque es lo que sigue a guardarlas:
-                 los modelos ya no entran solos al guardar una temporada, se
-                 cargan aquí, revisados uno a uno. El icono: fichas apiladas
-                 con la flecha de entrada. -->
-            <a class="menu-panel" th:href="@{/carga-modelos}">
-                <svg class="menu-panel-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M4 13.5 12 18l8-4.5M4 17.5 12 22l8-4.5"/>
-                    <path d="M12 2.5v9M8.6 8.3 12 11.7l3.4-3.4"/>
-                </svg>
-                <span class="menu-panel-titulo">Carga de modelos</span>
-            </a>
-
             <a class="menu-panel" th:href="@{/catalogo}">
                 <svg class="menu-panel-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -159,6 +147,20 @@
                     <path d="M4 7.5 12 12l8-4.5M12 12v9"/>
                 </svg>
                 <span class="menu-panel-titulo">Catálogo de modelos</span>
+            </a>
+
+            <!-- Debajo del catálogo (decisión del usuario, diciembre de 2026;
+                 antes iba justo debajo de las temporadas): los modelos ya no
+                 entran solos al guardar una temporada, se cargan aquí,
+                 revisados uno a uno. El icono: fichas apiladas con la flecha
+                 de entrada. -->
+            <a class="menu-panel" th:href="@{/carga-modelos}">
+                <svg class="menu-panel-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 13.5 12 18l8-4.5M4 17.5 12 22l8-4.5"/>
+                    <path d="M12 2.5v9M8.6 8.3 12 11.7l3.4-3.4"/>
+                </svg>
+                <span class="menu-panel-titulo">Carga de modelos</span>
             </a>
 
             <a class="menu-panel" th:href="@{/colores}">

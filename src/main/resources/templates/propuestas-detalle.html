@@ -74,10 +74,13 @@
             <div th:replace="~{${plantillaTipo} :: ${fragmentoTipo}}"></div>
         </fieldset>
 
-        <!-- Los documentos: el PDF en grande para contrastar el formulario. Las
-             imágenes que se pueden elegir de foto salen abajo, entre las fotos,
-             y aquí solo su nombre. Con la propuesta pendiente se pueden añadir
-             más (la ficha que no vino, fotos hechas con el móvil). -->
+        <!-- Los documentos, cada uno con su enlace (se abre en otra pestaña; el
+             PDF no se enseña dentro, petición del usuario). Al lado de cada PDF,
+             «Elegir sus fotos» abre sus imágenes en un emergente, como en la
+             carga en batería. Las imágenes que se pueden elegir de foto salen
+             abajo, entre las fotos, y aquí solo su nombre. Con la propuesta
+             pendiente se pueden añadir más (la ficha que no vino, fotos hechas
+             con el móvil). -->
         <div class="documentos-propuesta">
             <h4 class="subtitulo-ficha">Documentos</h4>
             <p class="ayuda" th:if="${#lists.isEmpty(detalle.documentos) and entrada.canal.name() == 'CLAUDE'}">
@@ -93,13 +96,10 @@
                        th:text="${documento.nombre}">ficha.pdf</a>
                     <span class="texto-tenue" th:text="|${documento.tamano / 1024} KB|"></span>
                     <span class="texto-tenue" th:unless="${suyo}">(no es de esta propuesta)</span>
+                    <button type="button" class="mini elegir-fotos-pdf"
+                            th:if="${eligeFotos and (mime == 'application/pdf' or #strings.endsWith(#strings.toLowerCase(documento.nombre), '.pdf'))}"
+                            th:attr="data-documento=${documento.id}, data-nombre=${documento.nombre}">Elegir sus fotos</button>
                 </p>
-                <!-- Sin src: la dirección del documento no se deja enmarcar
-                     (X-Frame-Options: DENY en toda la aplicación), así que
-                     propuestas.js lo pide por fetch y lo pone aquí como blob. -->
-                <iframe class="visor-pdf" th:if="${suyo and mime == 'application/pdf'}" hidden
-                        th:attr="data-pdf=@{/propuestas/documento/{id}(id=${documento.id})}"
-                        th:title="${documento.nombre}"></iframe>
                 <img class="visor-imagen"
                      th:if="${suyo and !eligeFotos and #strings.startsWith(mime, 'image/') and mime != 'image/svg+xml'}"
                      th:src="@{/propuestas/documento/{id}(id=${documento.id})}" th:alt="${documento.nombre}">
@@ -115,14 +115,28 @@
             </div>
         </div>
 
-        <!-- Las imágenes entre las que elegir las fotos: las pide propuestas.js
-             al cargar. Todas llegan sin marcar: ninguna entra sin elegirla. -->
+        <!-- Las fotos que se guardarán: las imágenes adjuntas (las pide
+             propuestas.js al cargar, sin marcar) y las elegidas de un PDF en su
+             emergente (ya marcadas). Ninguna entra sin elegirla. -->
         <div id="fotosCandidatas" class="fotos-candidatas" hidden th:if="${eligeFotos}"
              th:attr="data-url=@{/propuestas/{id}/candidatas(id=${propuesta.id})}">
             <h4 class="subtitulo-ficha">Fotos</h4>
-            <p class="ayuda">Marca las que quieras guardar como fotos. Ninguna se guarda sin marcarla.</p>
+            <p class="ayuda" id="ayudaFotos">Marca las que quieras guardar como fotos. Ninguna se guarda sin marcarla.</p>
             <div class="candidatas" id="listaCandidatas"></div>
         </div>
+
+        <!-- Las imágenes de un PDF (las incrustadas y, en un modelo, cada página
+             pintada), como en la carga en batería: ninguna entra sin marcarla. -->
+        <dialog class="emergente emergente-ficha" id="dialogoFicha" th:if="${eligeFotos}">
+            <h3 id="tituloFicha">Imágenes de la ficha técnica</h3>
+            <p class="ayuda">Marca las que son fotos. Las demás (logos, muestras de color, páginas de texto) no
+                se guardan.</p>
+            <div class="candidatas" id="candidatasFicha"></div>
+            <div class="acciones-emergente">
+                <button type="button" class="secundario" id="cancelarFicha">Cancelar</button>
+                <button type="button" id="aceptarFicha">Usar las marcadas</button>
+            </div>
+        </dialog>
 
         <div class="acciones-propuesta" th:if="${pendiente}">
             <div class="alerta error" id="errorAceptar" hidden></div>

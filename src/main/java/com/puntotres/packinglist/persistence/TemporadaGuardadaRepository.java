@@ -19,7 +19,7 @@ public interface TemporadaGuardadaRepository extends JpaRepository<TemporadaGuar
     String RESUMEN = """
             select new com.puntotres.packinglist.persistence.ResumenTemporada(
                 t.id, t.cliente, t.temporada, t.nombreFicheroPedido, t.nombreFicheroProduccion,
-                t.fechaActualizacion)
+                t.fechaActualizacion, t.activa)
             from TemporadaGuardada t""";
 
     @Query(RESUMEN + " order by t.cliente, t.temporada")

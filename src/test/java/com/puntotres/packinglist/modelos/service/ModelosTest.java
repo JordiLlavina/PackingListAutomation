@@ -236,6 +236,29 @@ class ModelosTest {
         assertNotNull(todos.get(0).fechaEtapa());
     }
 
+    /**
+     * Las listas de la app no enseñan los modelos que solo van en temporadas
+     * inactivas; sí los que van también en una activa y los sin temporada, y
+     * la ficha del escondido se sigue abriendo (por su QR).
+     */
+    @Test
+    void listarNoEnsenaLosModelosQueSoloVanEnTemporadasInactivas() {
+        Long inactiva = temporada("T9-INACTIVA");
+        Long activa = temporada("T9-ACTIVA");
+        temporadas.cambiarActiva(inactiva, false);
+        Modelo escondido = modelos.darDeAlta(new Modelos.AltaManual("AMI", inactiva, "T9-INACT-A", null, null, null,
+                null), despacho());
+        Modelo enLasDos = modelos.darDeAlta(new Modelos.AltaManual("AMI", inactiva, "T9-INACT-B", null, null, null,
+                null), despacho());
+        catalogo.vincularTemporada(enLasDos.getId(), activa);
+        Modelo sinTemporada = modelos.darDeAlta(new Modelos.AltaManual("AMI", null, "T9-INACT-C", null, null, null,
+                null), despacho());
+
+        List<Long> vistos = ids(modelos.listar(new Modelos.Filtro("AMI", null, null, "T9-INACT", null)));
+        assertEquals(List.of(enLasDos.getId(), sinTemporada.getId()), vistos);
+        assertEquals("T9-INACT-A", modelos.ficha(escondido.getId()).modelo().referencia());
+    }
+
     @Test
     void listarFiltraPorTemporadaYPorEtiquetaSinImprimir() {
         Long temporada = temporada("T9-TEMP");

@@ -1,4 +1,9 @@
-// Carga de modelos en batería (/carga-modelos/bateria).
+// Carga de modelos en batería (/carga-modelos/bateria) y edición de un modelo
+// del catálogo (/catalogo/modelos/{id}/edicion, data-modo="edicion"): el mismo
+// panel, con las rutas bajo la base que trae la página (data-base). En la
+// edición hay un solo modelo, sin lista ni aceptar/cancelar, se guarda con
+// «Guardar cambios» y lo guardado (fotos, documentos, pieles, colores,
+// temporadas) también se puede quitar.
 //
 // El lote vive en la sesión del servidor y esta página solo lo pinta: lo pide
 // entero a /carga-modelos/estado y manda cada cambio por fetch. Por eso
@@ -18,6 +23,8 @@
     const BASE = raiz.dataset.base;
     const FOTO_CATALOGO = raiz.dataset.fotoCatalogo;
     const CATALOGO = raiz.dataset.catalogo;
+    // «Editar» desde el catálogo: un solo modelo, sin lista ni aceptar/cancelar, y lo guardado se puede quitar.
+    const EDICION = raiz.dataset.modo === 'edicion';
     const lista = document.getElementById('lista');
     const panel = document.getElementById('panel');
     const errorGeneral = document.getElementById('errorGeneral');
@@ -125,9 +132,12 @@
         errorGeneral.hidden = false;
         errorGeneral.textContent = '';
         anadir(errorGeneral, [mensaje || 'La carga ya no está. ',
-            ' ', h('a', { href: BASE }, 'Volver a elegir el origen')]);
+            ' ', EDICION ? h('a', { href: CATALOGO }, 'Volver al catálogo')
+                : h('a', { href: BASE }, 'Volver a elegir el origen')]);
         panel.textContent = '';
-        lista.textContent = '';
+        if (lista) { lista.textContent = ''; }
+        const guardar = document.getElementById('botonGuardar');
+        if (guardar) { guardar.disabled = true; }
     }
 
     function modeloElegido() {
@@ -167,7 +177,12 @@
                     })
                 };
             }) : null,
-            fotos: modelo.fotos.map(function (foto) { return { id: foto.id, seleccionada: foto.seleccionada }; })
+            fotos: modelo.fotos.map(function (foto) { return { id: foto.id, seleccionada: foto.seleccionada }; }),
+            // Solo en la edición: todas las temporadas del modelo y los documentos guardados que se quitan.
+            temporadas: modelo.edicion ? modelo.temporadas : null,
+            documentosQuitados: modelo.edicion ? modelo.documentos.filter(function (documento) {
+                return documento.quitado;
+            }).map(function (documento) { return documento.id; }) : null
         };
     }
 
@@ -220,7 +235,28 @@
 
     // --- La barra de arriba ---
 
+    /** La barra de la edición: lo que falta para guardar y lo que se borrará, y el botón de guardar. */
+    function pintarBarraEdicion() {
+        const modelo = modeloElegido();
+        const recuento = document.getElementById('recuento');
+        recuento.textContent = modelo ? (modelo.faltan.length
+            ? 'Falta algo para poder guardar: ' + modelo.faltan.join('; ') + '.'
+            : 'Los cambios no se guardan hasta pulsar «Guardar cambios».') : '';
+        const pendientes = document.getElementById('pendientes');
+        pendientes.hidden = !modelo || !modelo.quitados.length;
+        pendientes.textContent = modelo && modelo.quitados.length
+            ? 'Al guardar se borrará del catálogo: ' + modelo.quitados.join(', ') + '.' : '';
+        const progreso = document.getElementById('progresoFotos');
+        progreso.hidden = lote.fotos.terminadas;
+        progreso.textContent = 'Preparando las fotos: ' + lote.fotos.hechas + ' de ' + lote.fotos.total + '…';
+        const boton = document.getElementById('botonGuardar');
+        boton.disabled = caducada || !modelo || modelo.faltan.length > 0 || !lote.fotos.terminadas;
+        boton.title = !lote.fotos.terminadas ? 'Espera a que acaben de prepararse las fotos'
+            : (modelo && modelo.faltan.length ? modelo.faltan.join('\n') : 'Guarda en el catálogo todo lo cambiado');
+    }
+
     function pintarBarra() {
+        if (EDICION) { pintarBarraEdicion(); return; }
         const cuentas = lote.cuentas;
         const grises = lote.modelos.filter(function (modelo) {
             return modelo.gris && modelo.estado === 'PENDIENTE';
@@ -265,6 +301,7 @@
 
     function pintarAvisos() {
         const bloque = document.getElementById('avisosLote');
+        if (!bloque) { return; }
         bloque.hidden = !lote.avisos.length;
         bloque.querySelector('summary').textContent = plural(lote.avisos.length, 'aviso', 'avisos') + ' de la lectura';
         const ul = bloque.querySelector('ul');
@@ -275,6 +312,7 @@
     // --- La lista de la izquierda ---
 
     function pintarLista() {
+        if (!lista) { return; }
         lista.textContent = '';
         const texto = filtro.trim().toUpperCase();
         let separado = false;
@@ -342,6 +380,17 @@
     }
 
     function cabeceraDe(modelo) {
+        if (EDICION) {
+            return h('header', { class: 'panel-cabecera' },
+                h('div', { class: 'panel-titulo' },
+                    h('h2', {}, modelo.visible),
+                    h('p', { class: 'panel-nombre' }, modelo.nombre || 'Sin nombre todavía'),
+                    h('p', { class: 'panel-chips' },
+                        h('span', { class: 'chip chip-existe' }, 'Editando el modelo del catálogo'),
+                        modelo.quitados.map(function (quitado) {
+                            return h('span', { class: 'chip chip-quitado' }, 'se borrará: ' + quitado);
+                        }))));
+        }
         const etiquetas = [];
         if (modelo.estado === 'ACEPTADO') { etiquetas.push(h('span', { class: 'chip chip-aceptado' }, 'Aceptado')); }
         if (modelo.estado === 'CANCELADO') { etiquetas.push(h('span', { class: 'chip chip-cancelado' }, 'Cancelado: no se cargará')); }
@@ -431,7 +480,7 @@
     // esperar al servidor: si no, al pulsarlo nada más escribir el nombre el
     // botón aún estaría apagado. El servidor lo vuelve a comprobar al aceptar.
     function encenderAceptar(modelo, cambios) {
-        const boton = document.getElementById('botonAceptar');
+        const boton = document.getElementById(EDICION ? 'botonGuardar' : 'botonAceptar');
         if (!boton) { return; }
         const datos = Object.assign({ codigo: modelo.codigo, nombrePrototipo: modelo.nombrePrototipo,
             nombre: modelo.nombre }, cambios);
@@ -525,11 +574,13 @@
             },
                 imagen,
                 indice === principal ? h('span', { class: 'foto-principal' }, 'Principal') : null,
-                foto.guardada ? null : h('label', { class: 'foto-elegir', title: 'Usar esta foto' },
+                // Una foto guardada no se quita en la batería; en la edición, «Conservar» desmarcado la borra al guardar.
+                foto.guardada && !EDICION ? null : h('label', { class: 'foto-elegir',
+                    title: foto.guardada ? 'Desmarcada, la foto se borra del catálogo al guardar' : 'Usar esta foto' },
                     h('input', { type: 'checkbox', checked: foto.seleccionada, 'data-k': 'foto:' + foto.id,
                         disabled: foto.ilegible,
                         onchange: function (evento) { foto.seleccionada = evento.target.checked; guardar(modelo); } }),
-                    h('span', {}, 'Usar')),
+                    h('span', {}, foto.guardada ? (foto.seleccionada ? 'Conservar' : 'Se borrará') : 'Usar')),
                 h('figcaption', {},
                     h('button', { type: 'button', class: 'foto-mover', disabled: indice === 0,
                         'data-k': 'foto-izq:' + foto.id, title: 'Mover a la izquierda',
@@ -569,10 +620,28 @@
                     ? 'Arrástralas para ordenarlas: la primera de la izquierda es la principal.'
                     : (modelo.fotos.length ? 'La primera de la izquierda es la principal.' : 'Opcional.'))),
             selector, tira,
-            fichas.length ? [h('h4', { class: 'bloque-subtitulo' }, 'Fichas técnicas'),
+            modelo.edicion ? documentosDe(modelo) : null,
+            fichas.length ? [h('h4', { class: 'bloque-subtitulo' }, modelo.edicion ? 'Fichas técnicas nuevas' : 'Fichas técnicas'),
                 h('ul', { class: 'fichas' }, fichas),
                 h('p', { class: 'ayuda' }, 'Las imágenes de una ficha no entran solas: elige cuáles son fotos del modelo.')]
                 : null);
+    }
+
+    /** En la edición: los documentos que el modelo ya tiene, para abrirlos o quitarlos (se borran al guardar). */
+    function documentosDe(modelo) {
+        if (!modelo.documentos.length) { return null; }
+        return [h('h4', { class: 'bloque-subtitulo' }, 'Documentos del modelo'),
+            h('ul', { class: 'fichas' }, modelo.documentos.map(function (documento) {
+                return h('li', { class: 'ficha' + (documento.quitado ? ' ficha-quitada' : '') },
+                    icono(ICONOS.pdf),
+                    h('a', { href: BASE + '/documentos/' + documento.id, target: '_blank', rel: 'noopener',
+                        class: 'ficha-nombre' }, documento.nombre),
+                    documento.quitado ? h('span', { class: 'chip chip-quitado' }, 'se borrará al guardar') : null,
+                    h('button', { type: 'button', class: 'enlace', 'data-k': 'documento:' + documento.id,
+                        title: documento.quitado ? 'No borrarlo' : 'Borrar este documento del modelo al guardar',
+                        onclick: function () { documento.quitado = !documento.quitado; guardar(modelo); } },
+                        documento.quitado ? 'Recuperar' : 'Quitar'));
+            }))];
     }
 
     function subir(modelo, ficheros) {
@@ -637,14 +706,49 @@
 
     // --- Opcional: temporada, pieles, colores y embalaje ---
 
+    /**
+     * En la edición, todas las temporadas del modelo: cada una con su × y un desplegable para añadir otra
+     * del cliente. La temporada de alta de un prototipo es su identidad y no se toca aquí.
+     */
+    function temporadasDe(modelo, cliente) {
+        const nombres = {};
+        cliente.temporadas.forEach(function (temporada) { nombres[temporada.valor] = temporada.texto; });
+        const libres = cliente.temporadas.filter(function (temporada) {
+            return modelo.temporadas.indexOf(Number(temporada.valor)) < 0;
+        });
+        const anadir = h('select', { 'data-k': 'temporada-nueva', 'aria-label': 'Añadir el modelo a otra temporada',
+            onchange: function () {
+                if (!anadir.value) { return; }
+                modelo.temporadas = modelo.temporadas.concat([Number(anadir.value)]);
+                guardar(modelo);
+            } },
+            h('option', { value: '' }, libres.length ? '+ añadir a una temporada…' : 'No hay más temporadas'),
+            libres.map(function (temporada) { return h('option', { value: temporada.valor }, temporada.texto); }));
+        return h('div', { class: 'campo campo-ancho' },
+            h('span', { class: 'campo-rotulo' }, 'Temporadas'),
+            h('div', { class: 'temporadas-modelo' },
+                modelo.temporadas.length ? modelo.temporadas.map(function (id) {
+                    return h('span', { class: 'chip chip-temporada' }, nombres[String(id)] || ('#' + id),
+                        h('button', { type: 'button', class: 'chip-quitar', 'data-k': 'temporada:' + id,
+                            title: 'Quitar el modelo de esta temporada',
+                            'aria-label': 'Quitar el modelo de la temporada ' + (nombres[String(id)] || id),
+                            onclick: function () {
+                                modelo.temporadas = modelo.temporadas.filter(function (otra) { return otra !== id; });
+                                guardar(modelo);
+                            } }, '×'));
+                }) : h('span', { class: 'texto-suave' }, 'En ninguna temporada'),
+                libres.length ? anadir : null));
+    }
+
     function opcionalDe(modelo) {
         const cliente = clienteDe(modelo);
         const temporadas = [{ valor: '', texto: '-- sin temporada --' }].concat(cliente.temporadas);
         const contenido = [
             h('div', { class: 'rejilla-campos rejilla-temporada' },
-                desplegable(modelo, 'temporadaId', 'Temporada',
-                    modelo.temporadaId === null ? '' : String(modelo.temporadaId), temporadas,
-                    function (valor) { modelo.temporadaId = valor ? Number(valor) : null; }))
+                modelo.edicion ? temporadasDe(modelo, cliente)
+                    : desplegable(modelo, 'temporadaId', 'Temporada',
+                        modelo.temporadaId === null ? '' : String(modelo.temporadaId), temporadas,
+                        function (valor) { modelo.temporadaId = valor ? Number(valor) : null; }))
         ];
         if (!modelo.codigo) {
             contenido.push(h('p', { class: 'ayuda' },
@@ -713,8 +817,15 @@
                 h('strong', {}, piel.referencia),
                 piel.existe ? ' ya está en el catálogo: lo que cambies aquí sustituye lo guardado.'
                     : ' se dará de alta con el modelo.',
-                !piel.existe && cliente.parteReferencias ? h('button', { type: 'button', class: 'enlace',
+                // Una piel guardada solo se quita en la edición (se borra al guardar); en la batería, nunca.
+                (!piel.existe || modelo.edicion) && cliente.parteReferencias ? h('button', { type: 'button', class: 'enlace',
+                    title: piel.existe ? 'Se borra del catálogo al guardar, con sus colores. Para recuperarla, '
+                        + 'vuelve a escribir su referencia.' : null,
                     onclick: function () {
+                        if (piel.existe && !confirm('¿Quitar la piel ' + piel.referencia + '? Al guardar se borrará '
+                                + 'del catálogo con su embalaje y sus colores.')) {
+                            return;
+                        }
                         modelo.pieles = modelo.pieles.filter(function (otra) { return otra !== piel; });
                         delete pielAbierta[modelo.id];
                         guardar(modelo);
@@ -765,8 +876,10 @@
                         color.coloresCombinacion[combinacion.indice],
                         function (valor) { color.coloresCombinacion[combinacion.indice] = valor; });
                 }),
-                h('td', { class: 'celda-quitar' }, color.existe ? null : h('button', { type: 'button', class: 'enlace',
-                    title: 'Quitar este color', 'aria-label': 'Quitar el color ' + color.clave,
+                // Un color guardado solo se quita en la edición (se borra al guardar); en la batería, nunca.
+                h('td', { class: 'celda-quitar' }, color.existe && !modelo.edicion ? null : h('button', { type: 'button',
+                    class: 'enlace', 'aria-label': 'Quitar el color ' + color.clave,
+                    title: color.existe ? 'Se borra del catálogo al guardar' : 'Quitar este color',
                     onclick: function () {
                         piel.colores = piel.colores.filter(function (otro) { return otro !== color; });
                         guardar(modelo);
@@ -834,73 +947,96 @@
         }, 1500);
     }
 
-    document.getElementById('filtro').addEventListener('input', function (evento) {
-        filtro = evento.target.value;
-        pintarLista();
-    });
+    if (EDICION) {
+        // «Guardar cambios» es un envío normal: primero acaban las peticiones en cola (el campo que se
+        // estaba tecleando se manda al salir de él, justo al pulsar el botón), para no guardar sin él.
+        const formGuardar = document.getElementById('formGuardar');
+        let enviando = false;
+        formGuardar.addEventListener('submit', function (evento) {
+            if (enviando) { return; }
+            evento.preventDefault();
+            const boton = document.getElementById('botonGuardar');
+            boton.disabled = true;
+            boton.textContent = 'Guardando…';
+            cola.then(function () {
+                enviando = true;
+                formGuardar.submit();
+            });
+        });
+    } else {
+        iniciarBateria();
+    }
 
-    document.getElementById('botonAnadir').addEventListener('click', function () {
-        const actual = modeloElegido();
-        pedir('POST', '/modelos' + (actual ? '?cliente=' + encodeURIComponent(actual.cliente) : ''))
-            .then(function (respuesta) {
-                lote = respuesta.lote;
-                elegido = respuesta.id;
-                pintar();
-                const referencia = panel.querySelector('[data-k="codigo"]');
-                if (referencia) { referencia.focus(); }
-            }, function () {});
-    });
+    /** Los mandos que solo tiene la batería: el buscador, añadir, aceptar los completos y cargar. */
+    function iniciarBateria() {
+        document.getElementById('filtro').addEventListener('input', function (evento) {
+            filtro = evento.target.value;
+            pintarLista();
+        });
 
-    document.getElementById('botonAceptarCompletos').addEventListener('click', function () {
-        pedir('POST', '/aceptar-completos').then(function (estado) {
-            lote = estado;
+        document.getElementById('botonAnadir').addEventListener('click', function () {
             const actual = modeloElegido();
-            if (!actual || actual.estado !== 'PENDIENTE') { elegido = primeroPorRevisar(elegido); }
-            pintar();
-        }, function () {});
-    });
+            pedir('POST', '/modelos' + (actual ? '?cliente=' + encodeURIComponent(actual.cliente) : ''))
+                .then(function (respuesta) {
+                    lote = respuesta.lote;
+                    elegido = respuesta.id;
+                    pintar();
+                    const referencia = panel.querySelector('[data-k="codigo"]');
+                    if (referencia) { referencia.focus(); }
+                }, function () {});
+        });
 
-    const dialogoResumen = document.getElementById('dialogoResumen');
-    document.getElementById('cerrarResumen').addEventListener('click', function () { dialogoResumen.close(); });
+        document.getElementById('botonAceptarCompletos').addEventListener('click', function () {
+            pedir('POST', '/aceptar-completos').then(function (estado) {
+                lote = estado;
+                const actual = modeloElegido();
+                if (!actual || actual.estado !== 'PENDIENTE') { elegido = primeroPorRevisar(elegido); }
+                pintar();
+            }, function () {});
+        });
 
-    document.getElementById('botonCargar').addEventListener('click', function () {
-        const grises = lote.modelos.filter(function (modelo) { return modelo.gris && modelo.estado === 'PENDIENTE'; }).length;
-        const porRevisar = lote.cuentas.pendientes - grises;
-        if (porRevisar > 0 && !confirm((porRevisar === 1 ? 'Queda 1 modelo' : 'Quedan ' + porRevisar + ' modelos')
-                + ' sin aceptar ni cancelar: no se cargan y siguen en la lista.\n\n¿Cargar al sistema los '
-                + lote.cuentas.aceptados + ' aceptados?')) {
-            return;
-        }
-        const boton = document.getElementById('botonCargar');
-        boton.disabled = true;
-        boton.textContent = 'Cargando…';
-        const cliente = lote.cliente;
-        pedir('POST', '/cargar').then(function (respuesta) {
-            lote = respuesta.lote;
-            elegido = primeroPorRevisar();
-            pintar();
-            const resumen = respuesta.resumen;
-            const lineas = [];
-            if (resumen.modelosNuevos) { lineas.push(plural(resumen.modelosNuevos, 'modelo nuevo', 'modelos nuevos')); }
-            if (resumen.modelosCompletados) {
-                lineas.push(plural(resumen.modelosCompletados, 'modelo que ya existía, completado',
-                    'modelos que ya existían, completados'));
+        const dialogoResumen = document.getElementById('dialogoResumen');
+        document.getElementById('cerrarResumen').addEventListener('click', function () { dialogoResumen.close(); });
+
+        document.getElementById('botonCargar').addEventListener('click', function () {
+            const grises = lote.modelos.filter(function (modelo) { return modelo.gris && modelo.estado === 'PENDIENTE'; }).length;
+            const porRevisar = lote.cuentas.pendientes - grises;
+            if (porRevisar > 0 && !confirm((porRevisar === 1 ? 'Queda 1 modelo' : 'Quedan ' + porRevisar + ' modelos')
+                    + ' sin aceptar ni cancelar: no se cargan y siguen en la lista.\n\n¿Cargar al sistema los '
+                    + lote.cuentas.aceptados + ' aceptados?')) {
+                return;
             }
-            if (resumen.pieles) { lineas.push(plural(resumen.pieles, 'piel nueva', 'pieles nuevas')); }
-            if (resumen.colores) { lineas.push(plural(resumen.colores, 'color nuevo', 'colores nuevos')); }
-            if (resumen.fotos) { lineas.push(plural(resumen.fotos, 'foto', 'fotos')); }
-            if (resumen.fichas) { lineas.push(plural(resumen.fichas, 'ficha técnica', 'fichas técnicas')); }
-            const texto = document.getElementById('textoResumen');
-            texto.textContent = '';
-            anadir(texto, [h('ul', {}, lineas.map(function (linea) { return h('li', {}, linea); })),
-                resumen.avisos.length ? h('ul', { class: 'alerta aviso lista-avisos' },
-                    resumen.avisos.map(function (aviso) { return h('li', {}, aviso); })) : null,
-                lote.modelos.length ? h('p', { class: 'ayuda' },
-                    plural(lote.modelos.length, 'modelo sigue', 'modelos siguen') + ' en la lista, sin cargar.') : null]);
-            document.getElementById('verCatalogo').href = CATALOGO + '?cliente=' + encodeURIComponent(cliente);
-            dialogoResumen.showModal();
-        }, function () { pintarBarra(); });
-    });
+            const boton = document.getElementById('botonCargar');
+            boton.disabled = true;
+            boton.textContent = 'Cargando…';
+            const cliente = lote.cliente;
+            pedir('POST', '/cargar').then(function (respuesta) {
+                lote = respuesta.lote;
+                elegido = primeroPorRevisar();
+                pintar();
+                const resumen = respuesta.resumen;
+                const lineas = [];
+                if (resumen.modelosNuevos) { lineas.push(plural(resumen.modelosNuevos, 'modelo nuevo', 'modelos nuevos')); }
+                if (resumen.modelosCompletados) {
+                    lineas.push(plural(resumen.modelosCompletados, 'modelo que ya existía, completado',
+                        'modelos que ya existían, completados'));
+                }
+                if (resumen.pieles) { lineas.push(plural(resumen.pieles, 'piel nueva', 'pieles nuevas')); }
+                if (resumen.colores) { lineas.push(plural(resumen.colores, 'color nuevo', 'colores nuevos')); }
+                if (resumen.fotos) { lineas.push(plural(resumen.fotos, 'foto', 'fotos')); }
+                if (resumen.fichas) { lineas.push(plural(resumen.fichas, 'ficha técnica', 'fichas técnicas')); }
+                const texto = document.getElementById('textoResumen');
+                texto.textContent = '';
+                anadir(texto, [h('ul', {}, lineas.map(function (linea) { return h('li', {}, linea); })),
+                    resumen.avisos.length ? h('ul', { class: 'alerta aviso lista-avisos' },
+                        resumen.avisos.map(function (aviso) { return h('li', {}, aviso); })) : null,
+                    lote.modelos.length ? h('p', { class: 'ayuda' },
+                        plural(lote.modelos.length, 'modelo sigue', 'modelos siguen') + ' en la lista, sin cargar.') : null]);
+                document.getElementById('verCatalogo').href = CATALOGO + '?cliente=' + encodeURIComponent(cliente);
+                dialogoResumen.showModal();
+            }, function () { pintarBarra(); });
+        });
+    }
 
     // La sesión no debe caducar mientras se revisa el lote.
     setInterval(function () {
