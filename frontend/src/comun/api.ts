@@ -7,6 +7,7 @@
 //   escrito para enseñarlo tal cual;
 // - un 401 avisa con el evento "sesion-caducada" para que la app vuelva a la
 //   entrada (la sesión de despacho caduca a las 8 horas).
+import { delServidor, tr } from './idioma';
 
 export class ErrorApi extends Error {
   estado: number;
@@ -40,12 +41,12 @@ async function errorDe(respuesta: Response): Promise<{ mensaje: string; cuerpo: 
   try {
     cuerpo = await respuesta.json();
     if (cuerpo && typeof cuerpo === 'object' && 'mensaje' in cuerpo && typeof cuerpo.mensaje === 'string') {
-      return { mensaje: cuerpo.mensaje, cuerpo };
+      return { mensaje: delServidor(cuerpo.mensaje), cuerpo };
     }
   } catch {
     // Sin JSON (un proxy, un 502): se dice lo que se sabe.
   }
-  return { mensaje: `Error ${respuesta.status} del servidor`, cuerpo };
+  return { mensaje: delServidor(`Error ${respuesta.status} del servidor`), cuerpo };
 }
 
 export async function api<T>(ruta: string, init: RequestInit = {}): Promise<T> {
@@ -64,7 +65,7 @@ export async function api<T>(ruta: string, init: RequestInit = {}): Promise<T> {
   try {
     respuesta = await fetch(ruta, { ...init, headers: cabeceras, credentials: 'same-origin' });
   } catch {
-    throw new ErrorApi(0, 'No hay conexión con el servidor');
+    throw new ErrorApi(0, tr('No hay conexión con el servidor'));
   }
 
   if (!respuesta.ok) {

@@ -9,17 +9,18 @@ import { Link, useNavigate } from 'react-router';
 import Audio from './Audio';
 import { puntoEvento, type Evento } from './modelos';
 import { hace } from './tiempo';
+import { delServidor, tr } from './idioma';
 
 export default function Historial({ eventos, enlace }: { eventos: Evento[]; enlace?: (modificacionId: number) => string }) {
   const navegar = useNavigate();
-  if (eventos.length === 0) return <p className="ayuda">Todavía no ha pasado nada en este modelo.</p>;
+  if (eventos.length === 0) return <p className="ayuda">{tr('Todavía no ha pasado nada en este modelo.')}</p>;
   const hayModificaciones = eventos.some((e) => e.tipo === 'MODIFICACION' && e.estado !== null);
 
   return (
     <>
       {hayModificaciones && (
         <p className="leyenda-historial" aria-hidden="true">
-          <span className="punto hecha-p" /> Hecha <span className="punto abierta-p" /> Sin hacer <span className="punto descartada-p" /> Descartada
+          <span className="punto hecha-p" /> {tr('Hecha')} <span className="punto abierta-p" /> {tr('Sin hacer')} <span className="punto descartada-p" /> {tr('Descartada')}
         </p>
       )}
       <div className="linea">
@@ -37,8 +38,8 @@ export default function Historial({ eventos, enlace }: { eventos: Evento[]; enla
               <span className={`punto ${punto.clase}`.trim()} title={punto.texto ?? undefined} aria-label={punto.texto ?? undefined} role={punto.texto ? 'img' : undefined} />
               <div>
                 <div className="cuando">{hace(e.fecha)}</div>
-                <div className="que">{e.texto}</div>
-                <div className="quien">{e.quien}</div>
+                <div className="que"><bdi>{delServidor(e.texto)}</bdi></div>
+                <div className="quien">{delServidor(e.quien)}</div>
                 {e.audioAdjuntoId !== null && <Audio adjuntoId={e.audioAdjuntoId} compacto />}
                 {destino && (
                   <Link className="ver-modificacion" to={destino}>

@@ -184,6 +184,28 @@ class ClientesControllerTest {
         assertTrue(pagina.contains("Reactivar"));
     }
 
+    /**
+     * En /clientes los inactivos van al final de la lista, por orden
+     * alfabético entre ellos; los activos, arriba y también por nombre
+     * (petición del usuario).
+     */
+    @Test
+    void losInactivosVanAlFinalDeLaListaPorOrdenAlfabetico() throws Exception {
+        mvc.perform(alta("Aaa Orden Dormido B"));
+        mvc.perform(alta("Aaa Orden Dormido A"));
+        mvc.perform(alta("Zzz Orden Despierto"));
+        mvc.perform(post("/clientes/inactivar").param("clave", "AAA ORDEN DORMIDO B"));
+        mvc.perform(post("/clientes/inactivar").param("clave", "AAA ORDEN DORMIDO A"));
+
+        String pagina = mvc.perform(get("/clientes")).andReturn().getResponse().getContentAsString();
+        int activo = pagina.indexOf("Zzz Orden Despierto");
+        int inactivoA = pagina.indexOf("Aaa Orden Dormido A");
+        int inactivoB = pagina.indexOf("Aaa Orden Dormido B");
+        assertTrue(activo >= 0 && inactivoA >= 0 && inactivoB >= 0);
+        assertTrue(activo < inactivoA, "el activo va antes que los inactivos aunque su nombre sea mayor");
+        assertTrue(inactivoA < inactivoB, "los inactivos, por orden alfabético entre ellos");
+    }
+
     @Test
     void reactivarDevuelveElClienteALosDesplegables() throws Exception {
         mvc.perform(alta("Cliente Vuelve"));

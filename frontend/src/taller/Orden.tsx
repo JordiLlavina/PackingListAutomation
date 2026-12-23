@@ -26,34 +26,18 @@ import {
 import { hace } from '../comun/tiempo';
 import { toast } from '../comun/toast';
 import { useBandeja } from '../comun/useBandeja';
+import FotoCompleta from './FotoCompleta';
 import { useTitulo } from './Shell';
+import { delServidor, tr } from '../comun/idioma';
 
 const CONFIRMAR_MS = 6000;
-
-
-/** Una foto a pantalla completa, con un «Cerrar» grande (Esc también la cierra). */
-function FotoCompleta({ adjuntoId, onCerrar }: { adjuntoId: number; onCerrar: () => void }) {
-  const dialogo = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = dialogo.current;
-    if (d && !d.open) d.showModal();
-  }, []);
-  return (
-    <dialog ref={dialogo} className="foto-completa" onClose={onCerrar} aria-label="Foto">
-      <img src={adjuntoUrl(adjuntoId)} alt="Foto de la orden" />
-      <button className="boton marca" type="button" onClick={() => dialogo.current?.close()}>
-        Cerrar
-      </button>
-    </dialog>
-  );
-}
 
 function Miniaturas({ fotos, onAbrir }: { fotos: AdjuntoVista[]; onAbrir: (id: number) => void }) {
   if (fotos.length === 0) return null;
   return (
     <div className="miniaturas">
       {fotos.map((f, i) => (
-        <button key={f.id} className="ampliar" type="button" aria-label={`Ver la foto ${i + 1} en grande`} onClick={() => onAbrir(f.id)}>
+        <button key={f.id} className="ampliar" type="button" aria-label={tr('Ver la foto {n} en grande', { n: i + 1 })} onClick={() => onAbrir(f.id)}>
           <img src={adjuntoUrl(f.id)} alt="" loading="lazy" />
         </button>
       ))}
@@ -99,7 +83,7 @@ export default function Orden() {
             });
         }
       })
-      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : 'No se ha podido cargar la orden'));
+      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : tr('No se ha podido cargar la orden')));
   }, [id, recargar]);
 
   useEffect(cargar, [cargar]);
@@ -111,14 +95,14 @@ export default function Orden() {
     [],
   );
   const r = detalle?.resumen;
-  useTitulo(r ? (r.titulo ?? r.tipoCambioTexto) : null);
+  useTitulo(r ? (r.titulo ?? (r.tipoCambioTexto && delServidor(r.tipoCambioTexto))) : null);
 
   if (error) {
     return (
       <div className="vacio">
         <b>{error}</b>
         <button className="boton" type="button" onClick={cargar}>
-          Reintentar
+          {tr('Reintentar')}
         </button>
       </div>
     );
@@ -142,11 +126,11 @@ export default function Orden() {
     setMarcando(true);
     try {
       await api<ModificacionResumen>(`/api/modificaciones/${r.id}/hecha`, { method: 'POST' });
-      toast('Marcada como hecha');
+      toast(tr('Marcada como hecha'));
       recargar();
       navegar('/ordenes');
     } catch (e: unknown) {
-      setErrorHecho(e instanceof ErrorApi ? e.message : 'No se ha podido marcar como hecha');
+      setErrorHecho(e instanceof ErrorApi ? e.message : tr('No se ha podido marcar como hecha'));
       setMarcando(false);
       setConfirmando(false);
     }
@@ -161,10 +145,10 @@ export default function Orden() {
       setDetalle((antes) => (antes ? { ...antes, resumen } : antes));
       setConfirmando(false);
       setMarcando(false);
-      toast(resumen.posicionCola !== null ? `Vuelve a la Bandeja de Entrada, ${puesto(resumen.posicionCola)}` : 'Vuelve a la Bandeja de Entrada');
+      toast(resumen.posicionCola !== null ? tr('Vuelve a la Bandeja de Entrada, {p}', { p: puesto(resumen.posicionCola) }) : tr('Vuelve a la Bandeja de Entrada'));
       recargar();
     } catch (e: unknown) {
-      setErrorHecho(e instanceof ErrorApi ? e.message : 'No se ha podido cambiar');
+      setErrorHecho(e instanceof ErrorApi ? e.message : tr('No se ha podido cambiar'));
     } finally {
       setReabriendo(false);
     }
@@ -186,12 +170,12 @@ export default function Orden() {
           </span>
           <span className="meta">
             {hace(r.creadaEn)}
-            {r.creadaPor && ` · de ${r.creadaPor}`}
-            {!estaCerrada(r.estado) && r.posicionCola !== null && ` · ${puesto(r.posicionCola)} de la cola`}
+            {r.creadaPor && ` · ${tr('de {quien}', { quien: r.creadaPor })}`}
+            {!estaCerrada(r.estado) && r.posicionCola !== null && ` · ${tr('{p} de la cola', { p: puesto(r.posicionCola) })}`}
             {r.urgente && !estaCerrada(r.estado) && (
               <>
                 {' '}
-                <span className="pill urgente">Urgente</span>
+                <span className="pill urgente">{tr('Urgente')}</span>
               </>
             )}
             {!estaCerrada(r.estado) && r.fechaObjetivo && (
@@ -204,7 +188,7 @@ export default function Orden() {
         </div>
       </div>
       {audio && <Audio adjuntoId={audio.id} duracionSeg={audio.duracionSeg ?? 0} />}
-      {primero?.texto && <div className="texto-grande">{primero.texto}</div>}
+      {primero?.texto && <div className="texto-grande" dir="auto">{primero.texto}</div>}
       <Miniaturas fotos={deTipo(primero, 'FOTO')} onAbrir={setFotoAbierta} />
       {documentos.length > 0 && (
         <div className="docs">
@@ -213,7 +197,7 @@ export default function Orden() {
               <Icono nombre="pdf" />
               <span>
                 {d.nombre}
-                <small>Toca para abrir · vuelve con «atrás»</small>
+                <small>{tr('Toca para abrir · vuelve con «atrás»')}</small>
               </span>
             </button>
           ))}
@@ -223,11 +207,11 @@ export default function Orden() {
         <div>
           <div className="vacio cerrada">
             <Icono nombre="ok" />
-            <b>Hecha</b>
+            <b>{tr('Hecha')}</b>
           </div>
           <div className="acciones">
             <button className="boton" type="button" disabled={reabriendo} onClick={() => void noHecha()}>
-              {reabriendo ? 'Cambiando…' : 'No está hecha'}
+              {reabriendo ? tr('Cambiando…') : tr('No está hecha')}
             </button>
           </div>
           {errorHecho && (
@@ -235,18 +219,18 @@ export default function Orden() {
               {errorHecho}
             </p>
           )}
-          <p className="ayuda">Si la marcaste sin querer: vuelve a la Bandeja de Entrada, la primera detrás de las urgentes.</p>
+          <p className="ayuda">{tr('Si la marcaste sin querer: vuelve a la Bandeja de Entrada, la primera detrás de las urgentes.')}</p>
         </div>
       ) : r.estado === 'DESCARTADA' ? (
         <div className="vacio cerrada">
-          <b>Descartada</b>
-          {detalle.motivoDescarte && <span>{detalle.motivoDescarte}</span>}
+          <b>{tr('Descartada')}</b>
+          {detalle.motivoDescarte && <span dir="auto">{detalle.motivoDescarte}</span>}
         </div>
       ) : (
         <div>
           <div className="acciones">
             <button className={confirmando ? 'boton ok' : 'boton'} type="button" disabled={marcando} onClick={() => void hecho()}>
-              <Icono nombre="check" /> {marcando ? 'Marcando…' : confirmando ? 'Confirmar: está hecho' : 'Hecho'}
+              <Icono nombre="check" /> {marcando ? tr('Marcando…') : confirmando ? tr('Confirmar: está hecho') : tr('Hecho')}
             </button>
           </div>
           {errorHecho && (
@@ -255,11 +239,11 @@ export default function Orden() {
             </p>
           )}
           <p className="ayuda">
-            {confirmando ? 'Toca otra vez para confirmar. Si no, espera y se queda como estaba.' : '«Hecho» pide dos toques para que no se marque sin querer.'}
+            {confirmando ? tr('Toca otra vez para confirmar. Si no, espera y se queda como estaba.') : tr('«Hecho» pide dos toques para que no se marque sin querer.')}
           </p>
         </div>
       )}
-      {fotoAbierta !== null && <FotoCompleta adjuntoId={fotoAbierta} onCerrar={() => setFotoAbierta(null)} />}
+      {fotoAbierta !== null && <FotoCompleta src={adjuntoUrl(fotoAbierta)} alt={tr('Foto de la orden')} onCerrar={() => setFotoAbierta(null)} />}
     </div>
   );
 }

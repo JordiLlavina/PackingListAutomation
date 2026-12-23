@@ -99,14 +99,14 @@ class ModificacionesControllerTest {
         int nuevasAntes = resumenDespacho().get("nuevas").asInt();
 
         String creada = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.RED))
-                        .param("tipoCambio", "CONSUMO_PIEL")
+                        .param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.modificacion.modeloId").value(modeloId))
                 .andExpect(jsonPath("$.modificacion.modeloReferencia").value("T12-AVISO"))
                 .andExpect(jsonPath("$.modificacion.direccion").value("TALLER_A_DESPACHO"))
                 .andExpect(jsonPath("$.modificacion.estado").value("NUEVA"))
-                .andExpect(jsonPath("$.modificacion.tipoCambioTexto").value("Consumo piel"))
+                .andExpect(jsonPath("$.modificacion.tipoCambioTexto").value("Mano de obra"))
                 .andExpect(jsonPath("$.modificacion.fotos").value(1))
                 .andExpect(jsonPath("$.modificacion.destinos", hasSize(3)))
                 .andExpect(jsonPath("$.documentosGuardados", hasSize(0)))
@@ -223,7 +223,7 @@ class ModificacionesControllerTest {
         long modeloId = alta("T12-DOCS");
 
         mvc.perform(nueva(modeloId).file(foto("foto.png", Color.RED)).file(documento("plano.pdf"))
-                        .param("tipoCambio", "CONSUMO_PIEL")
+                        .param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("El taller no adjunta documentos"));
@@ -248,7 +248,7 @@ class ModificacionesControllerTest {
 
         for (String duracion : new String[] {null, "", "tres", "-1"}) {
             MockMultipartHttpServletRequestBuilder peticion = nueva(modeloId).file(audio());
-            peticion.param("tipoCambio", "CONSUMO_PIEL");
+            peticion.param("tipoCambio", "MANO_OBRA");
             if (duracion != null) {
                 peticion.param("audioDuracionSeg", duracion);
             }
@@ -268,7 +268,7 @@ class ModificacionesControllerTest {
         mvc.perform(nueva(modeloId)
                         .file(new MockMultipartFile("audio", "nota.html", "text/html",
                                 "<script>alert(1)</script>".getBytes()))
-                        .param("audioDuracionSeg", "5").param("tipoCambio", "CONSUMO_PIEL")
+                        .param("audioDuracionSeg", "5").param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("La nota de voz no es un fichero de audio"));
@@ -288,7 +288,7 @@ class ModificacionesControllerTest {
                 new byte[0]);
 
         String creada = mvc.perform(nueva(modeloId).file(foto("C:\\fakepath\\foto.png", Color.RED))
-                        .file(fotoSinElegir).file(sinElegir).file(audioSinElegir).param("tipoCambio", "CONSUMO_PIEL")
+                        .file(fotoSinElegir).file(sinElegir).file(audioSinElegir).param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.modificacion.fotos").value(1))
@@ -305,7 +305,7 @@ class ModificacionesControllerTest {
     void elAudioSeSirveConRangos() throws Exception {
         long modeloId = alta("T12-AUDIO");
         String creada = mvc.perform(nueva(modeloId).file(audio()).param("audioDuracionSeg", "5")
-                        .param("tipoCambio", "CONSTRUCCION")
+                        .param("tipoCambio", "REFUERZOS")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.modificacion.audios").value(1))
@@ -334,7 +334,7 @@ class ModificacionesControllerTest {
     @Test
     void elAdjuntoSeSirveSinOlfatearloYConSuNombre() throws Exception {
         long modeloId = alta("T12-SERVIR");
-        String aviso = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.GREEN)).param("tipoCambio", "CONSUMO_PIEL")
+        String aviso = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.GREEN)).param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -392,7 +392,7 @@ class ModificacionesControllerTest {
     @Test
     void aGaleriaDejaLaFotoEnElModelo() throws Exception {
         long modeloId = alta("T12-GALERIA");
-        String aviso = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.RED)).param("tipoCambio", "CONSUMO_PIEL")
+        String aviso = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.RED)).param("tipoCambio", "MANO_OBRA")
                         .with(comoUsuario(taller())).with(csrf()))
                 .andReturn().getResponse().getContentAsString();
         long fotoId = primerAdjunto(JSON.readTree(aviso).get("modificacion").get("id").asLong());
@@ -410,7 +410,7 @@ class ModificacionesControllerTest {
         mvc.perform(post("/api/adjuntos/" + fotoId + "/a-galeria").with(comoUsuario(despacho())).with(csrf()))
                 .andExpect(jsonPath("$", hasSize(1)));
         String otroAviso = mvc.perform(nueva(modeloId).file(foto("foto.png", Color.BLUE))
-                        .param("tipoCambio", "CONSUMO_PIEL").with(comoUsuario(taller())).with(csrf()))
+                        .param("tipoCambio", "MANO_OBRA").with(comoUsuario(taller())).with(csrf()))
                 .andReturn().getResponse().getContentAsString();
         long otraFotoId = primerAdjunto(JSON.readTree(otroAviso).get("modificacion").get("id").asLong());
         mvc.perform(post("/api/adjuntos/" + otraFotoId + "/a-galeria").with(comoUsuario(despacho())).with(csrf()))
@@ -423,7 +423,7 @@ class ModificacionesControllerTest {
                 .andExpect(jsonPath("$", hasSize(2)));
 
         String conAudio = mvc.perform(nueva(modeloId).file(audio()).param("audioDuracionSeg", "3")
-                        .param("tipoCambio", "CONSUMO_PIEL").with(comoUsuario(taller())).with(csrf()))
+                        .param("tipoCambio", "MANO_OBRA").with(comoUsuario(taller())).with(csrf()))
                 .andReturn().getResponse().getContentAsString();
         long audioId = primerAdjunto(JSON.readTree(conAudio).get("modificacion").get("id").asLong());
         mvc.perform(post("/api/adjuntos/" + audioId + "/a-galeria").with(comoUsuario(despacho())).with(csrf()))
@@ -606,12 +606,12 @@ class ModificacionesControllerTest {
     void unFicheroDeMasDe15MbSeRechazaSinLeerloYNoCreaNada() throws Exception {
         long modeloId = alta("T27-ENORME");
 
-        mvc.perform(nueva(modeloId).file(enorme("audio", "nota.webm", "audio/webm")).param("tipoCambio", "CONSUMO_PIEL")
+        mvc.perform(nueva(modeloId).file(enorme("audio", "nota.webm", "audio/webm")).param("tipoCambio", "MANO_OBRA")
                         .param("audioDuracionSeg", "30").with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("El fichero nota.webm pesa más de 15 MB"));
         mvc.perform(nueva(modeloId).file(enorme("fotos", "foto.jpg", MediaType.IMAGE_JPEG_VALUE))
-                        .param("tipoCambio", "CONSUMO_PIEL").with(comoUsuario(taller())).with(csrf()))
+                        .param("tipoCambio", "MANO_OBRA").with(comoUsuario(taller())).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("El fichero foto.jpg pesa más de 15 MB"));
         mvc.perform(nueva(modeloId).file(enorme("documentos", "ficha.pdf", MediaType.APPLICATION_PDF_VALUE))

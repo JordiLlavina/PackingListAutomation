@@ -220,7 +220,7 @@ class TranscripcionServiceTest {
     @Test
     void unaTranscripcionBuenaPoneElTituloMarcadoComoDeLaIa() {
         transcriptor.texto = "  He reforzado la costura del asa porque se abría  ";
-        resumidor.resumen = new ResumenIa("Costura del asa reforzada", "Se dobla la costura del asa.", "CONSTRUCCION",
+        resumidor.resumen = new ResumenIa("Costura del asa reforzada", "Se dobla la costura del asa.", "REFUERZOS",
                 List.of("hilo encerado"), List.of("No dice si es el asa larga"));
 
         Modificacion aviso = avisoConVoz("BUENA");
@@ -232,7 +232,7 @@ class TranscripcionServiceTest {
         assertNull(nota.getError());
         assertNotNull(nota.getResumenIa());
         assertTrue(nota.getResumenIa().startsWith("Se dobla la costura del asa."), nota.getResumenIa());
-        assertTrue(nota.getResumenIa().contains("Tipo de cambio sugerido: Construcción"),
+        assertTrue(nota.getResumenIa().contains("Tipo de cambio sugerido: Refuerzos"),
                 nota.getResumenIa());
         assertTrue(nota.getResumenIa().contains("Materiales: hilo encerado"), nota.getResumenIa());
         assertTrue(nota.getResumenIa().contains("Dudas: No dice si es el asa larga"), nota.getResumenIa());
@@ -241,7 +241,7 @@ class TranscripcionServiceTest {
         assertEquals("Costura del asa reforzada", recargada.getTitulo());
         assertTrue(recargada.isTituloDeIa());
 
-        assertEquals(List.of(List.of("He reforzado la costura del asa porque se abría", "Consumo piel",
+        assertEquals(List.of(List.of("He reforzado la costura del asa porque se abría", "Mano de obra",
                 "T16-BUENA · Bolso T16")), resumidor.llamadas());
     }
 
@@ -324,7 +324,7 @@ class TranscripcionServiceTest {
 
     @Test
     void soloSeRetranscribeUnaNotaDeVoz() throws Exception {
-        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modelo("FOTO"), "CONSUMO_PIEL",
+        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modelo("FOTO"), "MANO_OBRA",
                 List.of(new AdjuntoNuevo(TipoAdjunto.FOTO, "foto.png", "image/png", png(), null))), taller());
         Long fotoId = modificaciones.detalle(aviso.getId()).mensajes().get(0).adjuntos().get(0).id();
 
@@ -382,7 +382,7 @@ class TranscripcionServiceTest {
     }
 
     private Modificacion avisoConVoz(String codigo) {
-        return modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modelo(codigo), "CONSUMO_PIEL",
+        return modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modelo(codigo), "MANO_OBRA",
                 List.of(audio())), taller());
     }
 

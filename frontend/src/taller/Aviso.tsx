@@ -30,6 +30,7 @@ import { toast } from '../comun/toast';
 import { useBandeja } from '../comun/useBandeja';
 import { useTitulo } from './Shell';
 import { useTiposCambio } from './cambio/tipos';
+import { tr } from '../comun/idioma';
 
 const CONFIRMAR_MS = 6000;
 
@@ -90,7 +91,7 @@ export default function Aviso() {
     setError(null);
     api<ModificacionDetalle>(`/api/modificaciones/${id}`)
       .then((d) => esta === peticion.current && setDetalle(d))
-      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : 'No se ha podido cargar el aviso'));
+      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : tr('No se ha podido cargar el aviso')));
   }, [id]);
   useEffect(cargar, [cargar]);
 
@@ -102,7 +103,7 @@ export default function Aviso() {
       <div className="vacio">
         <b>{error}</b>
         <button className="boton" type="button" onClick={cargar}>
-          Reintentar
+          {tr('Reintentar')}
         </button>
       </div>
     );
@@ -160,11 +161,11 @@ export default function Aviso() {
     fotosNuevas.forEach((f, i) => datos.append('fotos', f.blob, `foto-${i + 1}.jpg`));
     try {
       await api(`/api/modificaciones/${r.id}/aviso`, { method: 'POST', body: datos });
-      toast('Aviso corregido: despacho lo verá como nuevo');
+      toast(tr('Aviso corregido: despacho lo verá como nuevo'));
       recargar();
       navegar('/avisos');
     } catch (e: unknown) {
-      setErrorAccion(e instanceof ErrorApi ? e.message : 'No se ha podido guardar');
+      setErrorAccion(e instanceof ErrorApi ? e.message : tr('No se ha podido guardar'));
       setGuardando(false);
     }
   };
@@ -182,11 +183,11 @@ export default function Aviso() {
     setBorrando(true);
     try {
       await api(`/api/modificaciones/${r.id}`, { method: 'DELETE' });
-      toast('Aviso borrado');
+      toast(tr('Aviso borrado'));
       recargar();
       navegar('/avisos', { replace: true });
     } catch (e: unknown) {
-      setErrorAccion(e instanceof ErrorApi ? e.message : 'No se ha podido borrar');
+      setErrorAccion(e instanceof ErrorApi ? e.message : tr('No se ha podido borrar'));
       setBorrando(false);
       setConfirmandoBorrar(false);
     }
@@ -212,35 +213,35 @@ export default function Aviso() {
       {!editable && <p className="aviso-fijo">{motivoNoEditable(r.estado)}</p>}
 
       <section className="bloque-aviso">
-        <h3>{editable ? '¿Qué cambiaste? Puedes marcar varias.' : 'Qué cambió'}</h3>
+        <h3>{editable ? tr('¿Qué cambiaste? Puedes marcar varias.') : tr('Qué cambió')}</h3>
         <div className="chips razones-chips">
           {(tipos ?? []).map((t) => (
             <button key={t.clave} className="chip" type="button" aria-pressed={marcadas.includes(t.clave)} disabled={!editable || ocupado} onClick={() => alternarRazon(t.clave)}>
-              <Icono nombre={t.icono} /> {t.texto}
+              <Icono nombre={t.icono} /> {tr(t.texto)}
             </button>
           ))}
         </div>
       </section>
 
       <section className="bloque-aviso">
-        <h3>Fotos</h3>
-        {fotosActualesDelAviso.length + fotosNuevas.length === 0 && <p className="ayuda">Sin fotos.</p>}
+        <h3>{tr('Fotos')}</h3>
+        {fotosActualesDelAviso.length + fotosNuevas.length === 0 && <p className="ayuda">{tr('Sin fotos.')}</p>}
         <div className="miniaturas">
           {fotosActualesDelAviso.map((f, i) => (
             <figure key={f.id} className="con-quitar">
-              <img src={adjuntoUrl(f.id)} alt={`Foto ${i + 1} del aviso`} />
+              <img src={adjuntoUrl(f.id)} alt={tr('Foto {n} del aviso', { n: i + 1 })} />
               {editable && (
-                <button className="quitar-foto" type="button" aria-label={`Quitar la foto ${i + 1}`} disabled={ocupado} onClick={() => setQuitar([...quitar, f.id])}>
-                  Quitar
+                <button className="quitar-foto" type="button" aria-label={tr('Quitar la foto {n}', { n: i + 1 })} disabled={ocupado} onClick={() => setQuitar([...quitar, f.id])}>
+                  {tr('Quitar')}
                 </button>
               )}
             </figure>
           ))}
           {fotosNuevas.map((f, i) => (
             <figure key={f.url} className="con-quitar nueva">
-              <img src={f.url} alt={`Foto nueva ${i + 1}`} />
-              <button className="quitar-foto" type="button" aria-label={`Quitar la foto nueva ${i + 1}`} disabled={ocupado} onClick={() => quitarFotoNueva(i)}>
-                Quitar
+              <img src={f.url} alt={tr('Foto nueva {n}', { n: i + 1 })} />
+              <button className="quitar-foto" type="button" aria-label={tr('Quitar la foto nueva {n}', { n: i + 1 })} disabled={ocupado} onClick={() => quitarFotoNueva(i)}>
+                {tr('Quitar')}
               </button>
             </figure>
           ))}
@@ -249,21 +250,21 @@ export default function Aviso() {
           <label className="camara pequena">
             <Icono nombre="cam" />
             <span>
-              <b>Hacer otra foto</b>
+              <b>{tr('Hacer otra foto')}</b>
             </span>
             <input type="file" accept="image/*" capture="environment" multiple disabled={ocupado} onChange={(e) => void alElegirFotos(e)} />
           </label>
         )}
-        {preparando > 0 && <p className="ayuda">Preparando {preparando === 1 ? 'la foto' : `${preparando} fotos`}…</p>}
+        {preparando > 0 && <p className="ayuda">{preparando === 1 ? tr('Preparando la foto…') : tr('Preparando {n} fotos…', { n: preparando })}</p>}
         {quitar.length > 0 && (
           <button className="enlace" type="button" onClick={() => setQuitar([])}>
-            Recuperar las {quitar.length === 1 ? 'foto quitada' : `${quitar.length} fotos quitadas`}
+            {quitar.length === 1 ? tr('Recuperar la foto quitada') : tr('Recuperar las {n} fotos quitadas', { n: quitar.length })}
           </button>
         )}
       </section>
 
       <section className="bloque-aviso">
-        <h3>Nota de voz</h3>
+        <h3>{tr('Nota de voz')}</h3>
         {/* A la derecha de la nota, el botón que la tira, la quita o la recupera, con un icono por cada caso. */}
         <div className="nota-con-boton">
           {nota ? (
@@ -271,24 +272,24 @@ export default function Aviso() {
           ) : audioActual && !quitarNota ? (
             <Audio adjuntoId={audioActual.id} duracionSeg={audioActual.duracionSeg ?? 0} />
           ) : (
-            <p className="ayuda">{quitarNota ? 'La nota se quitará al guardar.' : 'Sin nota de voz.'}</p>
+            <p className="ayuda">{quitarNota ? tr('La nota se quitará al guardar.') : tr('Sin nota de voz.')}</p>
           )}
           {editable && nota && (
             <button className="boton" type="button" disabled={ocupado || grabadora.grabando} onClick={() => ponerNota(null)}>
-              <Icono nombre="papelera" /> Tirar la nota nueva
+              <Icono nombre="papelera" /> {tr('Tirar la nota nueva')}
             </button>
           )}
           {editable && !nota && audioActual && (
             <button className="boton" type="button" disabled={ocupado || grabadora.grabando} onClick={() => setQuitarNota(!quitarNota)}>
-              <Icono nombre={quitarNota ? 'deshacer' : 'sinMic'} /> {quitarNota ? 'Dejar la nota que había' : 'Quitar la nota'}
+              <Icono nombre={quitarNota ? 'deshacer' : 'sinMic'} /> {quitarNota ? tr('Dejar la nota que había') : tr('Quitar la nota')}
             </button>
           )}
         </div>
-        {nota && <p className="ayuda">Nota nueva: sustituirá a la anterior al guardar.</p>}
+        {nota && <p className="ayuda">{tr('Nota nueva: sustituirá a la anterior al guardar.')}</p>}
         {editable && (
           <>
             <Grabadora estado={grabadora} grabadaSeg={null} pequena />
-            {grabadora.sinMicro && <p className="ayuda">No puedo usar el micrófono: puedes dejar la nota que había o solo fotos.</p>}
+            {grabadora.sinMicro && <p className="ayuda">{tr('No puedo usar el micrófono: puedes dejar la nota que había o solo fotos.')}</p>}
           </>
         )}
       </section>
@@ -297,10 +298,10 @@ export default function Aviso() {
         <div>
           <div className="acciones">
             <button className={confirmandoBorrar ? 'boton peligro confirmar' : 'boton peligro'} type="button" disabled={ocupado} onClick={() => void borrar()}>
-              {borrando ? 'Borrando…' : confirmandoBorrar ? 'Confirmar: borrar el aviso' : 'Borrar el aviso'}
+              {borrando ? tr('Borrando…') : confirmandoBorrar ? tr('Confirmar: borrar el aviso') : tr('Borrar el aviso')}
             </button>
             <button className="boton ok" type="button" disabled={!sePuedeGuardar || ocupado} onClick={() => void guardar()}>
-              <Icono nombre="check" /> {guardando ? 'Guardando…' : 'Guardar los cambios'}
+              <Icono nombre="check" /> {guardando ? tr('Guardando…') : tr('Guardar los cambios')}
             </button>
           </div>
           {errorAccion && (
@@ -309,10 +310,10 @@ export default function Aviso() {
             </p>
           )}
           {confirmandoBorrar ? (
-            <p className="ayuda">Toca otra vez para borrarlo del todo. Si no, espera y se queda.</p>
+            <p className="ayuda">{tr('Toca otra vez para borrarlo del todo. Si no, espera y se queda.')}</p>
           ) : (
             hayCambios &&
-            !sePuedeGuardar && <p className="ayuda">{marcadas.length === 0 ? 'Marca al menos una razón.' : 'Hace falta una foto o una nota de voz.'}</p>
+            !sePuedeGuardar && <p className="ayuda">{marcadas.length === 0 ? tr('Marca al menos una razón.') : tr('Hace falta una foto o una nota de voz.')}</p>
           )}
         </div>
       )}

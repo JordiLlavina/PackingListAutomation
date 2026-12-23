@@ -86,14 +86,14 @@ class ModificacionesTest {
         Long modeloId = modelo("SINFOTO");
 
         IllegalArgumentException sinNada = assertThrows(IllegalArgumentException.class,
-                () -> modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL", List.of()),
+                () -> modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA", List.of()),
                         taller()));
         assertEquals("Hace falta una foto o una nota de voz", sinNada.getMessage());
 
         AdjuntoNuevo documento = new AdjuntoNuevo(TipoAdjunto.DOCUMENTO, "ficha.pdf", "application/pdf",
                 new byte[] {1, 2, 3}, null);
         IllegalArgumentException soloDocumento = assertThrows(IllegalArgumentException.class,
-                () -> modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL",
+                () -> modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA",
                         List.of(documento)), taller()));
         assertEquals("Hace falta una foto o una nota de voz", soloDocumento.getMessage());
 
@@ -110,7 +110,7 @@ class ModificacionesTest {
     void unAvisoConAudioNaceNuevoFueraDeLaColaYConLosDosDestinos() {
         Long modeloId = modelo("AUDIO");
 
-        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL",
+        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA",
                 List.of(audio(30))), taller());
 
         ModificacionDetalle detalle = modificaciones.detalle(aviso.getId());
@@ -120,8 +120,8 @@ class ModificacionesTest {
         assertNull(resumen.posicionCola(), "un aviso del taller no entra en la cola");
         assertEquals(Etapa.PRODUCCION, resumen.etapa(), "la etapa del modelo, para filtrar");
         assertEquals(Direccion.TALLER_A_DESPACHO, resumen.direccion());
-        assertEquals("CONSUMO_PIEL", resumen.tipoCambio());
-        assertEquals("Consumo piel", resumen.tipoCambioTexto());
+        assertEquals("MANO_OBRA", resumen.tipoCambio());
+        assertEquals("Mano de obra", resumen.tipoCambioTexto());
         assertEquals("T11-AUDIO", resumen.modeloReferencia());
         assertEquals("Bolso T11", resumen.modeloNombre());
         assertEquals("AMI", resumen.cliente());
@@ -138,7 +138,7 @@ class ModificacionesTest {
         assertEquals(List.of("ICSUITE", "Excel de escandallos", "Pedir troqueles"),
                 resumen.destinos().stream().map(DestinoEstado::texto).toList());
         assertEquals(List.of(true, true, false), resumen.destinos().stream().map(DestinoEstado::aplica).toList(),
-                "un cambio de consumo de piel no pide troqueles: nace con «No aplica»");
+                "un cambio de mano de obra no pide troqueles: nace con «No aplica»");
         assertTrue(resumen.destinos().stream().allMatch(destino -> destino.hechoEn() == null));
 
         assertEquals(1, detalle.mensajes().size());
@@ -159,7 +159,7 @@ class ModificacionesTest {
                 .filter(e -> "MODIFICACION".equals(e.tipo()))
                 .findFirst()
                 .orElseThrow();
-        assertEquals("Aviso: Consumo piel", evento.texto());
+        assertEquals("Aviso: Mano de obra", evento.texto());
         assertEquals("Prueba Taller (taller)", evento.quien());
         assertEquals(aviso.getId(), evento.modificacionId());
         assertEquals(nota.id(), evento.audioAdjuntoId());
@@ -507,9 +507,9 @@ class ModificacionesTest {
         assertTrue(aplicaPedirTroqueles(modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId,
                 "MEDIDAS_PATRONES", List.of(foto())), taller())));
         assertTrue(aplicaPedirTroqueles(modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId,
-                "CONSUMO_PIEL,TROQUELES", List.of(foto())), taller())));
+                "MANO_OBRA,TROQUELES", List.of(foto())), taller())));
         Modificacion sinTroqueles = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId,
-                "CONSTRUCCION,REFUERZOS", List.of(foto())), taller());
+                "REFUERZOS,OTROS", List.of(foto())), taller());
         assertFalse(aplicaPedirTroqueles(sinTroqueles));
 
         // Con «No aplica» de entrada no hace falta: los otros dos hechos la cierran.
@@ -521,7 +521,7 @@ class ModificacionesTest {
     @Test
     void alCorregirLasRazonesPedirTroquelesSigueALaRegla() {
         Long modeloId = modelo("TROQUEL-EDIT");
-        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL",
+        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA",
                 List.of(foto())), taller());
         modificaciones.marcarDestino(aviso.getId(), DestinoAplicacion.ICSUITE, false, false, despacho());
         assertFalse(aplicaPedirTroqueles(aviso));
@@ -549,14 +549,14 @@ class ModificacionesTest {
     void variasRazonesSeGuardanJuntasEnElOrdenDelYmlYSinRepetir() {
         Long modeloId = modelo("RAZONES");
         Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId,
-                "FORNITURAS, CONSUMO_PIEL,FORNITURAS", List.of(foto())), taller());
+                "FORNITURAS, MANO_OBRA,FORNITURAS", List.of(foto())), taller());
         ModificacionResumen resumen = modificaciones.detalle(aviso.getId()).resumen();
-        assertEquals("CONSUMO_PIEL,FORNITURAS", resumen.tipoCambio(), "en el orden del yml y sin repetidas");
-        assertEquals("Consumo piel · Fornituras", resumen.tipoCambioTexto());
+        assertEquals("MANO_OBRA,FORNITURAS", resumen.tipoCambio(), "en el orden del yml y sin repetidas");
+        assertEquals("Mano de obra · Fornituras", resumen.tipoCambioTexto());
 
         IllegalArgumentException unaMala = assertThrows(IllegalArgumentException.class,
                 () -> modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId,
-                        "CONSUMO_PIEL,NOPE", List.of(foto())), taller()));
+                        "MANO_OBRA,NOPE", List.of(foto())), taller()));
         assertEquals("No existe el tipo de cambio NOPE", unaMala.getMessage());
         assertThrows(IllegalArgumentException.class, () -> modificaciones.crearAvisoDeTaller(
                 new Modificaciones.AvisoTaller(modeloId, " , ", List.of(foto())), taller()), "solo comas es nada");
@@ -565,7 +565,7 @@ class ModificacionesTest {
     @Test
     void elTallerCorrigeSuAvisoMientrasElDespachoNoLoAplicaYVuelveANuevo() {
         Long modeloId = modelo("EDITAR");
-        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL",
+        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA",
                 List.of(foto(), audio(12))), taller());
         modificaciones.marcarVista(aviso.getId(), despacho());
         assertEquals(EstadoModificacion.VISTA, estado(aviso));
@@ -580,11 +580,11 @@ class ModificacionesTest {
 
         // Otra razón, se quita la foto, se añade otra y la nota de voz nueva sustituye a la vieja.
         AdjuntoNuevo fotoNueva = new AdjuntoNuevo(TipoAdjunto.FOTO, "otra.png", "image/png", png(12, 12), null);
-        modificaciones.editarAviso(aviso.getId(), new Modificaciones.EdicionAviso("FORNITURAS,CONSUMO_PIEL",
+        modificaciones.editarAviso(aviso.getId(), new Modificaciones.EdicionAviso("FORNITURAS,MANO_OBRA",
                 List.of(fotoNueva, audio(7)), List.of(laFoto)), taller());
 
         ModificacionDetalle despues = modificaciones.detalle(aviso.getId());
-        assertEquals("CONSUMO_PIEL,FORNITURAS", despues.resumen().tipoCambio());
+        assertEquals("MANO_OBRA,FORNITURAS", despues.resumen().tipoCambio());
         assertEquals(EstadoModificacion.NUEVA, despues.resumen().estado(), "vuelve a nueva: el despacho tiene que mirarlo");
         assertNull(despues.resumen().vistaEn());
         assertNull(despues.resumen().titulo(), "el título de la IA se suelta para que la nota nueva ponga el suyo");
@@ -691,7 +691,7 @@ class ModificacionesTest {
     }
 
     private Modificacion aviso(Long modeloId) {
-        return modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL", List.of(foto())),
+        return modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA", List.of(foto())),
                 taller());
     }
 

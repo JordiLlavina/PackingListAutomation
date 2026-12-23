@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * modelos:
  *   url-publica: ${MODELOS_URL_PUBLICA:http://localhost:8080}
  *   tipos-cambio:
- *     - { clave: CONSUMO_PIEL, texto: "Consumo piel", icono: piel }
+ *     - { clave: FORNITURAS, texto: "Fornituras", icono: herraje }
  *   destinos-aplicacion: [ICSUITE, EXCEL_ESCANDALLOS]
  * </pre>
  *
@@ -48,7 +48,7 @@ public record ModelosProperties(
     public record TipoCambio(String clave, String texto, String icono) {
     }
 
-    /** Entre las claves de una modificación con varias razones ({@code CONSUMO_PIEL,FORNITURAS}). */
+    /** Entre las claves de una modificación con varias razones ({@code REFUERZOS,FORNITURAS}). */
     public static final String SEPARADOR_TIPOS = ",";
 
     /** Entre los textos de varias razones cuando se enseñan juntas. */
@@ -110,7 +110,7 @@ public record ModelosProperties(
     /**
      * El texto de lo guardado en {@code tipo_cambio}: el de cada clave en el
      * yml (la clave tal cual si ya no está), unidos con {@link #SEPARADOR_TEXTOS}
-     * («Consumo piel · Fornituras»); null si no hay ninguna.
+     * («Refuerzos · Fornituras»); null si no hay ninguna.
      */
     public String textoTiposCambio(String claves) {
         List<String> lista = clavesDe(claves);

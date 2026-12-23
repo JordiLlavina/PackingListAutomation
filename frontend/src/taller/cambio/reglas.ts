@@ -1,6 +1,7 @@
 // Lo que decide el recorrido de «Crear Modificación» sin mirar la pantalla:
 // cuándo se puede mandar a despacho, qué falta si no, y en qué paso de la
 // barra de progreso se está. Funciones puras, para poder probarlas.
+import { tr } from '../../comun/idioma';
 
 export type FotoBorrador = { blob: Blob; url: string };
 export type AudioBorrador = { blob: Blob; duracionSeg: number; url: string };
@@ -16,9 +17,9 @@ export type EstadoBorrador = {
 
 /** Por qué no se puede mandar todavía, en el orden en que se pide; null si se puede. */
 export function motivoNoEnviar(b: EstadoBorrador): string | null {
-  if (!b.modelo) return 'Elige el modelo';
-  if (b.tipos.length === 0) return 'Di qué has cambiado';
-  if (b.fotos.length === 0 && !b.audio) return 'Hace falta una nota de voz o una foto';
+  if (!b.modelo) return tr('Elige el modelo');
+  if (b.tipos.length === 0) return tr('Di qué has cambiado');
+  if (b.fotos.length === 0 && !b.audio) return tr('Hace falta una nota de voz o una foto');
   return null;
 }
 

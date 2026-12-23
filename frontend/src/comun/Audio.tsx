@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icono } from './iconos';
 import { mmss } from './tiempo';
+import { tr } from './idioma';
 
 type Props = {
   compacto?: boolean;
@@ -62,7 +63,7 @@ export default function Audio({ adjuntoId, src, compacto = false, duracionSeg = 
   return (
     <div className={compacto ? 'audio compacto' : 'audio'}>
       <audio ref={audio} src={src ?? `/api/adjuntos/${adjuntoId}`} preload="metadata" />
-      <button className="play" type="button" aria-label={sonando ? 'Parar' : 'Escuchar'} onClick={alternar}>
+      <button className="play" type="button" aria-label={sonando ? tr('Parar') : tr('Escuchar')} onClick={alternar}>
         <Icono nombre={sonando ? 'pausa' : 'play'} />
       </button>
       <div className="barra">

@@ -19,7 +19,7 @@ const foto = { blob: new Blob(['x']), url: 'blob:foto' };
 const audio = { blob: new Blob(['y']), duracionSeg: 12, url: 'blob:audio' };
 
 function borrador(cambios: Partial<EstadoBorrador> = {}): EstadoBorrador {
-  return { modelo, tipos: ['CONSTRUCCION'], fotos: [], audio: null, ...cambios };
+  return { modelo, tipos: ['REFUERZOS'], fotos: [], audio: null, ...cambios };
 }
 
 describe('motivoNoEnviar', () => {

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Grabador, type Grabacion } from './grabador';
 import { Icono } from './iconos';
 import { mmss } from './tiempo';
+import { tr } from './idioma';
 
 export type EstadoGrabadora = {
   grabando: boolean;
@@ -99,7 +100,7 @@ export default function Grabadora({ estado, grabadaSeg, pequena = false }: Props
   const clases = ['mic', grabando ? 'grabando' : '', listo ? 'listo' : ''].filter(Boolean).join(' ');
   return (
     <div className={pequena ? 'grabador pequena' : 'grabador'}>
-      <button className={clases} type="button" aria-label={grabando ? 'Parar' : 'Grabar'} disabled={iniciando} onClick={() => void alternar()}>
+      <button className={clases} type="button" aria-label={grabando ? tr('Parar') : tr('Grabar')} disabled={iniciando} onClick={() => void alternar()}>
         <Icono nombre={grabando ? 'pausa' : listo ? 'check' : 'mic'} />
       </button>
       <div className="tiempo" aria-live="off">

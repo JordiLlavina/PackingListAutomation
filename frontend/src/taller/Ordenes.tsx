@@ -32,6 +32,7 @@ import {
 import { hace } from '../comun/tiempo';
 import { useBandeja } from '../comun/useBandeja';
 import FiltrosModelos, { useFiltrosEnDireccion } from './FiltrosModelos';
+import { delServidor, tr } from '../comun/idioma';
 
 /** Los puestos de la cola tal como se vieron la última vez, en este navegador. */
 const PUESTOS_VISTOS = 'modelos.cola.puestos-vistos';
@@ -69,14 +70,14 @@ function Tarjeta({ orden, siguiente = false, cambioDePuesto = null }: { orden: M
     >
       <span className="franja" />
       {!cerrada && orden.posicionCola !== null && (
-        <span className="puesto" aria-label={`${puesto(orden.posicionCola)} de la cola`}>
+        <span className="puesto" aria-label={tr('{p} de la cola', { p: puesto(orden.posicionCola) })}>
           {puesto(orden.posicionCola)}
         </span>
       )}
       <FotoModelo modelo={fotoDelModelo(orden)} />
       <span className="cuerpo">
-        {siguiente && <span className="la-siguiente">La siguiente</span>}
-        <span className="tit">{orden.titulo ?? orden.tipoCambioTexto}</span>
+        {siguiente && <span className="la-siguiente">{tr('La siguiente')}</span>}
+        <span className="tit"><bdi>{orden.titulo ?? (orden.tipoCambioTexto && delServidor(orden.tipoCambioTexto))}</bdi></span>
         <span className="meta">
           <span>
             <b>{orden.modeloReferencia}</b> · {orden.modeloNombre}
@@ -84,12 +85,12 @@ function Tarjeta({ orden, siguiente = false, cambioDePuesto = null }: { orden: M
         </span>
         <span className="meta">
           <span className={`pill ${estado.pill}`}>{estado.texto}</span>
-          {orden.urgente && !cerrada && <span className="pill urgente">Urgente</span>}
+          {orden.urgente && !cerrada && <span className="pill urgente">{tr('Urgente')}</span>}
           {cambioDePuesto !== null && <span className="pill cambio">{textoCambioPuesto(cambioDePuesto)}</span>}
           {!cerrada && <FechaObjetivo fecha={orden.fechaObjetivo} />}
           <span className="cuando">
             {hace(orden.creadaEn)}
-            {orden.creadaPor && ` · de ${orden.creadaPor}`}
+            {orden.creadaPor && ` · ${tr('de {quien}', { quien: orden.creadaPor })}`}
           </span>
         </span>
       </span>
@@ -117,7 +118,7 @@ export default function Ordenes() {
         setCambios(cambiosDePuesto(leerPuestosVistos(), lista));
         guardarPuestosVistos(puestosDe(lista));
       })
-      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : 'No se han podido cargar las órdenes'));
+      .catch((e: unknown) => esta === peticion.current && setError(e instanceof ErrorApi ? e.message : tr('No se han podido cargar las órdenes')));
   }, []);
 
   // Al entrar y cada vez que la bandeja dice que algo ha cambiado (también cuando una orden pasa a urgente).
@@ -129,7 +130,7 @@ export default function Ordenes() {
       <div className="vacio">
         <b>{error}</b>
         <button className="boton" type="button" onClick={cargar}>
-          Reintentar
+          {tr('Reintentar')}
         </button>
       </div>
     );
@@ -144,7 +145,7 @@ export default function Ordenes() {
 
   return (
     <>
-      <FiltrosModelos filtros={filtros} clientes={clientes} placeholder="Buscar referencia, nombre u orden" onCambiar={poner} />
+      <FiltrosModelos filtros={filtros} clientes={clientes} placeholder={tr('Buscar referencia, nombre u orden')} onCambiar={poner} />
       {pendientes.length > 0 ? (
         <div className="lista">
           {pendientes.map((o) => (
@@ -152,18 +153,18 @@ export default function Ordenes() {
           ))}
         </div>
       ) : filtrando ? (
-        <p className="ayuda">Ninguna orden pendiente con estos filtros.</p>
+        <p className="ayuda">{tr('Ninguna orden pendiente con estos filtros.')}</p>
       ) : (
         <div className="vacio">
           <Icono nombre="ok" />
-          <b>No tienes nada pendiente</b>
-          <span>Cuando despacho mande una orden, sonará y vibrará.</span>
+          <b>{tr('No tienes nada pendiente')}</b>
+          <span>{tr('Cuando despacho mande una orden, sonará y vibrará.')}</span>
         </div>
       )}
       {hechas.length > 0 && (
         <>
           <div className="fila-titulo">
-            <h2>Hechas</h2>
+            <h2>{tr('Hechas')}</h2>
           </div>
           <div className="lista">
             {hechas.map((o) => (

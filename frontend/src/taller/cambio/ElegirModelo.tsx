@@ -9,6 +9,7 @@ import type { ModeloFicha } from '../../comun/modelos';
 import RejillaModelos from '../RejillaModelos';
 import { useBorrador } from './Borrador';
 import Pasos from './Pasos';
+import { tr } from '../../comun/idioma';
 
 export default function ElegirModelo() {
   const navegar = useNavigate();
@@ -33,7 +34,7 @@ export default function ElegirModelo() {
         elegirModelo(ficha.modelo);
         navegar('/cambio/tipo', { replace: true });
       })
-      .catch((e: unknown) => vigente && setError(e instanceof ErrorApi ? e.message : 'No se ha podido cargar el modelo'));
+      .catch((e: unknown) => vigente && setError(e instanceof ErrorApi ? e.message : tr('No se ha podido cargar el modelo')));
     return () => {
       vigente = false;
     };
@@ -46,11 +47,10 @@ export default function ElegirModelo() {
   return (
     <>
       <Pasos />
-      <h2 className="pregunta">¿Qué modelo has cambiado?</h2>
-      {error && <p className="error-envio" role="alert">{error}. Elígelo en la lista.</p>}
+      {error && <p className="error-envio" role="alert">{error}. {tr('Elígelo en la lista.')}</p>}
       <div className="acciones" style={{ margin: '0 0 18px' }}>
         <button className="boton marca ancho" type="button" onClick={() => navegar('/escanear?para=cambio')}>
-          <Icono nombre="qr" /> Escanear la etiqueta del patrón
+          <Icono nombre="qr" /> {tr('Escanear la etiqueta del patrón')}
         </button>
       </div>
       <RejillaModelos

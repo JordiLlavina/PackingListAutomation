@@ -1,12 +1,14 @@
 // Paso 3: «Haz fotos del cambio». El recuadro abre la cámara de atrás de la
 // tablet (se pueden hacer varias); cada foto se reduce en el navegador antes
-// de guardarla en el borrador, y se puede quitar. Sin fotos se sigue con la voz.
+// de guardarla en el borrador, y se puede quitar. Sin fotos se sigue con la voz;
+// con alguna, «Sin foto, solo voz» se apaga (para no creer que no se mandan).
 import { useState, type ChangeEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { Icono } from '../../comun/iconos';
 import { reducirImagen } from '../../comun/imagen';
 import { useBorrador } from './Borrador';
 import Pasos from './Pasos';
+import { tr } from '../../comun/idioma';
 
 export default function Fotos() {
   const navegar = useNavigate();
@@ -31,37 +33,36 @@ export default function Fotos() {
   return (
     <>
       <Pasos />
-      <h2 className="pregunta">Haz fotos del cambio</h2>
       <label className="camara">
         <Icono nombre="cam" />
         <span>
-          <b>Hacer foto</b>
+          <b>{tr('Hacer foto')}</b>
           <br />
           <span className="ayuda" style={{ margin: 0 }}>
-            Puedes hacer varias
+            {tr('Puedes hacer varias')}
           </span>
         </span>
         <input type="file" accept="image/*" capture="environment" multiple onChange={(e) => void alElegir(e)} />
       </label>
-      {preparando > 0 && <p className="ayuda">Preparando {preparando === 1 ? 'la foto' : `${preparando} fotos`}…</p>}
+      {preparando > 0 && <p className="ayuda">{preparando === 1 ? tr('Preparando la foto…') : tr('Preparando {n} fotos…', { n: preparando })}</p>}
       {fotos.length > 0 && (
         <div className="miniaturas" style={{ marginTop: 14 }}>
           {fotos.map((f, i) => (
             <figure key={f.url} className="con-quitar">
-              <img src={f.url} alt={`Foto ${i + 1} del cambio`} />
-              <button className="quitar-foto" type="button" aria-label={`Quitar la foto ${i + 1}`} onClick={() => quitarFoto(i)}>
-                Quitar
+              <img src={f.url} alt={tr('Foto {n} del cambio', { n: i + 1 })} />
+              <button className="quitar-foto" type="button" aria-label={tr('Quitar la foto {n}', { n: i + 1 })} onClick={() => quitarFoto(i)}>
+                {tr('Quitar')}
               </button>
             </figure>
           ))}
         </div>
       )}
       <div className="acciones">
-        <button className="boton" type="button" onClick={() => navegar('/cambio/voz')}>
-          Sin foto, solo voz
+        <button className="boton fino" type="button" disabled={fotos.length > 0 || preparando > 0} onClick={() => navegar('/cambio/voz')}>
+          {tr('Sin foto, solo voz')}
         </button>
-        <button className="boton ok" type="button" disabled={fotos.length === 0 || preparando > 0} onClick={() => navegar('/cambio/voz')}>
-          <Icono nombre="check" /> Siguiente ({fotos.length})
+        <button className="boton fino ok" type="button" disabled={fotos.length === 0 || preparando > 0} onClick={() => navegar('/cambio/voz')}>
+          <Icono nombre="check" /> {tr('Siguiente ({n})', { n: fotos.length })}
         </button>
       </div>
     </>

@@ -11,6 +11,7 @@
 //   3. Si no, «Hola, {n}».
 //
 // `{n}` es el nombre de quien ha entrado; sin nombre se quita con su coma.
+import {  } from './idioma';
 
 export type Frase = {
   texto: string;
@@ -121,5 +122,5 @@ export function apuntarSaludo(historial: HistorialSaludo, eleccion: Eleccion, ah
 
 export function conNombre(plantilla: string, nombre: string | null | undefined): string {
   const limpio = nombre?.trim();
-  return limpio ? plantilla.replace('{n}', limpio) : plantilla.replace(', {n}', '').replace('{n}', '');
+  return limpio ? plantilla.replace('{n}', limpio) : plantilla.replace(/[,،] \{n\}/, '').replace('{n}', '');
 }

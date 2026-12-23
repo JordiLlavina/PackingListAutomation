@@ -6,8 +6,10 @@ import { Navigate, useNavigate } from 'react-router';
 import Audio from '../../comun/Audio';
 import Grabadora, { useGrabadora } from '../../comun/Grabadora';
 import { Icono } from '../../comun/iconos';
+import { useTitulo } from '../Shell';
 import { useBorrador } from './Borrador';
 import Pasos from './Pasos';
+import { tr } from '../../comun/idioma';
 
 export default function Grabar() {
   const navegar = useNavigate();
@@ -15,30 +17,31 @@ export default function Grabar() {
   const grabadora = useGrabadora((g) => ponerAudio({ blob: g.blob, duracionSeg: g.duracionSeg }));
   const { grabando, sinMicro } = grabadora;
 
-  if (!modelo) return <Navigate to="/cambio" replace />;
-
   const listo = !grabando && audio !== null;
-  const pregunta = grabando ? 'Te escucho… toca para parar' : listo ? 'Grabado. ¿Lo mandamos?' : 'Toca y explica qué has cambiado';
+  useTitulo(grabando ? tr('Te escucho… toca para parar') : listo ? tr('Grabado. ¿Lo mandamos?') : tr('Toca y explica qué has cambiado'));
+
+  if (!modelo) return <Navigate to="/cambio" replace />;
 
   return (
     <>
       <Pasos />
-      <h2 className="pregunta">{pregunta}</h2>
       <Grabadora estado={grabadora} grabadaSeg={audio?.duracionSeg ?? null} />
       {listo && audio && <Audio key={audio.url} src={audio.url} duracionSeg={audio.duracionSeg} />}
       <div className="acciones">
-        <button className="boton" type="button" disabled={!listo} onClick={() => ponerAudio(null)}>
-          Repetir
+        <button className="boton fino" type="button" disabled={!listo} onClick={() => ponerAudio(null)}>
+          {tr('Repetir')}
         </button>
-        <button className="boton ok" type="button" disabled={grabando || (!listo && fotos.length === 0)} onClick={() => navegar('/cambio/revisar')}>
-          <Icono nombre="check" /> Siguiente
+        <button className="boton fino ok" type="button" disabled={grabando || (!listo && fotos.length === 0)} onClick={() => navegar('/cambio/revisar')}>
+          <Icono nombre="check" /> {tr('Siguiente')}
         </button>
       </div>
-      {sinMicro && <p className="ayuda">No puedo usar el micrófono. Puedes mandar solo fotos</p>}
+      {sinMicro && <p className="ayuda">{tr('No puedo usar el micrófono. Puedes mandar solo fotos')}</p>}
       <p className="ayuda">
         {fotos.length > 0
-          ? `Llevas ${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}. Si no quieres grabar, pulsa Siguiente.`
-          : 'Hace falta una nota de voz o una foto.'}
+          ? fotos.length === 1
+            ? tr('Llevas 1 foto. Si no quieres grabar, pulsa Siguiente.')
+            : tr('Llevas {n} fotos. Si no quieres grabar, pulsa Siguiente.', { n: fotos.length })
+          : tr('Hace falta una nota de voz o una foto.')}
       </p>
     </>
   );
