@@ -857,7 +857,7 @@ public class Modificaciones implements Modelos.FuenteEventos {
         return porId;
     }
 
-    /** Los textos de las razones en el yml, unidos («Consumo piel · Fornituras»); la clave si ya no está; null si no hay. */
+    /** Los textos de las razones en el yml, unidos («Refuerzos · Fornituras»); la clave si ya no está; null si no hay. */
     private String tipoCambioTexto(String claves) {
         return props.textoTiposCambio(claves);
     }

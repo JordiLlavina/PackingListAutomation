@@ -40,7 +40,7 @@ public class Modificacion {
 
     /**
      * Claves de {@code modelos.tipos-cambio} del yml, una o varias separadas por
-     * comas ({@code CONSUMO_PIEL,FORNITURAS}; {@code ModelosProperties.clavesDe}
+     * comas ({@code REFUERZOS,FORNITURAS}; {@code ModelosProperties.clavesDe}
      * las separa), en el orden del yml; puede faltar en una orden.
      */
     @Column(name = "tipo_cambio", length = 200)

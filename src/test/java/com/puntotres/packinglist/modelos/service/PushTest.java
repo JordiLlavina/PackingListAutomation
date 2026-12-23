@@ -116,7 +116,7 @@ class PushTest {
         assertEquals(orden.getId().longValue(), carga.get("modificacionId").asLong());
         assertEquals("modificacion-" + orden.getId(), carga.get("tag").asText());
 
-        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "CONSUMO_PIEL",
+        Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modeloId, "MANO_OBRA",
                 List.of(ModificacionesTest.foto())), actual(taller));
         esperarALaCola();
 
@@ -126,7 +126,7 @@ class PushTest {
                 "el aviso le llega al despacho, y el administrador cuenta como despacho");
         assertEquals(2, delAviso.size());
         JsonNode delDespacho = json.readTree(delAviso.get(0).payload());
-        assertEquals("Aviso del taller: Consumo piel", delDespacho.get("titulo").asText());
+        assertEquals("Aviso del taller: Mano de obra", delDespacho.get("titulo").asText());
         assertEquals(referencia + " · de " + taller.getNombre(), delDespacho.get("cuerpo").asText());
         assertEquals("/app/bandeja/" + aviso.getId(), delDespacho.get("url").asText());
     }
@@ -172,7 +172,7 @@ class PushTest {
         Usuario despacho = usuario(Rol.DESPACHO);
         suscribir(despacho, "despacho");
         Modificacion aviso = modificaciones.crearAvisoDeTaller(new Modificaciones.AvisoTaller(modelo("SIN-CREADOR"),
-                "CONSUMO_PIEL", List.of(ModificacionesTest.foto())), actual(taller));
+                "MANO_OBRA", List.of(ModificacionesTest.foto())), actual(taller));
         esperarALaCola();
         enviador.envios.clear();
 

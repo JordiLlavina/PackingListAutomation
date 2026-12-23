@@ -254,11 +254,10 @@ modelos:
   # Los botones de la cara del taller, en este orden.
   # Las razones de un cambio, en este orden (decisión del usuario, noviembre de 2026).
   # Una modificación puede llevar varias: se guardan juntas, separadas por comas.
+  # Quitar una pide migración de lo guardado (ver V23): sin ella, corregir un aviso viejo da un 400.
   tipos-cambio:
     - { clave: MEDIDAS_PATRONES, texto: "Medidas / Patrones", icono: medidas }
-    - { clave: CONSTRUCCION, texto: "Construcción", icono: costura }
     - { clave: MANO_OBRA, texto: "Mano de obra", icono: mano }
-    - { clave: CONSUMO_PIEL, texto: "Consumo piel", icono: piel }
     - { clave: REFUERZOS, texto: "Refuerzos", icono: refuerzo }
     - { clave: FORNITURAS, texto: "Fornituras", icono: herraje }
     - { clave: TROQUELES, texto: "Cambio de troqueles", icono: troquel }

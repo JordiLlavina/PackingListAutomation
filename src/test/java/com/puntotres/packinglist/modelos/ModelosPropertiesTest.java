@@ -24,22 +24,21 @@ class ModelosPropertiesTest {
     private ModelosProperties modelos;
 
     @Test
-    void elYmlTraeLasOchoRazonesDeCambioEnSuOrdenYLosDosDestinos() {
+    void elYmlTraeLasSeisRazonesDeCambioEnSuOrdenYLosDosDestinos() {
         assertEquals(
-                List.of("MEDIDAS_PATRONES", "CONSTRUCCION", "MANO_OBRA", "CONSUMO_PIEL", "REFUERZOS", "FORNITURAS",
-                        "TROQUELES", "OTROS"),
+                List.of("MEDIDAS_PATRONES", "MANO_OBRA", "REFUERZOS", "FORNITURAS", "TROQUELES", "OTROS"),
                 modelos.tiposCambio().stream().map(ModelosProperties.TipoCambio::clave).toList());
         ModelosProperties.TipoCambio herrajes = modelos.tipoCambio("FORNITURAS").orElseThrow();
         assertEquals("Fornituras", herrajes.texto());
         assertEquals("herraje", herrajes.icono());
-        assertEquals("Consumo piel · Fornituras", modelos.textoTiposCambio("CONSUMO_PIEL,FORNITURAS"),
+        assertEquals("Mano de obra · Fornituras", modelos.textoTiposCambio("MANO_OBRA,FORNITURAS"),
                 "varias razones salen juntas");
-        assertEquals("Consumo piel · VIEJA", modelos.textoTiposCambio(" CONSUMO_PIEL , VIEJA,, "),
+        assertEquals("Mano de obra · VIEJA", modelos.textoTiposCambio(" MANO_OBRA , VIEJA,, "),
                 "una clave que ya no está en el yml sale tal cual");
         assertNull(modelos.textoTiposCambio(null));
         assertNull(modelos.textoTiposCambio(" , "));
         assertEquals(List.of("A", "B"), ModelosProperties.clavesDe("A, B,A"));
-        assertEquals("Consumo piel", modelos.tipoCambio("CONSUMO_PIEL").orElseThrow().texto());
+        assertEquals("Mano de obra", modelos.tipoCambio("MANO_OBRA").orElseThrow().texto());
         assertTrue(modelos.tipoCambio("NO_EXISTE").isEmpty());
         assertTrue(modelos.tipoCambio(null).isEmpty());
         assertEquals(List.of("ICSUITE", "EXCEL_ESCANDALLOS", "PEDIR_TROQUELES"), modelos.destinosAplicacion());
