@@ -104,10 +104,15 @@ public class CatalogoClientesJpa implements CatalogoClientes {
         return clientes;
     }
 
-    /** Los de plantilla genérica, activos e inactivos, por nombre, para la lista de /clientes. */
+    /**
+     * Los de plantilla genérica para la lista de /clientes: primero los
+     * activos y al final los inactivos (petición del usuario), cada grupo por
+     * nombre.
+     */
     public List<Cliente> guardados() {
         return repositorio.findAll().stream()
-                .sorted(Comparator.comparing(Cliente::getNombre, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing((Cliente cliente) -> !cliente.isActivo())
+                        .thenComparing(Cliente::getNombre, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
