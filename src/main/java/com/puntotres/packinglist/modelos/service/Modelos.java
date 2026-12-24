@@ -484,6 +484,9 @@ public class Modelos {
                 ? absorbido.getEtapa() : superviviente.getEtapa();
 
         catalogo.moverHijos(idAbsorbido, superviviente.getId());
+        if (superviviente.getTallerId() == null) {
+            superviviente.setTallerId(absorbido.getTallerId());
+        }
         for (Modificacion modificacion : modificaciones.findByModeloIdOrderByCreadaEnDescIdDesc(idAbsorbido)) {
             modificacion.moverA(superviviente.getId());
         }
@@ -613,11 +616,11 @@ public class Modelos {
             String texto = "Pasa a " + cambio.getA().texto()
                     + (vacio(cambio.getMotivo()) ? "" : " · " + cambio.getMotivo());
             eventos.add(new Evento(cambio.getFecha(), "ETAPA", texto,
-                    nombres.getOrDefault(cambio.getUsuarioId(), NADIE), null, null, null));
+                    nombres.getOrDefault(cambio.getUsuarioId(), NADIE), null, null, null, null));
         }
         for (ModeloCodigoHistorico apunte : historico) {
             eventos.add(new Evento(apunte.getDesde(), "CODIGO", textoDeCodigo(modelo, apunte.getCodigo()), NADIE,
-                    null, null, null));
+                    null, null, null, null));
         }
         for (FuenteEventos fuente : fuentes) {
             eventos.addAll(fuente.eventosDe(modelo.getId()));

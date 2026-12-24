@@ -678,7 +678,7 @@ public class Modificaciones implements Modelos.FuenteEventos {
             Mensaje primero = primeros.get(m.getId());
             eventos.add(new Evento(m.getCreadaEn(), "MODIFICACION", textoDeEvento(m), quien, m.getId(),
                     primero == null ? null : primerAudio.get(primero.getId()),
-                    m.getEstado() == null ? null : m.getEstado().name()));
+                    m.getDireccion().name(), m.getEstado() == null ? null : m.getEstado().name()));
         }
         return eventos;
     }

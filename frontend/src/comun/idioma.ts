@@ -1,5 +1,5 @@
 // El idioma de la cara de taller: español (el de siempre) o árabe, que se elige
-// al final de Inicio y se recuerda en el aparato (localStorage). Despacho va
+// en el menú lateral y se recuerda en el aparato (localStorage). Despacho va
 // siempre en español: el Router fija el idioma según quién ha entrado, antes de
 // pintar nada. tr() recibe el texto español y lo devuelve en el idioma puesto,
 // así que las piezas comunes a las dos caras no tienen que saber cuál es.
@@ -55,7 +55,7 @@ function suscribir(avisar: () => void) {
   };
 }
 
-/** Solo hace falta en lo que está a la vista al cambiar de idioma (el marco e Inicio); lo demás se pinta después. */
+/** Solo hace falta en lo que está a la vista al cambiar de idioma (el marco, con su menú, e Inicio); lo demás se pinta después. */
 export function useIdioma(): Idioma {
   return useSyncExternalStore(suscribir, idiomaActual);
 }

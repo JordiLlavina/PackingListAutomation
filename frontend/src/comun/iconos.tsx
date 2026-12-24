@@ -16,6 +16,7 @@ const I = {
   pausa: '<path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor" stroke="none"/>',
   check: '<path d="M4 12.5 10 18.5 20 6.5"/>',
   atras: '<path d="M15 5l-7 7 7 7"/>',
+  cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
   mas: '<path d="M12 5v14M5 12h14"/>',
   // Los tres estados del botón de la nota de voz al corregir un aviso.
   papelera: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',

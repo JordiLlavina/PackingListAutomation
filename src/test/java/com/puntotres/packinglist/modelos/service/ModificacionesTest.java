@@ -163,6 +163,7 @@ class ModificacionesTest {
         assertEquals("Prueba Taller (taller)", evento.quien());
         assertEquals(aviso.getId(), evento.modificacionId());
         assertEquals(nota.id(), evento.audioAdjuntoId());
+        assertEquals("TALLER_A_DESPACHO", evento.direccion(), "decide si en el taller se abre el aviso o la orden");
         assertEquals("NUEVA", evento.estado(), "el punto del historial dice si la modificación sigue abierta");
     }
 

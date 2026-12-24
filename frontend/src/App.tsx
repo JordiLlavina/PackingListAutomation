@@ -5,7 +5,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { aplicarEstilo, leerEstilo, leerZonas } from './comun/estilo';
+import { aplicarEstilo, leerEstilo } from './comun/estilo';
 import { aplicarSentido, fijarIdioma, idiomaActual, leerIdioma } from './comun/idioma';
 import { useSesion, type Sesion } from './comun/sesion';
 import AdminDespacho from './despacho/Admin';
@@ -114,7 +114,7 @@ function rutasDespacho(esAdmin: boolean): RouteObject[] {
 
 function Router({ rol }: { rol: Sesion['rol'] }) {
   // El estilo elegido es solo del taller: despacho no tiene dónde cambiarlo.
-  useLayoutEffect(() => (rol === 'TALLER' ? aplicarEstilo(leerEstilo(), leerZonas()) : aplicarEstilo('clasico', false)), [rol]);
+  useLayoutEffect(() => (rol === 'TALLER' ? aplicarEstilo(leerEstilo(), true) : aplicarEstilo('clasico', false)), [rol]);
   const router = useMemo(() => {
     // El idioma también es solo del taller, y tiene que estar puesto antes de que se pinte la primera pantalla.
     fijarIdioma(rol === 'TALLER' ? leerIdioma() : 'es');

@@ -472,7 +472,7 @@ export default function FichaModelo({ id, onCambiado }: { id: number; onCambiado
       <div className="fila-titulo">
         <h2>Historial</h2>
       </div>
-      <Historial eventos={ficha.lineaTiempo} enlace={(modificacionId) => `/modificaciones/${modificacionId}`} />
+      <Historial eventos={ficha.lineaTiempo} enlace={(e) => `/modificaciones/${e.modificacionId}`} />
 
       {subidaPdf && (
         <ElegirImagenesPdf

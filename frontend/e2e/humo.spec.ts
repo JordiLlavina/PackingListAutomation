@@ -74,6 +74,35 @@ test('Bachir avisa de un cambio con una foto y despacho lo ve en la bandeja', as
   await tablet.getByRole('button', { name: 'Enviar a despacho' }).click();
   await expect(tablet.getByText('Enviado a despacho')).toBeVisible();
 
+  // En la ficha del modelo, tocar el aviso o la orden en el historial los abre, y «atrás» vuelve a la ficha.
+  const modelos = await cuerpo<{ id: number; referencia: string }[]>(await despacho.request.get('/api/modelos'));
+  const modelo = modelos.find((m) => m.referencia === PROTOTIPO)!;
+  await cuerpo(
+    await despacho.request.post('/api/modificaciones', {
+      headers: cabeceras,
+      multipart: { modeloId: String(modelo.id), titulo: 'Cambiar el asa', texto: 'El asa, más larga' },
+    }),
+  );
+  await tablet.goto(`/app/modelos/${modelo.id}`);
+  await tablet.getByText('Aviso: Fornituras').click();
+  await expect(tablet).toHaveURL(/\/app\/avisos\/\d+$/);
+  await expect(tablet.getByRole('heading', { name: 'Nota de voz' })).toBeVisible();
+  await tablet.getByRole('button', { name: 'Volver' }).click();
+  await tablet.getByText('Orden: Cambiar el asa').click();
+  await expect(tablet).toHaveURL(/\/app\/ordenes\/\d+$/);
+  await expect(tablet.getByText('El asa, más larga')).toBeVisible();
+
+  // El menú lateral es secreto: en Inicio no hay botón, pero el dedo hacia la derecha lo saca.
+  await tablet.getByRole('navigation', { name: 'Secciones' }).getByText('Inicio').click();
+  await expect(tablet.getByRole('button', { name: 'Escanear' })).toBeVisible();
+  await expect(tablet.getByRole('button', { name: /menú/i })).toHaveCount(0);
+  await tablet.evaluate(() => {
+    const dedo = (x: number) => new Touch({ identifier: 1, target: document.body, clientX: x, clientY: 300 });
+    document.body.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [dedo(100)], changedTouches: [dedo(100)] }));
+    document.body.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [dedo(300)] }));
+  });
+  await expect(tablet.getByRole('dialog', { name: 'Menú' })).toBeVisible();
+
   // c) Despacho abre su bandeja: el aviso está en «Recibido del Taller», como nuevo.
   const bandeja = await despacho.newPage();
   await bandeja.goto('/app/bandeja');

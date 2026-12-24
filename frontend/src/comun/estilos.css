@@ -43,7 +43,7 @@
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.35);
   color-scheme: dark;
 }
-/* Los estilos que se eligen al final de Inicio (comun/estilo.ts). Cada uno es
+/* Los estilos que se eligen en el menú lateral del taller (comun/estilo.ts). Cada uno es
    claro u oscuro siempre, esté como esté el aparato: se ve lo que se ha
    elegido. Van detrás del modo oscuro porque pesan lo mismo que él. */
 /* Soft P3: crudo y naranja. */
@@ -80,8 +80,8 @@
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.22);
   color-scheme: dark;
 }
-/* Las mismas paletas con zonas más oscuras difuminadas en el fondo (la segunda
-   fila de estilos de Inicio). Cada zona sale de la propia paleta: su fondo
+/* En el taller, todas las paletas llevan zonas más oscuras difuminadas en el
+   fondo. Cada zona sale de la propia paleta: su fondo
    teñido de --tinte. En los estilos oscuros el fondo ya es casi negro y no
    cabe otra más oscura: allí la zona es la que clarea y lo oscuro, el resto.
    Arriba del todo no hay zona, para que la cabecera de la ficha de un modelo
@@ -125,7 +125,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.15; }
 main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 1100px; margin: 0 auto; }
 .saludo { font-size: 1.9rem; margin-bottom: 4px; }
 /* En el inicio, el mismo aire debajo que encima (el relleno de arriba de main). */
-.saludo.inicio { margin-bottom: 16px; }
+.saludo.inicio { margin: 0 0 16px; }
 .sub { color: var(--muted); margin: 0 0 18px; }
 .losas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .losa { position: relative; min-height: 150px; border-radius: 20px; border: 0; background: var(--surface); box-shadow: var(--shadow); text-align: start; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
@@ -255,7 +255,7 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .leyenda-historial { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--muted); font-size: .9rem; }
 .leyenda-historial .punto { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-start: 8px; }
 .leyenda-historial .punto:first-child { margin-inline-start: 0; }
-/* En despacho, una modificación del historial lleva a su vista de solo lectura. */
+/* Una modificación del historial lleva a su pantalla: en despacho, la de solo lectura; en el taller, el aviso o la orden. */
 .evento.clicable { cursor: pointer; border-radius: 8px; }
 .evento.clicable:hover { background: color-mix(in oklab, var(--new) 6%, var(--surface)); }
 .evento .ver-modificacion { display: inline-block; margin-top: 4px; font-size: .9rem; }
@@ -921,30 +921,44 @@ a.boton { text-decoration: none; color: var(--fg); }
 .campo .copiable { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; }
 .campo textarea.copiable { resize: none; overflow-wrap: anywhere; }
 
-/* El estilo de la app, al final de Inicio: discreto, que no compita con las losas. */
-.elegir-estilo { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 680px; margin: 40px auto 0; }
+/* Deslizar entre secciones: la pantalla que entra no ensancha la página, y el
+   navegador no se lleva el gesto para ir atrás en el historial. */
+html:has(.nav) { overscroll-behavior-x: none; }
+html:has(.nav) #raiz { overflow-x: clip; }
+
+/* El menú lateral del taller (taller/MenuLateral.tsx), pegado al lado donde empieza la lectura. */
+.menu-lateral { --fuera: -100%; position: fixed; inset-block: 0; inset-inline: 0 auto; width: min(86vw, 380px); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--surface); color: var(--fg); box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain;
+  transform: translateX(var(--fuera)); transition: transform .22s ease-out, overlay .22s allow-discrete, display .22s allow-discrete; }
+[dir="rtl"] .menu-lateral { --fuera: 100%; }
+.menu-lateral[open] { transform: none; }
+.menu-lateral::backdrop { background: rgba(0,0,0,.45); opacity: 0; transition: opacity .22s ease-out, overlay .22s allow-discrete, display .22s allow-discrete; }
+.menu-lateral[open]::backdrop { opacity: 1; }
+@starting-style {
+  .menu-lateral[open] { transform: translateX(var(--fuera)); }
+  .menu-lateral[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-lateral, .menu-lateral::backdrop { transition: none; } }
+.menu-lateral-dentro { min-height: 100%; padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
+[dir="ltr"] .menu-lateral-dentro { padding-left: max(16px, env(safe-area-inset-left, 0px)); }
+[dir="rtl"] .menu-lateral-dentro { padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.menu-lateral-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.menu-lateral h3 { margin: 24px 0 12px; font-size: 1.1rem; }
+
+/* El estilo de la app, en el menú lateral: tres y dos centrados. */
+.elegir-estilo { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .elegir-estilo button { flex: 0 0 calc((100% - 16px) / 3); min-height: 72px; padding: 8px 4px; border: 2px solid transparent; border-radius: 18px; background: none; color: var(--muted); font-size: 1rem; display: grid; justify-items: center; align-content: center; gap: 6px; }
-/* En el móvil, tres y dos centrados; en la tablet, los cinco en una fila. */
-@media (min-width: 640px) { .elegir-estilo button { flex-basis: calc((100% - 32px) / 5); } }
 .elegir-estilo button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
-/* La segunda fila, la del fondo con zonas, pegada a la primera. */
-.elegir-estilo + .elegir-estilo { margin-top: 8px; }
-/* Cada muestra enseña el fondo y el color de marca de su estilo, sea cual sea el puesto. */
+/* Cada muestra enseña el fondo y el color de marca de su estilo, fundidos, sea cual sea el puesto. */
 .elegir-estilo .muestra { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--muted); flex: none; }
-.elegir-estilo [data-muestra="clasico"] { background: linear-gradient(135deg, #f1f3f6 50%, #61372e 50%); }
-.elegir-estilo [data-muestra="soft-p3"] { background: linear-gradient(135deg, #faf4ec 50%, #d9620f 50%); }
-.elegir-estilo [data-muestra="good-coffee"] { background: linear-gradient(135deg, #efe6dc 50%, #4a2a1a 50%); }
-.elegir-estilo [data-muestra="espresso"] { background: linear-gradient(135deg, #17100c 50%, #dba871 50%); }
-.elegir-estilo [data-muestra="chocolate"] { background: linear-gradient(135deg, #3a261d 50%, #f5982a 50%); }
-/* Las del fondo con zonas, los mismos dos colores fundidos en vez de partidos. */
-.elegir-estilo [data-zonas][data-muestra="clasico"] { background: linear-gradient(135deg, #f1f3f6 20%, #61372e); }
-.elegir-estilo [data-zonas][data-muestra="soft-p3"] { background: linear-gradient(135deg, #faf4ec 20%, #d9620f); }
-.elegir-estilo [data-zonas][data-muestra="good-coffee"] { background: linear-gradient(135deg, #efe6dc 20%, #4a2a1a); }
-.elegir-estilo [data-zonas][data-muestra="espresso"] { background: linear-gradient(135deg, #17100c 20%, #dba871); }
-.elegir-estilo [data-zonas][data-muestra="chocolate"] { background: linear-gradient(135deg, #3a261d 20%, #f5982a); }
+.elegir-estilo [data-muestra="clasico"] { background: linear-gradient(135deg, #f1f3f6 20%, #61372e); }
+.elegir-estilo [data-muestra="soft-p3"] { background: linear-gradient(135deg, #faf4ec 20%, #d9620f); }
+.elegir-estilo [data-muestra="good-coffee"] { background: linear-gradient(135deg, #efe6dc 20%, #4a2a1a); }
+.elegir-estilo [data-muestra="espresso"] { background: linear-gradient(135deg, #17100c 20%, #dba871); }
+.elegir-estilo [data-muestra="chocolate"] { background: linear-gradient(135deg, #3a261d 20%, #f5982a); }
 
 /* El idioma, debajo de los estilos: el interruptor de la cola, con la altura de un dedo. */
-.elegir-idioma { display: flex; width: fit-content; min-height: 64px; margin: 16px auto 0; padding: 0 14px; gap: 12px; font-size: 1rem; color: var(--muted); }
+.elegir-idioma { display: flex; width: fit-content; min-height: 64px; margin: 0 auto; padding: 0 14px; gap: 12px; font-size: 1rem; color: var(--muted); }
 .elegir-idioma .puesto-idioma { color: var(--fg); font-weight: 700; }
 
 /* En árabe la página se lee de derecha a izquierda: casi todo se gira solo (flex,

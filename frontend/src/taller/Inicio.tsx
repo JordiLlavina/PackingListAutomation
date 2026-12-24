@@ -1,6 +1,7 @@
 // Inicio del taller: el saludo (cambia con la hora, ver comun/saludo.ts), las dos cosas que se vienen a hacer (mirar lo
 // que pide despacho y avisar de un cambio) y, debajo, «Escanear». Arriba, la
-// primera vez, la tarjeta para activar los avisos al móvil.
+// primera vez, la tarjeta para activar los avisos al móvil. Los colores y el
+// idioma están en el menú lateral (MenuLateral, que lleva el marco).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import ActivarAvisos from '../comun/ActivarAvisos';
@@ -8,8 +9,6 @@ import { Icono } from '../comun/iconos';
 import { apuntarSaludo, conNombre, elegirSaludo, HISTORIAL_VACIO, type HistorialSaludo } from '../comun/saludo';
 import { useSesion } from '../comun/sesion';
 import { useBandeja } from '../comun/useBandeja';
-import ElegirEstilo from './ElegirEstilo';
-import ElegirIdioma from './ElegirIdioma';
 import { tr, useIdioma } from '../comun/idioma';
 
 // Lo que ya ha salido en esta tablet: las frases de franja de hoy y la última
@@ -92,8 +91,6 @@ export default function Inicio() {
           <Icono nombre="qr" /> {tr('Escanear')}
         </button>
       </div>
-      <ElegirEstilo />
-      <ElegirIdioma />
     </>
   );
 }

@@ -23,8 +23,10 @@ export const ARABE: Record<string, string> = {
   // Inicio
   'Crear Modificación': 'تسجيل تعديل',
   Escanear: 'مسح الرمز',
+  Menú: 'القائمة',
+  Colores: 'الألوان',
+  Idioma: 'اللغة',
   'Estilo de la app': 'ألوان التطبيق',
-  'Estilo de la app, con zonas de color en el fondo': 'ألوان التطبيق مع خلفية متدرجة',
   Clásico: 'كلاسيكي',
   'Para que suene cuando despacho mande una orden': 'ليرنّ الجهاز عندما يرسل المكتب مهمة',
 
@@ -64,6 +66,7 @@ export const ARABE: Record<string, string> = {
   'Ver la foto principal en grande': 'عرض الصورة الرئيسية بحجم كبير',
   'Todavía no ha pasado nada en este modelo.': 'لم يحدث شيء في هذا الموديل بعد.',
   'Sin hacer': 'لم تُنجز',
+  'Ver la modificación': 'عرض التعديل',
   'Cambio de etapa': 'تغيير المرحلة',
   'Foto de {r}': 'صورة {r}',
 

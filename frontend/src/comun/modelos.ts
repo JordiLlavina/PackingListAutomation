@@ -2,6 +2,7 @@
 // con ellos en el navegador. Las fechas llegan en ISO sin zona (hora local
 // del servidor), que es como las lee hace().
 import { tr } from './idioma';
+import type { Direccion } from './modificaciones';
 
 export type Etapa = 'PROTOTIPO' | 'SMS' | 'PRODUCCION' | 'INACTIVO';
 export type TipoArticulo = 'BOLSO' | 'CINTURON';
@@ -47,6 +48,8 @@ export type Evento = {
   quien: string;
   modificacionId: number | null;
   audioAdjuntoId: number | null;
+  /** Si la modificación es un aviso del taller o una orden de despacho; null si el evento no es una modificación. */
+  direccion: Direccion | null;
   /** Cómo está hoy la modificación del evento; null si el evento no es una modificación. */
   estado: 'NUEVA' | 'VISTA' | 'EN_CURSO' | 'HECHA' | 'DESCARTADA' | null;
 };
@@ -62,6 +65,11 @@ export function puntoEvento(e: Pick<Evento, 'tipo' | 'estado'>): { clase: string
   if (e.estado === 'HECHA') return { clase: 'hecha-p', texto: tr('Hecha') };
   if (e.estado === 'DESCARTADA') return { clase: 'descartada-p', texto: tr('Descartada') };
   return { clase: 'abierta-p', texto: tr('Sin hacer') };
+}
+
+/** La pantalla del taller donde se ve la modificación del evento: su aviso o la orden de despacho. */
+export function rutaTallerDeEvento(e: Pick<Evento, 'modificacionId' | 'direccion'>): string {
+  return `/${e.direccion === 'TALLER_A_DESPACHO' ? 'avisos' : 'ordenes'}/${e.modificacionId}`;
 }
 
 export type ModeloFicha = {

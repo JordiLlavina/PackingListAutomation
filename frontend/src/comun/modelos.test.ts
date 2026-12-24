@@ -14,6 +14,7 @@ import {
   mismoOrden,
   prototiposCandidatos,
   puntoEvento,
+  rutaTallerDeEvento,
   tamanoTexto,
   textoCinturones,
   textoFotosAnadidas,
@@ -207,6 +208,13 @@ describe('documentos e imágenes de un PDF', () => {
   it('el aviso de las fotos añadidas va en singular o plural', () => {
     expect(textoFotosAnadidas(1)).toBe('1 foto añadida al modelo');
     expect(textoFotosAnadidas(3)).toBe('3 fotos añadidas al modelo');
+  });
+});
+
+describe('rutaTallerDeEvento', () => {
+  it('un aviso del taller abre el aviso y una orden de despacho, la orden', () => {
+    expect(rutaTallerDeEvento({ modificacionId: 7, direccion: 'TALLER_A_DESPACHO' })).toBe('/avisos/7');
+    expect(rutaTallerDeEvento({ modificacionId: 8, direccion: 'DESPACHO_A_TALLER' })).toBe('/ordenes/8');
   });
 });
 

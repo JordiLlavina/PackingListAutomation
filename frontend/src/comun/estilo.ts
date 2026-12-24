@@ -1,9 +1,9 @@
 // El estilo de color de la cara de taller: el de siempre o uno de los que
-// se eligen al final de Inicio. Se recuerda en el aparato (localStorage), no en
+// se eligen en el menú lateral del taller. Se recuerda en el aparato (localStorage), no en
 // el usuario. Los colores están en estilos.css (:root[data-estilo="…"]), y
 // index.html pone el atributo antes de pintar para que no se vea el cambio.
-// Cada estilo puede ir además con zonas de color difuminadas en el fondo
-// (:root[data-fondo="zonas"]): es otra opción aparte, con la misma paleta.
+// En el taller el fondo lleva siempre zonas de color difuminadas de la paleta
+// (:root[data-fondo="zonas"]); despacho y la entrada van con el fondo liso.
 export type Estilo = 'clasico' | 'soft-p3' | 'good-coffee' | 'espresso' | 'chocolate';
 
 /** `barra` es el color de la barra del sistema con la app instalada. */
@@ -15,9 +15,8 @@ export const ESTILOS: { id: Estilo; nombre: string; barra: string }[] = [
   { id: 'chocolate', nombre: 'Chocolate', barra: '#1f130e' },
 ];
 
-// Las dos claves están escritas también en el script de index.html.
+// La clave está escrita también en el script de index.html.
 const CLAVE = 'modelos.estilo';
-const CLAVE_FONDO = 'modelos.fondo';
 
 /** Lo guardado, o el clásico si no hay nada o es un estilo que ya no existe. */
 export function estiloValido(guardado: string | null): Estilo {
@@ -32,25 +31,15 @@ export function leerEstilo(): Estilo {
   }
 }
 
-/** Si el fondo lleva las zonas de color. */
-export function leerZonas(): boolean {
-  try {
-    return localStorage.getItem(CLAVE_FONDO) === 'zonas';
-  } catch {
-    return false;
-  }
-}
-
-export function guardarEstilo(estilo: Estilo, zonas: boolean) {
+export function guardarEstilo(estilo: Estilo) {
   try {
     localStorage.setItem(CLAVE, estilo);
-    if (zonas) localStorage.setItem(CLAVE_FONDO, 'zonas');
-    else localStorage.removeItem(CLAVE_FONDO);
   } catch {
     // Sin almacenamiento (ventana privada) vale hasta que se recargue.
   }
 }
 
+/** `zonas`: si el fondo lleva las zonas de color (el taller, sí). */
 export function aplicarEstilo(estilo: Estilo, zonas: boolean) {
   if (estilo === 'clasico') delete document.documentElement.dataset.estilo;
   else document.documentElement.dataset.estilo = estilo;

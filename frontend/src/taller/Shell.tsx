@@ -5,14 +5,18 @@
 // escanear en las pantallas de consulta. Cada ruta dice en su `handle` cómo
 // se pinta el marco (ver Pantalla). El marco también lleva la consulta de la
 // bandeja (useBandeja), que comparten la pepita de «Bandeja de Entrada», la losa
-// de Inicio y las listas.
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Outlet, useMatches, useNavigate, type Params } from 'react-router';
+// de Inicio y las listas. Deslizando el dedo de lado se pasa de un destino de
+// la barra al de al lado, y en Inicio, hacia el otro lado, sale el menú
+// lateral, que es secreto: ningún botón lo abre.
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useMatches, useNavigate, type Params } from 'react-router';
+import { useDeslizar, type Sentido } from '../comun/deslizar';
 import { Icono, type NombreIcono } from '../comun/iconos';
 import { llegaronNuevas } from '../comun/modificaciones';
 import { toast } from '../comun/toast';
 import { ProveedorBandeja, useBandeja } from '../comun/useBandeja';
 import { tr, useIdioma } from '../comun/idioma';
+import MenuLateral from './MenuLateral';
 
 export type Seccion = 'inicio' | 'ordenes' | 'avisos' | 'modelos';
 
@@ -75,9 +79,56 @@ function useAvisoDeOrdenNueva(nuevas: number | undefined) {
   }, [nuevas]);
 }
 
+/**
+ * El dedo de lado: de un destino de la barra al de al lado, solo en las cuatro
+ * pantallas de la barra (dentro de una orden, de una ficha o de «Crear
+ * Modificación» se perdería el sitio sin querer). Antes de Inicio está el menú.
+ */
+function useSecciones() {
+  const navegar = useNavigate();
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const llegaPor = useRef<Sentido | null>(null);
+  const [menu, setMenu] = useState(false);
+  const aqui = DESTINOS.findIndex((d) => d.ruta === pathname);
+
+  const deslizar = (sentido: Sentido) => {
+    if (menu) {
+      if (sentido === 'siguiente') setMenu(false);
+      return;
+    }
+    if (aqui === 0 && sentido === 'anterior') {
+      setMenu(true);
+      return;
+    }
+    const destino = DESTINOS[aqui + (sentido === 'siguiente' ? 1 : -1)];
+    if (!destino) return;
+    llegaPor.current = sentido;
+    navegar(destino.ruta);
+  };
+  useDeslizar(aqui >= 0 ? deslizar : null);
+
+  // La pantalla nueva entra desde el lado hacia el que se ha ido, y desde arriba.
+  useLayoutEffect(() => {
+    const sentido = llegaPor.current;
+    llegaPor.current = null;
+    if (!sentido) return;
+    window.scrollTo(0, 0);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const desdeLaDerecha = (sentido === 'siguiente') !== (document.documentElement.dir === 'rtl');
+    main.current?.animate([{ transform: `translateX(${desdeLaDerecha ? 72 : -72}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], {
+      duration: 200,
+      easing: 'ease-out',
+    });
+  }, [pathname]);
+
+  return { main, enInicio: aqui === 0, menu, setMenu };
+}
+
 function Marco() {
   const idioma = useIdioma();
   const navegar = useNavigate();
+  const { main, enInicio, menu, setMenu } = useSecciones();
   const matches = useMatches();
   const ultima = matches.at(-1);
   const pantalla = (ultima?.handle as Pantalla | undefined) ?? PANTALLA_POR_DEFECTO;
@@ -104,7 +155,7 @@ function Marco() {
       ) : (
         <h1 className="solo-lector">{tr(pantalla.titulo)}</h1>
       )}
-      <main>
+      <main ref={main}>
         <TituloContexto.Provider value={setTituloPropio}>
           <Outlet />
         </TituloContexto.Provider>
@@ -135,6 +186,7 @@ function Marco() {
           );
         })}
       </nav>
+      {enInicio && <MenuLateral abierto={menu} alCerrar={() => setMenu(false)} />}
     </>
   );
 }

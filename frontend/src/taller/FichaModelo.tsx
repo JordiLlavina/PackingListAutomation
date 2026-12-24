@@ -11,7 +11,7 @@ import Etapa from '../comun/Etapa';
 import FotoModelo from '../comun/FotoModelo';
 import Historial from '../comun/Historial';
 import { Icono } from '../comun/iconos';
-import { documentoUrl, fotoUrl, type ModeloFicha } from '../comun/modelos';
+import { documentoUrl, fotoUrl, rutaTallerDeEvento, type ModeloFicha } from '../comun/modelos';
 import FotoCompleta from './FotoCompleta';
 import { useTitulo } from './Shell';
 import { tr } from '../comun/idioma';
@@ -119,7 +119,7 @@ export default function FichaModelo() {
         )}
         <section className="area">
           <h3>{tr('Historial')}</h3>
-          <Historial eventos={ficha.lineaTiempo} />
+          <Historial eventos={ficha.lineaTiempo} enlace={rutaTallerDeEvento} />
         </section>
         {secundarias.length > 0 && (
           <section className="area">
