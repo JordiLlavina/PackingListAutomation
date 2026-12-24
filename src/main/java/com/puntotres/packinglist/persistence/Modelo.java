@@ -66,6 +66,10 @@ public class Modelo {
     @Column(name = "temporada_alta_id")
     private Long temporadaAltaId;
 
+    /** El taller donde se hizo la última vez (ver {@link Talleres}); null si no se sabe. */
+    @Column(name = "taller_id")
+    private Long tallerId;
+
     @Column(name = "etiqueta_impresa_en")
     private LocalDateTime etiquetaImpresaEn;
 
@@ -145,6 +149,10 @@ public class Modelo {
         return temporadaAltaId;
     }
 
+    public Long getTallerId() {
+        return tallerId;
+    }
+
     public LocalDateTime getEtiquetaImpresaEn() {
         return etiquetaImpresaEn;
     }
@@ -155,6 +163,11 @@ public class Modelo {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+        tocar();
+    }
+
+    public void setTallerId(Long tallerId) {
+        this.tallerId = tallerId;
         tocar();
     }
 

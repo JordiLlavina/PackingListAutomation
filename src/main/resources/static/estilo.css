@@ -907,9 +907,13 @@ ul.menu-entrada {
 @media (max-width: 36rem) {
     .menu-pie > .menu-tarjeta.menu-pie-segunda { grid-column: 1 / span 1; }
 }
-.menu-pie > .menu-panel {
+/* Clientes y, debajo, Talleres: cada uno del alto de un panel de arriba. */
+.menu-pie > .menu-pie-paneles {
     grid-column: -2 / -1;
-    height: calc((var(--menu-fila) - 4 * var(--menu-hueco-paneles)) / 5);
+    display: grid;
+    align-content: start;
+    gap: var(--menu-hueco-paneles);
+    grid-auto-rows: calc((var(--menu-fila) - 4 * var(--menu-hueco-paneles)) / 5);
 }
 
 /* El menú usa casi todo el ancho de la pantalla, con menos margen a los
@@ -1602,6 +1606,7 @@ main.catalogo { max-width: 100rem; }
 .tabla-catalogo input.celda:focus, .tabla-catalogo select.celda:focus { border-color: var(--acento); background-color: var(--campo); outline: 0; }
 .tabla-catalogo select.celda { padding: calc(0.25rem + 1px) 1.6em calc(0.25rem + 1px) 0.3rem; background-position: right 0.4em center; }
 .tabla-catalogo input.c-numero { max-width: 6rem; }
+.tabla-catalogo input.c-bolsa { max-width: 8rem; }
 .tabla-catalogo .estado-celda { display: block; font-size: 0.75rem; color: var(--texto-tenue); min-height: 1em; }
 .tabla-catalogo .estado-celda.guardado { color: var(--ok-borde); }
 .tabla-catalogo .estado-celda.error { color: var(--error-borde); }

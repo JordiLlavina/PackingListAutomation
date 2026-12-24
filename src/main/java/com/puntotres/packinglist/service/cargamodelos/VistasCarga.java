@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.puntotres.packinglist.config.CatalogoTaras;
+import com.puntotres.packinglist.model.EtiquetaInterior;
 import com.puntotres.packinglist.config.CatalogoClientes;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
 import com.puntotres.packinglist.persistence.Etapa;
@@ -42,7 +43,8 @@ public class VistasCarga {
 
     public record VistaPiel(String referencia, String refPiel, boolean existe, String nombrePiel, String forro,
                             List<String> combinaciones, String medidaCaja, String unidadesPorCaja,
-                            String pesoNetoUnidadKg, List<VistaColor> colores) {
+                            String pesoNetoUnidadKg, String bolsaTela, String etiquetaInterior,
+                            List<VistaColor> colores) {
     }
 
     /** {@code fotoCatalogoId}: solo las ya guardadas, que se piden al catálogo y no al lote. */
@@ -80,7 +82,8 @@ public class VistasCarga {
 
     public record VistaLote(String origen, String cliente, List<VistaModelo> modelos, List<String> avisos,
                             Progreso fotos, Cuentas cuentas, Map<String, VistaCliente> clientes,
-                            List<Opcion> etapas, List<String> cartones) {
+                            List<Opcion> etapas, List<String> cartones,
+                            List<String> etiquetasInterior) {
     }
 
     private final ConstructorLote constructor;
@@ -131,7 +134,7 @@ public class VistasCarga {
             etapas.add(new Opcion(etapa.name(), etapa.texto()));
         }
         return new VistaLote(lote.origen.name(), lote.cliente, normales, List.copyOf(lote.avisos), progreso(lote),
-                cuentas(lote), losClientes, etapas, taras.tamanosDeMayorAMenor());
+                cuentas(lote), losClientes, etapas, taras.tamanosDeMayorAMenor(), EtiquetaInterior.OPCIONES);
     }
 
     public Progreso progreso(LoteCarga lote) {
@@ -156,7 +159,7 @@ public class VistasCarga {
                 }
                 pieles.add(new VistaPiel(piel.referencia, piel.refPiel, piel.existe, piel.nombrePiel, piel.forro,
                         List.copyOf(piel.combinaciones), piel.medidaCaja, piel.unidadesPorCaja, piel.pesoNetoUnidadKg,
-                        colores));
+                        piel.bolsaTela, piel.etiquetaInterior, colores));
             }
         }
         List<VistaFoto> fotos = new ArrayList<>();

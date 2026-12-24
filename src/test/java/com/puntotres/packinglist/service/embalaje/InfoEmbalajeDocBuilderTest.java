@@ -274,12 +274,56 @@ class InfoEmbalajeDocBuilderTest {
     }
 
     @Test
-    void noLlevaTituloDeComentarios() throws Exception {
+    void losComentariosLlevanSuTitulo() throws Exception {
         try (XWPFDocument doc = abrir(datosEjemplo(), null)) {
-            List<String> sueltos = parrafos(doc).stream().map(p -> p.getText().trim()).toList();
-            assertFalse(sueltos.contains("COMENTARIOS"), "el recuadro de comentarios va sin título");
-            assertFalse(texto(doc).contains("COMENTARIOS"));
-            assertTrue(texto(doc).contains("SACAR LOS BOLSOS DEL SOBRE CON CUIDADO"), "el comentario sigue");
+            List<XWPFParagraph> recuadro = doc.getTables().get(3).getRow(0).getCell(0).getParagraphs();
+            assertEquals("COMENTARIOS", recuadro.get(0).getText());
+            assertEquals("SACAR LOS BOLSOS DEL SOBRE CON CUIDADO", recuadro.get(1).getText());
+        }
+        try (XWPFDocument doc = abrir(con(datosEjemplo(), "PARIS", "", "", "", ""), null)) {
+            assertFalse(texto(doc).contains("COMENTARIOS"), "sin comentarios, tampoco el título");
+        }
+    }
+
+    private static DatosHojaEmbalaje conPiel(DatosHojaEmbalaje d, String piel) {
+        return new DatosHojaEmbalaje(d.cliente(), d.nombreCliente(), d.temporada(), d.taller(), d.numeroEnvio(),
+                d.nota(), d.fecha(), d.referencia(), d.codigoColor(), d.descripcionColor(), d.nombreBolso(),
+                d.codigoModelo(), d.medidaCaja(), d.unidadesPorCaja(), d.bolsaTela(), d.etiquetaInterior(),
+                d.instruccionEspecial(), d.destinaciones(), d.repartoCajas(), d.comentarios(), d.enlaceVideo(), piel);
+    }
+
+    @Test
+    void bajoLaReferenciaVanNombreColorYPielConSuPalabraIntroductoria() throws Exception {
+        try (XWPFDocument doc = abrir(conPiel(datosEjemplo(), "Alpaca Touch"), null)) {
+            List<XWPFParagraph> articulo = cabecera(doc).getCell(1).getParagraphs();
+            assertEquals("PXCBC-F67008", articulo.get(1).getText());
+            assertEquals("NOMBRE\tSAC LE NEIGE ALPACA NOIR", articulo.get(2).getText());
+            assertEquals("COLOR\tLZZ NOIR", articulo.get(3).getText());
+            assertEquals("PIEL\tALPACA TOUCH", articulo.get(4).getText());
+            for (int i = 2; i <= 4; i++) {
+                XWPFRun introduccion = articulo.get(i).getRuns().get(0);
+                XWPFRun valor = articulo.get(i).getRuns().get(1);
+                assertEquals("808080", introduccion.getColor());
+                assertTrue(introduccion.getFontSizeAsDouble() < valor.getFontSizeAsDouble());
+                assertFalse(introduccion.isBold());
+                assertEquals(i == 2, valor.isBold(), "en negrita solo el nombre del bolso");
+            }
+        }
+        try (XWPFDocument doc = abrir(datosEjemplo(), null)) {
+            assertFalse(cabecera(doc).getCell(1).getTextRecursively().contains("PIEL"),
+                    "sin piel no sale ni la palabra");
+        }
+    }
+
+    @Test
+    void laEtiquetaInteriorVaLaPrimeraEnNegritaYSeparada() throws Exception {
+        try (XWPFDocument doc = abrir(datosEjemplo(), null)) {
+            XWPFTable embalaje = doc.getTables().get(1);
+            XWPFParagraph etiqueta = embalaje.getRow(0).getCell(0).getParagraphs().get(0);
+            XWPFParagraph caja = embalaje.getRow(1).getCell(0).getParagraphs().get(0);
+            assertEquals("ETIQUETA DE CARTÓN INTERIOR", etiqueta.getText());
+            assertEquals("CAJA", caja.getText());
+            assertTrue(etiqueta.getSpacingAfter() > caja.getSpacingAfter());
         }
     }
 
@@ -370,7 +414,7 @@ class InfoEmbalajeDocBuilderTest {
             String texto = texto(doc);
             assertEquals(texto.toUpperCase(new Locale("es")), texto, "queda texto en minúsculas");
             for (String esperado : new String[] {"INSTRUCCIÓN ESPECIAL", "Nº ENVÍO", "DESTINACIÓN",
-                    "ETIQUETA CARTÓN INTERIOR", "UNIDADES POR CAJA", "BOLSA DE TELA", "Nº PEDIDO", "CANTIDAD",
+                    "ETIQUETA DE CARTÓN INTERIOR", "UNIDADES POR CAJA", "BOLSA DE TELA", "Nº PEDIDO", "CANTIDAD",
                     "A.P.C. · SPRING 27 · TÁNGER", "SAC LE NEIGE ALPACA NOIR", "GUIDE D'EMBALLAGE DU SAC"}) {
                 assertTrue(texto.contains(esperado), "falta en la hoja: " + esperado);
             }
@@ -485,7 +529,7 @@ class InfoEmbalajeDocBuilderTest {
                 tamanoDeLasCeldas(fila.getTableCells(), 12, "embalaje");
                 XWPFRun rotulo = fila.getCell(0).getParagraphs().get(0).getRuns().get(0);
                 XWPFRun valor = fila.getCell(1).getParagraphs().get(0).getRuns().get(0);
-                assertFalse(rotulo.isBold(), "el rótulo sigue sin negrita");
+                assertEquals(rotulo.text().startsWith("ETIQUETA"), rotulo.isBold(), "solo la etiqueta, en negrita");
                 assertEquals("808080", rotulo.getColor());
                 assertTrue(valor.isBold(), "el valor sigue en negrita, también la instrucción especial");
                 assertEquals("000000", valor.getColor());
@@ -503,7 +547,10 @@ class InfoEmbalajeDocBuilderTest {
             }
 
             XWPFTable comentarios = doc.getTables().get(3);
-            tamanoDeLasCeldas(comentarios.getRow(0).getTableCells(), 14, "comentarios");
+            for (XWPFParagraph linea : comentarios.getRow(0).getCell(0).getParagraphs()) {
+                assertEquals(linea.getText().equals("COMENTARIOS") ? 10 : 14,
+                        linea.getRuns().get(0).getFontSizeAsDouble(), 0.01);
+            }
             for (XWPFParagraph parrafo : comentarios.getRow(0).getCell(0).getParagraphs()) {
                 assertTrue(parrafo.getRuns().get(0).isBold());
             }
@@ -759,9 +806,13 @@ class InfoEmbalajeDocBuilderTest {
 
     @Test
     void laEtiquetaInteriorSeFrasea() throws Exception {
-        try (XWPFDocument sin = abrir(con(datosEjemplo(), "", "", "", "", ""), null);
-             XWPFDocument con = abrir(con(datosEjemplo(), "PARIS", "", "", "", ""), null)) {
-            assertTrue(texto(sin).contains("NO LLEVA ETIQUETA DE CARTÓN INTERIOR"));
+        for (String opcion : new String[] {"SI lleva", "NO lleva", "SI lleva 2 diferentes", ""}) {
+            try (XWPFDocument doc = abrir(con(datosEjemplo(), opcion, "", "", "", ""), null)) {
+                assertEquals(opcion.toUpperCase(), doc.getTables().get(1).getRow(0).getCell(1).getText());
+            }
+        }
+        // Una hoja antigua, con el texto libre de antes.
+        try (XWPFDocument con = abrir(con(datosEjemplo(), "PARIS", "", "", "", ""), null)) {
             assertTrue(texto(con).contains("LLEVA ETIQUETA DE CARTÓN INTERIOR PARIS"));
             assertFalse(texto(con).contains("NO LLEVA"));
         }
@@ -848,7 +899,7 @@ class InfoEmbalajeDocBuilderTest {
                 base.referencia(), base.codigoColor(), base.descripcionColor(), base.nombreBolso(),
                 base.codigoModelo(), base.medidaCaja(), base.unidadesPorCaja(), base.bolsaTela(),
                 base.etiquetaInterior(), base.instruccionEspecial(), seis, base.repartoCajas(),
-                base.comentarios(), base.enlaceVideo());
+                base.comentarios(), base.enlaceVideo(), "ALPACA TOUCH");
     }
 
     /**

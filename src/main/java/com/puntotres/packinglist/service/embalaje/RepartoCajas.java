@@ -186,7 +186,7 @@ public final class RepartoCajas {
     }
 
     /** Recortado, con los espacios de dentro reducidos a uno y en mayúsculas. */
-    private static String normalizar(String destino) {
+    static String normalizar(String destino) {
         return destino == null ? "" : destino.strip().replaceAll("\\s+", " ").toUpperCase(CASTELLANO);
     }
 }

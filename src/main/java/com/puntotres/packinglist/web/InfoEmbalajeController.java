@@ -1,12 +1,17 @@
 package com.puntotres.packinglist.web;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -25,17 +30,22 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.puntotres.packinglist.config.ClienteConfig;
 import com.puntotres.packinglist.config.CatalogoClientes;
+import com.puntotres.packinglist.config.CatalogoTaras;
 import com.puntotres.packinglist.model.DatosHojaEmbalaje;
+import com.puntotres.packinglist.model.EtiquetaInterior;
 import com.puntotres.packinglist.persistence.ArchivoComentariosEmbalaje;
 import com.puntotres.packinglist.persistence.ArchivoHojasEmbalaje;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
 import com.puntotres.packinglist.persistence.FotoCatalogo;
 import com.puntotres.packinglist.persistence.HojaEmbalaje;
 import com.puntotres.packinglist.persistence.ResumenHojaEmbalaje;
+import com.puntotres.packinglist.persistence.Talleres;
 import com.puntotres.packinglist.persistence.TemporadaGuardada;
+import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
 import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
 import com.puntotres.packinglist.service.embalaje.ArticuloEmbalaje;
 import com.puntotres.packinglist.service.embalaje.ArticulosEmbalaje;
+import com.puntotres.packinglist.service.embalaje.HojasPorDestinacion;
 import com.puntotres.packinglist.service.embalaje.InfoEmbalajeDocBuilder;
 import com.puntotres.packinglist.service.embalaje.PedidoEmbalajeService;
 import com.puntotres.packinglist.service.embalaje.RepartoCajas;
@@ -54,6 +64,7 @@ import com.puntotres.packinglist.service.embalaje.RepartoCajas;
 @Controller
 public class InfoEmbalajeController {
 
+    private static final MediaType TIPO_ZIP = MediaType.parseMediaType("application/zip");
     private static final MediaType TIPO_DOCX = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
@@ -69,11 +80,15 @@ public class InfoEmbalajeController {
     private final ArchivoTemporadas temporadas;
     private final CatalogoClientes catalogoClientes;
     private final EmbalajeEnCurso enCurso;
+    private final Talleres talleres;
+    private final CatalogoTaras taras;
+    private final CatalogoModelos catalogo;
 
     public InfoEmbalajeController(PedidoEmbalajeService pedidoEmbalaje, ArchivoHojasEmbalaje archivo,
                                   ArchivoComentariosEmbalaje comentarios, InfoEmbalajeDocBuilder docBuilder,
                                   FotosCatalogo fotos, ArchivoTemporadas temporadas,
-                                  CatalogoClientes catalogoClientes, EmbalajeEnCurso enCurso) {
+                                  CatalogoClientes catalogoClientes, EmbalajeEnCurso enCurso,
+                                  Talleres talleres, CatalogoTaras taras, CatalogoModelos catalogo) {
         this.pedidoEmbalaje = pedidoEmbalaje;
         this.archivo = archivo;
         this.comentarios = comentarios;
@@ -82,6 +97,9 @@ public class InfoEmbalajeController {
         this.temporadas = temporadas;
         this.catalogoClientes = catalogoClientes;
         this.enCurso = enCurso;
+        this.talleres = talleres;
+        this.taras = taras;
+        this.catalogo = catalogo;
     }
 
     // --- Pantalla 1: cliente y pedido ---
@@ -156,11 +174,16 @@ public class InfoEmbalajeController {
         HojaEmbalajeForm formulario;
         if (partida != null) {
             formulario = HojaEmbalajeForm.desde(partida);
-            elegido(partida).ifPresent(a -> formulario.setFotoId(a.fotoId()));
+            elegido(partida).ifPresent(a -> {
+                formulario.setFotoId(a.fotoId());
+                if (partida.nombrePiel().isBlank()) {
+                    // Las hojas de antes no llevaban la piel: la de hoy, si se sabe.
+                    formulario.setNombrePiel(a.nombrePiel());
+                }
+            });
         } else {
             formulario = new HojaEmbalajeForm();
-            // Sin taller no hay contador del que seguir: el número lo propone la
-            // pantalla en cuanto se teclea el taller (siguientesPorTaller).
+            formulario.setNumeroEnvio(archivo.siguienteNumeroEnvio());
         }
         model.addAttribute("enCurso", enCurso);
         model.addAttribute("articulosJs", enCurso.getArticulos());
@@ -169,21 +192,30 @@ public class InfoEmbalajeController {
                 : enCurso.getArticulos().indexOf(elegido(partida).orElse(null)));
         model.addAttribute("partida", partida);
         model.addAttribute("formulario", formulario);
-        model.addAttribute("siguientesPorTaller", archivo.siguientesPorTaller());
-        model.addAttribute("siguienteNumero", partida == null ? null
-                : archivo.siguienteNumeroEnvio(partida.taller()));
-        model.addAttribute("talleres", archivo.talleres());
+        model.addAttribute("siguienteNumero", archivo.siguienteNumeroEnvio());
+        // Lo que traiga una hoja importada y no esté en la lista (un taller que
+        // no se ha dado de alta, un cartón sin tara) se ofrece igual.
+        model.addAttribute("talleres", conElDeLaHoja(talleres.nombresActivos(), formulario.getTaller(),
+                formulario::setTaller));
+        model.addAttribute("cajas", conElDeLaHoja(taras.tamanosDeMayorAMenor(), formulario.getMedidaCaja(),
+                formulario::setMedidaCaja));
+        model.addAttribute("etiquetasInterior", conElDeLaHoja(EtiquetaInterior.OPCIONES,
+                formulario.getEtiquetaInterior(), formulario::setEtiquetaInterior));
+        model.addAttribute("bolsasConocidas", catalogo.textosConocidos(enCurso.getCliente()).bolsas());
         model.addAttribute("comentariosGuardados", comentarios.todos());
         model.addAttribute("hoy", LocalDate.now());
+        model.addAttribute("unaPorDestinacion", HojasPorDestinacion.seSeparan(enCurso.getCliente()));
         return "info-embalaje-formulario";
     }
 
     /**
-     * Guarda la hoja y devuelve el Word. La pantalla lo pide con {@code fetch}
+     * Guarda la hoja y devuelve el Word; en AMI, si hay varias destinaciones,
+     * guarda una por destinación y devuelve un zip con sus Word (cabecera
+     * {@code X-Hojas}, cuántas son). La pantalla lo pide con {@code fetch}
      * y descarga el blob en vez de enviar el formulario: así no se recarga,
      * lo tecleado sigue ahí para la hoja del siguiente artículo, y puede
      * enseñar con qué número se ha guardado (cabecera {@code X-Numero-Envio})
-     * y cuál es el siguiente libre de su taller ({@code X-Siguiente-Numero}). El siguiente
+     * y cuál es el siguiente libre ({@code X-Siguiente-Numero}). El siguiente
      * lo dice el contador y no la pantalla: tras repetir el envío 270 de una
      * hoja importada, el 271 puede estar ya usado.
      * Sin JavaScript, el envío normal del formulario descarga igual el Word.
@@ -215,13 +247,59 @@ public class InfoEmbalajeController {
         byte[] foto = fotos.conBytes(form.getFotoId()).map(FotoCatalogo::getJpeg).orElse(null);
         // Primero el Word y luego guardar: una hoja que no se ha podido
         // escribir no debe gastar un número de envío ni salir en los antiguos.
-        byte[] contenido = docBuilder.generar(datos, foto);
-        HojaEmbalaje guardada = archivo.guardar(datos, enCurso.getTemporadaId());
-        return word(datos, contenido)
+        List<DatosHojaEmbalaje> hojas = HojasPorDestinacion.de(datos);
+        Map<String, byte[]> words = new LinkedHashMap<>();
+        for (DatosHojaEmbalaje hoja : hojas) {
+            words.put(sinRepetir(InfoEmbalajeDocBuilder.nombreFichero(hoja), words), docBuilder.generar(hoja, foto));
+        }
+        byte[] contenido = hojas.size() == 1 ? words.values().iterator().next() : zip(words);
+        HojaEmbalaje guardada = archivo.guardar(hojas, enCurso.getTemporadaId()).get(0);
+        boolean tallerRecordado = recordarTaller(datos);
+        String nombre = hojas.size() == 1 ? words.keySet().iterator().next()
+                : InfoEmbalajeDocBuilder.nombreFichero(datos).replaceAll("\\.docx$", ".zip");
+        return descarga(hojas.size() == 1 ? TIPO_DOCX : TIPO_ZIP, nombre, contenido)
+                .header("X-Hojas", String.valueOf(hojas.size()))
+                .header("X-Taller-Recordado", String.valueOf(tallerRecordado))
                 .header("X-Hoja-Id", String.valueOf(guardada.getId()))
                 .header("X-Numero-Envio", String.valueOf(guardada.getNumeroEnvio()))
-                .header("X-Siguiente-Numero", String.valueOf(archivo.siguienteNumeroEnvio(datos.taller())))
+                .header("X-Siguiente-Numero", String.valueOf(archivo.siguienteNumeroEnvio()))
                 .body(contenido);
+    }
+
+    /**
+     * Apunta en el catálogo dónde se hace el modelo, para la próxima hoja. El
+     * modelo sale del artículo del pedido y no del campo oculto: con la
+     * referencia corregida a mano, ese seguiría siendo el del artículo elegido.
+     */
+    private boolean recordarTaller(DatosHojaEmbalaje datos) {
+        Optional<String> codigoModelo = enCurso.getArticulos().stream()
+                .filter(a -> a.referencia().equals(datos.referencia()))
+                .map(ArticuloEmbalaje::codigoModelo).findFirst();
+        if (codigoModelo.isEmpty() || !talleres.enlazar(datos.cliente(), codigoModelo.get(), datos.taller())) {
+            return false;
+        }
+        enCurso.getArticulos().replaceAll(a -> a.codigoModelo().equals(codigoModelo.get())
+                ? a.conTaller(datos.taller()) : a);
+        return true;
+    }
+
+    /**
+     * Las opciones de un desplegable, con el valor de la hoja añadido si no
+     * está. Si está escrito de otra forma (mayúsculas), la hoja pasa a decirlo
+     * como en la lista, para que el desplegable lo encuentre.
+     */
+    private static List<String> conElDeLaHoja(List<String> opciones, String valor, Consumer<String> poner) {
+        if (valor == null || valor.isBlank()) {
+            return opciones;
+        }
+        Optional<String> igual = opciones.stream().filter(o -> o.equalsIgnoreCase(valor.trim())).findFirst();
+        if (igual.isPresent()) {
+            poner.accept(igual.get());
+            return opciones;
+        }
+        List<String> todas = new ArrayList<>(opciones);
+        todas.add(valor);
+        return todas;
     }
 
     private static ResponseEntity<String> rechazo(HttpStatus estado, String motivo) {
@@ -274,8 +352,12 @@ public class InfoEmbalajeController {
             redirect.addFlashAttribute("error", "La hoja elegida ya no existe");
             return "redirect:/info-embalaje/antiguos";
         }
-        DatosHojaEmbalaje partida = datos.get();
-        Long temporadaId = archivo.hoja(id).map(HojaEmbalaje::getTemporadaId).orElse(null);
+        Optional<HojaEmbalaje> hoja = archivo.hoja(id);
+        // El taller, el de la columna: en las hojas antiguas el snapshot dice la
+        // ciudad que se imprimió (TÁNGER) y la columna, el taller de la lista.
+        DatosHojaEmbalaje partida = datos.get()
+                .conTaller(hoja.map(HojaEmbalaje::getTaller).orElse(datos.get().taller()));
+        Long temporadaId = hoja.map(HojaEmbalaje::getTemporadaId).orElse(null);
         Optional<TemporadaGuardada> guardada = temporadas.conPedidoParaElEnvio(temporadaId, partida.cliente());
 
         empezar(partida.cliente(), partida.temporada(), guardada.map(TemporadaGuardada::getId).orElse(null));
@@ -292,6 +374,11 @@ public class InfoEmbalajeController {
                 enCurso.getAvisos().add("El pedido de la temporada " + guardada.get().getTemporada()
                         + " no se ha podido leer: solo se ofrece el artículo de la hoja importada");
             }
+        }
+        if (!partida.instruccionEspecial().isBlank()) {
+            enCurso.getAvisos().add("La hoja importada llevaba la instrucción especial «"
+                    + partida.instruccionEspecial() + "». Ese campo ya no existe: si hace falta, escríbela en "
+                    + "los comentarios");
         }
         if (elegido(partida).isEmpty()) {
             if (!enCurso.getArticulos().isEmpty()) {
@@ -332,7 +419,8 @@ public class InfoEmbalajeController {
         Long fotoId = fotos.principalDe(datos.cliente(), datos.codigoModelo()).orElse(null);
         return new ArticuloEmbalaje(datos.referencia(), datos.codigoColor(), datos.descripcionColor(),
                 datos.nombreBolso(), datos.codigoModelo(), fotoId, datos.medidaCaja(), datos.unidadesPorCaja(),
-                datos.bolsaTela(), datos.etiquetaInterior(), datos.instruccionEspecial(), datos.destinaciones());
+                datos.bolsaTela(), datos.etiquetaInterior(), datos.nombrePiel(),
+                talleres.nombreDelModelo(datos.cliente(), datos.codigoModelo()), datos.destinaciones());
     }
 
     private byte[] fotoPrincipal(String cliente, String codigoModelo) {
@@ -341,12 +429,37 @@ public class InfoEmbalajeController {
                 .map(FotoCatalogo::getJpeg).orElse(null);
     }
 
+    /** Dos destinos que solo se diferencian en caracteres no válidos darían el mismo fichero en el zip. */
+    private static String sinRepetir(String nombre, Map<String, byte[]> usados) {
+        String libre = nombre;
+        for (int i = 2; usados.containsKey(libre); i++) {
+            libre = nombre.replaceAll("\\.docx$", " (" + i + ").docx");
+        }
+        return libre;
+    }
+
+    private static byte[] zip(Map<String, byte[]> ficheros) throws IOException {
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(salida)) {
+            for (Map.Entry<String, byte[]> fichero : ficheros.entrySet()) {
+                zip.putNextEntry(new ZipEntry(fichero.getKey()));
+                zip.write(fichero.getValue());
+                zip.closeEntry();
+            }
+        }
+        return salida.toByteArray();
+    }
+
     private static ResponseEntity.BodyBuilder word(DatosHojaEmbalaje datos, byte[] contenido) {
+        return descarga(TIPO_DOCX, InfoEmbalajeDocBuilder.nombreFichero(datos), contenido);
+    }
+
+    private static ResponseEntity.BodyBuilder descarga(MediaType tipo, String nombre, byte[] contenido) {
         return ResponseEntity.ok()
-                .contentType(TIPO_DOCX)
+                .contentType(tipo)
                 .contentLength(contenido.length)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(InfoEmbalajeDocBuilder.nombreFichero(datos), StandardCharsets.UTF_8)
+                        .filename(nombre, StandardCharsets.UTF_8)
                         .build().toString());
     }
 

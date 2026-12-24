@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: head('Talleres')}"></head>
+<body>
+<header th:replace="~{fragmentos :: cabecera('Talleres')}"></header>
+<main>
+    <div class="alerta ok" th:if="${mensaje}" th:text="${mensaje}"></div>
+    <div class="alerta error" th:if="${mensajeError}" th:text="${mensajeError}"></div>
+
+    <section class="tarjeta">
+        <h3 class="titulo-seccion">Añadir un taller</h3>
+        <form th:action="@{/talleres}" method="post" class="form-cliente">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" name="nombre" maxlength="60" required th:value="${nombre}">
+            <button type="submit">Añadir</button>
+        </form>
+    </section>
+
+    <section class="tarjeta">
+        <h3 class="titulo-seccion">Talleres</h3>
+        <p class="ayuda">
+            Cada modelo se enlaza con su taller al generar la hoja de info de embalaje. Un taller
+            inactivo no sale en los desplegables, pero conserva sus modelos.
+        </p>
+        <table class="tabla-clientes">
+            <thead>
+            <tr><th>Nombre</th><th>Modelos</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="taller : ${talleres}" th:classappend="${taller.activo} ? '' : 'cliente-inactivo'">
+                <td>
+                    <span th:text="${taller.nombre}">Sweet Bag</span>
+                    <span class="etiqueta-inactivo" th:unless="${taller.activo}">Inactivo</span>
+                </td>
+                <td th:text="${taller.modelos}">12</td>
+                <td class="acciones-cliente">
+                    <form class="form-fila" method="post" th:action="@{/talleres/activo}">
+                        <input type="hidden" name="id" th:value="${taller.id}">
+                        <input type="hidden" name="activo" th:value="${!taller.activo}">
+                        <button type="submit" class="secundario boton-fila"
+                                th:text="${taller.activo} ? 'Hacer inactivo' : 'Reactivar'">Hacer inactivo</button>
+                    </form>
+                    <form class="form-fila" method="post" th:action="@{/talleres/borrar}"
+                          th:if="${taller.modelos == 0}"
+                          onsubmit="return confirm('¿Borrar este taller?')">
+                        <input type="hidden" name="id" th:value="${taller.id}">
+                        <button type="submit" class="secundario boton-fila">Borrar</button>
+                    </form>
+                    <span class="ayuda bloqueo-cliente" th:if="${taller.modelos > 0}">No se puede borrar: tiene modelos.</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <p class="menu-ajustes">
+        <a class="boton neutro" th:href="@{/menu}">← Volver al menú</a>
+    </p>
+</main>
+</body>
+</html>

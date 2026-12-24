@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,34 +29,25 @@ class ArchivoHojasEmbalajeTest {
     private ArchivoHojasEmbalaje archivo;
 
     @Test
-    void unTallerSinHojasEmpiezaEnUnoYUnTallerVacioTambien() {
-        assertEquals(1, archivo.siguienteNumeroEnvio("EMBT Taller sin hojas"));
-        assertEquals(1, archivo.siguienteNumeroEnvio("  "));
-        assertEquals(1, archivo.siguienteNumeroEnvio(null));
+    void laNumeracionEsUnaSolaParaTodosLosTalleres() {
+        int siguiente = archivo.siguienteNumeroEnvio();
+        archivo.guardar(conTaller(datos(siguiente, "ULL027"), "EMBT Tánger"), null);
+        assertEquals(siguiente + 1, archivo.siguienteNumeroEnvio());
+
+        archivo.guardar(conTaller(datos(siguiente + 1, "ULL027"), "EMBT Fez"), null);
+        assertEquals(siguiente + 2, archivo.siguienteNumeroEnvio());
+
+        archivo.guardar(conTaller(datos(siguiente + 2, "ULL027"), ""), null);
+        assertEquals(siguiente + 3, archivo.siguienteNumeroEnvio(), "una hoja sin taller también cuenta");
     }
 
     @Test
     void elSiguienteNumeroEsElMaximoMasUnoAunqueSeGuardeUnoMenor() {
-        archivo.guardar(conTaller(datos(500, "ULL027"), "EMBT Máximo"), null);
-        archivo.guardar(conTaller(datos(7, "ULL027"), "EMBT Máximo"), null);
+        int alto = archivo.siguienteNumeroEnvio() + 100;
+        archivo.guardar(datos(alto, "ULL027"), null);
+        archivo.guardar(datos(7, "ULL027"), null);
 
-        assertEquals(501, archivo.siguienteNumeroEnvio("EMBT Máximo"));
-    }
-
-    @Test
-    void cadaTallerLlevaSuPropioContador() {
-        archivo.guardar(conTaller(datos(270, "ULL027"), "EMBT Tánger"), null);
-        archivo.guardar(conTaller(datos(145, "ULL027"), "EMBT Fez"), null);
-
-        assertEquals(271, archivo.siguienteNumeroEnvio("EMBT Tánger"));
-        assertEquals(146, archivo.siguienteNumeroEnvio("EMBT Fez"));
-        assertEquals(271, archivo.siguienteNumeroEnvio("embt tánger "), "sin mayúsculas ni espacios de más");
-        assertEquals(1, archivo.siguienteNumeroEnvio("EMBT Ubrique"));
-
-        Map<String, Integer> siguientes = archivo.siguientesPorTaller();
-        assertEquals(271, siguientes.get("EMBT TÁNGER"));
-        assertEquals(146, siguientes.get("EMBT FEZ"));
-        assertFalse(siguientes.containsKey("EMBT UBRIQUE"));
+        assertEquals(alto + 1, archivo.siguienteNumeroEnvio());
     }
 
     @Test

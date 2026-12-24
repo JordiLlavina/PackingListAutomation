@@ -63,28 +63,32 @@
                     </div>
                     <label for="nombreBolso">Nombre del bolso</label>
                     <input type="text" th:field="*{nombreBolso}" maxlength="200">
+                    <label for="nombrePiel">Piel</label>
+                    <input type="text" th:field="*{nombrePiel}" maxlength="200">
                     <input type="hidden" th:field="*{codigoModelo}">
                     <input type="hidden" th:field="*{fotoId}">
                 </div>
 
                 <div class="tarjeta">
                     <h3 class="titulo-seccion">Envío</h3>
-                    <label for="taller">Taller</label>
-                    <input type="text" th:field="*{taller}" list="talleres" maxlength="60"
-                           placeholder="TÁNGER, FEZ…">
-                    <datalist id="talleres">
-                        <option th:each="taller : ${talleres}" th:value="${taller}"></option>
-                    </datalist>
+                    <label for="taller" class="etiqueta-con-accion">
+                        <span>Taller</span>
+                        <a class="lapiz" th:href="@{/talleres}" target="_blank" rel="noopener"
+                           title="Añadir, inactivar o borrar talleres (se abre en otra pestaña)"
+                           aria-label="Editar los talleres">&#9998;</a>
+                    </label>
+                    <select th:field="*{taller}">
+                        <option value="">-- elige un taller --</option>
+                        <option th:each="nombre : ${talleres}" th:value="${nombre}" th:text="${nombre}"></option>
+                    </select>
+                    <div class="alerta" id="avisoTaller" role="status" hidden></div>
                     <div class="embalaje-pareja">
                         <div>
                             <label for="numeroEnvio">Nº de envío</label>
                             <input type="number" th:field="*{numeroEnvio}" min="1" step="1">
-                            <p class="ayuda" id="ayudaNumeroEnvio" th:if="${partida == null}">Escribe el taller para proponer el número.</p>
-                            <p class="ayuda" id="ayudaNumeroEnvio"
-                               th:if="${partida != null and #strings.isEmpty(#strings.trim(partida.taller))}">El de la hoja importada.</p>
-                            <p class="ayuda" id="ayudaNumeroEnvio"
-                               th:if="${partida != null and !#strings.isEmpty(#strings.trim(partida.taller))}"
-                               th:text="|El de la hoja importada. El siguiente libre del taller ${#strings.trim(partida.taller)} es el ${siguienteNumero}.|"></p>
+                            <p class="ayuda" id="ayudaNumeroEnvio" th:if="${partida == null}">El siguiente libre: la numeración es la misma para todos los talleres.</p>
+                            <p class="ayuda" id="ayudaNumeroEnvio" th:if="${partida != null}"
+                               th:text="|El de la hoja importada. El siguiente libre es el ${siguienteNumero}.|"></p>
                         </div>
                         <div>
                             <label for="nota">Nota ICSUITE</label>
@@ -102,7 +106,10 @@
                     <div class="embalaje-pareja">
                         <div>
                             <label for="medidaCaja">Caja</label>
-                            <input type="text" th:field="*{medidaCaja}" maxlength="40" placeholder="60x40x40">
+                            <select th:field="*{medidaCaja}">
+                                <option value="">--</option>
+                                <option th:each="caja : ${cajas}" th:value="${caja}" th:text="${caja}"></option>
+                            </select>
                         </div>
                         <div>
                             <label for="unidadesPorCaja">Unidades por caja</label>
@@ -110,17 +117,19 @@
                         </div>
                     </div>
                     <label for="bolsaTela">Bolsa de tela</label>
-                    <input type="text" th:field="*{bolsaTela}" maxlength="200">
+                    <input type="text" th:field="*{bolsaTela}" maxlength="12" list="bolsas">
+                    <datalist id="bolsas">
+                        <option th:each="bolsa : ${bolsasConocidas}" th:value="${bolsa}"></option>
+                    </datalist>
                     <label for="etiquetaInterior">Etiqueta de cartón interior</label>
-                    <input type="text" th:field="*{etiquetaInterior}" maxlength="200" placeholder="PARIS">
+                    <select th:field="*{etiquetaInterior}">
+                        <option value="">--</option>
+                        <option th:each="etiqueta : ${etiquetasInterior}" th:value="${etiqueta}"
+                                th:text="${etiqueta}"></option>
+                    </select>
                     <p class="ayuda">
-                        Vacío: «NO LLEVA ETIQUETA DE CARTÓN INTERIOR». Con texto: «LLEVA ETIQUETA DE
-                        CARTÓN INTERIOR» seguido de lo escrito.
+                        Salen del catálogo de modelos. Lo que cambies aquí vale solo para esta hoja.
                     </p>
-                    <label for="instruccionEspecial">Instrucción especial</label>
-                    <input type="text" th:field="*{instruccionEspecial}" maxlength="200"
-                           placeholder="GRABADO LOGO NIKEL">
-                    <p class="ayuda">Sale destacada en la hoja.</p>
                 </div>
 
                 <div class="tarjeta">
@@ -212,6 +221,7 @@
             </p>
         </div>
 
+        <p class="ayuda" th:if="${unaPorDestinacion}">Sale un Word por cada destinación, todos con el mismo nº de envío. Si hay más de uno, se descargan juntos en un .zip.</p>
         <button type="submit" id="botonGenerar">Generar hoja</button>
         <div id="resultadoGenerar" role="status"></div>
     </form>
@@ -221,8 +231,8 @@
     /*<![CDATA[*/
     const ARTICULOS = /*[[${articulosJs}]]*/ [];
     const URL_FOTO = /*[[@{/catalogo/foto/}]]*/ '/catalogo/foto/';
-    // El siguiente nº de envío de cada taller, por taller recortado y en mayúsculas.
-    const SIGUIENTES_POR_TALLER = /*[[${siguientesPorTaller}]]*/ {};
+    // El siguiente nº de envío, el mismo para todos los talleres.
+    let SIGUIENTE_NUMERO = /*[[${siguienteNumero}]]*/ 1;
     const CON_PARTIDA = /*[[${partida != null}]]*/ false;
     /*]]>*/
     (function () {
@@ -235,7 +245,7 @@
         const sinFoto = document.getElementById('sinFoto');
         const fotoId = document.getElementById('fotoId');
         const CAMPOS = ['referencia', 'codigoColor', 'descripcionColor', 'nombreBolso', 'codigoModelo',
-            'medidaCaja', 'unidadesPorCaja', 'bolsaTela', 'etiquetaInterior', 'instruccionEspecial'];
+            'medidaCaja', 'unidadesPorCaja', 'bolsaTela', 'etiquetaInterior', 'nombrePiel'];
         // Campos que son de CADA artículo y no del sobre: el reparto en cajas es
         // el de ese bolso y el enlace es la guía de ese bolso. Se vacían al
         // cambiar (y el reparto se vuelve a calcular con el artículo nuevo).
@@ -283,6 +293,19 @@
             }
         }
 
+        // En un desplegable, un valor que no está en la lista (un cartón sin
+        // tara, la etiqueta de una hoja antigua) se añade: si no, se perdería.
+        function poner(campo, valor) {
+            if (campo.tagName === 'SELECT' && valor && !tieneOpcion(campo, valor)) {
+                campo.add(new Option(valor, valor));
+            }
+            campo.value = valor;
+        }
+
+        function tieneOpcion(desplegable, valor) {
+            return Array.prototype.some.call(desplegable.options, function (o) { return o.value === valor; });
+        }
+
         // Elegir un artículo pisa los campos de CAMPOS, la foto y las destinaciones
         // (también lo ya tecleado) y VACÍA repartoCajas y enlaceVideo: es otro
         // bolso, y mezclar datos de dos artículos daría una hoja falsa. Los
@@ -292,7 +315,7 @@
             if (!elegido) return;
             CAMPOS.forEach(function (campo) {
                 const valor = elegido[campo];
-                document.getElementById(campo).value = valor === null || valor === undefined ? '' : valor;
+                poner(document.getElementById(campo), valor === null || valor === undefined ? '' : String(valor));
             });
             POR_ARTICULO.forEach(function (campo) {
                 document.getElementById(campo).value = '';
@@ -305,6 +328,11 @@
             sumar();
             // Otro bolso: lo escrito a mano era del anterior, se vuelve al cálculo.
             volverAlCalculo();
+            // El taller es el del modelo. Sin uno guardado se queda por elegir: al
+            // generar se guarda con el modelo, y no debe ser el del bolso anterior.
+            taller.value = tieneOpcion(taller, elegido.taller) ? elegido.taller : '';
+            proponerNumero();
+            avisarDelTaller();
         });
 
         document.getElementById('anadirDestino').addEventListener('click', function () {
@@ -443,28 +471,33 @@
         const taller = document.getElementById('taller');
         const ayudaNumero = document.getElementById('ayudaNumeroEnvio');
 
-        // --- Nº de envío: cada taller lleva su propia numeración ---
-        // Se compara como en el servidor: recortado y en mayúsculas, sin quitar acentos.
+        // Los talleres se comparan como en el servidor: recortado y en mayúsculas, sin quitar acentos.
         function claveTaller(texto) {
             return (texto || '').trim().toUpperCase();
         }
 
+        // --- Nº de envío: una sola numeración para todos los talleres ---
         function proponerNumero() {
-            const clave = claveTaller(taller.value);
-            if (!clave) {
-                numeroEnvio.value = '';
-                ayudaNumero.textContent = 'Escribe el taller para proponer el número.';
-                return;
-            }
-            numeroEnvio.value = SIGUIENTES_POR_TALLER[clave] || 1;
-            ayudaNumero.textContent = 'El siguiente del taller ' + taller.value.trim() + '.';
+            numeroEnvio.value = SIGUIENTE_NUMERO;
+            ayudaNumero.textContent = 'El siguiente libre: la numeración es la misma para todos los talleres.';
         }
 
-        taller.addEventListener('input', proponerNumero);
-        taller.addEventListener('change', proponerNumero);
-        // Una hoja importada conserva su número al abrirse; sin ella, el taller
-        // que ya traiga el campo (el navegador lo puede recordar) propone el suyo.
-        if (!CON_PARTIDA && taller.value.trim()) {
+        // Aviso si el taller elegido no es donde se hizo el modelo la última vez.
+        const avisoTaller = document.getElementById('avisoTaller');
+        function avisarDelTaller() {
+            const elegido = ARTICULOS[articulo.value];
+            const anterior = elegido ? elegido.taller : '';
+            const cambia = !!anterior && claveTaller(anterior) !== claveTaller(taller.value);
+            avisoTaller.hidden = !cambia;
+            avisoTaller.textContent = cambia
+                    ? 'Anteriormente, este modelo se estaba haciendo en el taller ' + anterior + '.' : '';
+        }
+
+        taller.addEventListener('change', avisarDelTaller);
+        avisarDelTaller();
+        // Una hoja importada conserva su número al abrirse; sin ella, el siguiente
+        // (al recargar, el navegador puede haber recordado uno ya usado).
+        if (!CON_PARTIDA) {
             proponerNumero();
         }
 
@@ -510,6 +543,7 @@
             boton.textContent = 'Generando…';
             // El taller con el que se genera: el que se teclee mientras tanto es otro.
             const tallerEnviado = taller.value.trim();
+            const articuloEnviado = ARTICULOS[articulo.value];
             fetch(form.action, {method: 'POST', body: new FormData(form)})
                 .then(function (respuesta) {
                     if (!respuesta.ok) {
@@ -524,7 +558,9 @@
                         return {
                             blob: blob,
                             nombre: nombreDeFichero(respuesta.headers.get('Content-Disposition')),
+                            tallerRecordado: respuesta.headers.get('X-Taller-Recordado') === 'true',
                             numero: respuesta.headers.get('X-Numero-Envio'),
+                            hojas: parseInt(respuesta.headers.get('X-Hojas'), 10) || 1,
                             siguiente: respuesta.headers.get('X-Siguiente-Numero')
                         };
                     });
@@ -537,17 +573,24 @@
                     enlace.click();
                     enlace.remove();
                     setTimeout(function () { URL.revokeObjectURL(enlace.href); }, 10000);
-                    avisar('ok', 'Guardada como envío ' + hoja.numero + '. Se ha descargado «'
-                            + hoja.nombre + '».');
-                    // El siguiente lo dice el contador del servidor para ese taller,
-                    // no «este + 1»: tras repetir un envío importado, ese número
+                    avisar('ok', (hoja.hojas > 1 ? hoja.hojas + ' hojas guardadas' : 'Guardada')
+                            + ' como envío ' + hoja.numero + '. Se ha descargado «'
+                            + hoja.nombre + '».'
+                            + (tallerEnviado && !hoja.tallerRecordado ? ' El taller no se ha guardado con el modelo: '
+                                + 'el modelo no está en el catálogo o el taller no está en la lista de talleres.' : ''));
+                    if (hoja.tallerRecordado && articuloEnviado) {
+                        ARTICULOS.forEach(function (a) {
+                            if (a.codigoModelo === articuloEnviado.codigoModelo) { a.taller = tallerEnviado; }
+                        });
+                        avisarDelTaller();
+                    }
+                    // El siguiente lo dice el contador del servidor, no «este + 1»: tras repetir un envío importado, ese número
                     // puede estar usado.
                     const siguiente = parseInt(hoja.siguiente, 10);
-                    if (!isNaN(siguiente) && tallerEnviado) {
-                        SIGUIENTES_POR_TALLER[claveTaller(tallerEnviado)] = siguiente;
+                    if (!isNaN(siguiente)) {
+                        SIGUIENTE_NUMERO = siguiente;
+                        proponerNumero();
                     }
-                    // Lo propone para el taller que haya ahora en el campo.
-                    proponerNumero();
                 })
                 .catch(function (error) {
                     avisar('error', error.message || 'No se ha podido hablar con el servidor');

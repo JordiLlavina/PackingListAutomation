@@ -15,6 +15,9 @@ import java.util.List;
  * persistencia no dependa de los servicios. Los textos nulos se normalizan a
  * vacío para que ni el documento ni el JSON guardado tengan que distinguir
  * «no hay» de «está en blanco».
+ *
+ * {@code instruccionEspecial} solo la traen hojas antiguas: el campo se quitó
+ * del formulario, pero regenerarlas tiene que seguir imprimiéndola.
  */
 public record DatosHojaEmbalaje(
         String cliente,
@@ -37,7 +40,20 @@ public record DatosHojaEmbalaje(
         List<DestinacionHoja> destinaciones,
         String repartoCajas,
         String comentarios,
-        String enlaceVideo) {
+        String enlaceVideo,
+        String nombrePiel) {
+
+    /** Una hoja sin nombre de piel, como las guardadas antes de que se imprimiera. */
+    public DatosHojaEmbalaje(String cliente, String nombreCliente, String temporada, String taller, int numeroEnvio,
+                             String nota, LocalDate fecha, String referencia, String codigoColor,
+                             String descripcionColor, String nombreBolso, String codigoModelo, String medidaCaja,
+                             Integer unidadesPorCaja, String bolsaTela, String etiquetaInterior,
+                             String instruccionEspecial, List<DestinacionHoja> destinaciones, String repartoCajas,
+                             String comentarios, String enlaceVideo) {
+        this(cliente, nombreCliente, temporada, taller, numeroEnvio, nota, fecha, referencia, codigoColor,
+                descripcionColor, nombreBolso, codigoModelo, medidaCaja, unidadesPorCaja, bolsaTela, etiquetaInterior,
+                instruccionEspecial, destinaciones, repartoCajas, comentarios, enlaceVideo, "");
+    }
 
     /** Una fila de la tabla de destinaciones: a dónde va, con qué pedido y cuántas unidades. */
     public record DestinacionHoja(String destino, String pedido, int cantidad) {
@@ -65,11 +81,34 @@ public record DatosHojaEmbalaje(
         repartoCajas = vacioSiNulo(repartoCajas);
         comentarios = vacioSiNulo(comentarios);
         enlaceVideo = vacioSiNulo(enlaceVideo);
+        nombrePiel = vacioSiNulo(nombrePiel);
         destinaciones = destinaciones == null ? List.of() : List.copyOf(destinaciones);
     }
 
     private static String vacioSiNulo(String texto) {
         return texto == null ? "" : texto;
+    }
+
+    /** La misma hoja con otro taller. */
+    public DatosHojaEmbalaje conTaller(String otro) {
+        return new DatosHojaEmbalaje(cliente, nombreCliente, temporada, otro, numeroEnvio, nota, fecha, referencia,
+                codigoColor, descripcionColor, nombreBolso, codigoModelo, medidaCaja, unidadesPorCaja, bolsaTela,
+                etiquetaInterior, instruccionEspecial, destinaciones, repartoCajas, comentarios, enlaceVideo,
+                nombrePiel);
+    }
+
+    /** La misma hoja con otras destinaciones y su reparto. */
+    public DatosHojaEmbalaje conDestinaciones(List<DestinacionHoja> otras, String reparto) {
+        return new DatosHojaEmbalaje(cliente, nombreCliente, temporada, taller, numeroEnvio, nota, fecha, referencia,
+                codigoColor, descripcionColor, nombreBolso, codigoModelo, medidaCaja, unidadesPorCaja, bolsaTela,
+                etiquetaInterior, instruccionEspecial, otras, reparto, comentarios, enlaceVideo, nombrePiel);
+    }
+
+    /** El destino de la hoja si es el mismo en todas sus filas; vacío si hay varios o ninguno. */
+    public String destinoUnico() {
+        List<String> destinos = destinaciones.stream().map(d -> d.destino().strip()).toList();
+        return !destinos.isEmpty() && destinos.stream().allMatch(destinos.get(0)::equalsIgnoreCase)
+                ? destinos.get(0) : "";
     }
 
     /** Total de unidades del artículo: la suma de sus destinaciones. */

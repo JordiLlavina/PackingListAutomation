@@ -66,6 +66,14 @@ public class Articulo {
     @Column(name = "unidades_por_caja")
     private Integer unidadesPorCaja;
 
+    /** La bolsa de tela en la que va el bolso, en corto ("40X50"). */
+    @Column(name = "bolsa_tela", length = 12)
+    private String bolsaTela;
+
+    /** Si lleva etiqueta de cartón interior: una de {@link com.puntotres.packinglist.model.EtiquetaInterior#OPCIONES}. */
+    @Column(name = "etiqueta_interior", length = 60)
+    private String etiquetaInterior;
+
     /**
      * Lo que pesa UNA UNIDAD de la mercancía, sin embalaje. Se guarda el neto
      * y no el bruto: el neto es del artículo y no cambia, el bruto lleva la
@@ -145,6 +153,14 @@ public class Articulo {
         return unidadesPorCaja;
     }
 
+    public String getBolsaTela() {
+        return bolsaTela == null ? "" : bolsaTela;
+    }
+
+    public String getEtiquetaInterior() {
+        return etiquetaInterior == null ? "" : etiquetaInterior;
+    }
+
     public Double getPesoNetoUnidadKg() {
         return pesoNetoUnidadKg;
     }
@@ -197,6 +213,16 @@ public class Articulo {
 
     public void setUnidadesPorCaja(Integer unidadesPorCaja) {
         this.unidadesPorCaja = unidadesPorCaja;
+        tocar();
+    }
+
+    public void setBolsaTela(String bolsaTela) {
+        this.bolsaTela = vacioANulo(bolsaTela);
+        tocar();
+    }
+
+    public void setEtiquetaInterior(String etiquetaInterior) {
+        this.etiquetaInterior = vacioANulo(etiquetaInterior);
         tocar();
     }
 

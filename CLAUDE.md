@@ -149,6 +149,7 @@ El detalle de cada función vive en un fichero de `.claude/rules/` que **se carg
 | [carga-modelos.md](.claude/rules/carga-modelos.md) | Carga de modelos en batería |
 | [biblioteca-pieles.md](.claude/rules/biblioteca-pieles.md) | Biblioteca de pieles |
 | [clientes.md](.claude/rules/clientes.md) | Pantalla de clientes: alta, edición, inactivación y eliminación |
+| [talleres.md](.claude/rules/talleres.md) | Talleres: alta, inactivación y borrado, y el taller de cada modelo |
 | [hojas-produccion.md](.claude/rules/hojas-produccion.md) | Hojas de Producción para talleres externos: formulario, excel e histórico |
 | [expediciones.md](.claude/rules/expediciones.md) | Expediciones al taller: pantalla móvil sobre el programa web de expediciones del ERP (wicketmagaprod, sin API) y catálogo de artículos de ICSUITE para autocompletar |
 | [propuestas.md](.claude/rules/propuestas.md) | Centro de propuestas de la IA: bandeja, ficha de piel, prototipo, modelo nuevo y orden a Bachir (propuesta y directa), canal de correo, MCP para sesiones de Claude y ajustes de la IA (modelo por lectura, coste, prueba de modelos) |

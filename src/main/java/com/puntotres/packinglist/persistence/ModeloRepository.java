@@ -26,4 +26,7 @@ public interface ModeloRepository extends JpaRepository<Modelo, Long> {
 
     /** Los modelos con ese nombre de prototipo: se repite entre clientes y entre temporadas. */
     List<Modelo> findByNombrePrototipo(String nombrePrototipo);
+
+    /** Cuántos modelos se hacen en un taller. */
+    long countByTallerId(Long tallerId);
 }

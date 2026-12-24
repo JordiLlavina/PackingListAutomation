@@ -2,9 +2,7 @@ package com.puntotres.packinglist.persistence;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +14,7 @@ import com.puntotres.packinglist.model.DatosHojaEmbalaje;
 /**
  * El archivo de hojas de «Info de embalaje»: guarda cada hoja generada y
  * responde a lo que la pantalla necesita saber de las anteriores (siguiente
- * número de envío de cada taller, talleres usados, última hoja de un modelo).
+ * número de envío, talleres usados, última hoja de un modelo).
  *
  * Se guarda el snapshot entero en JSON y no solo las columnas sueltas porque
  * una hoja antigua tiene que enseñar lo que de verdad se imprimió, aunque el
@@ -44,12 +42,18 @@ public class ArchivoHojasEmbalaje {
                 datos.referencia(), datos.codigoColor(), nuloSiVacio(datos.codigoModelo()), serializar(datos)));
     }
 
+    /** Guarda todas las hojas de una generación, o ninguna. */
+    public List<HojaEmbalaje> guardar(List<DatosHojaEmbalaje> hojas, Long temporadaId) {
+        return hojas.stream().map(datos -> guardar(datos, temporadaId)).toList();
+    }
+
     /** Todas las hojas, la más reciente primero, sin el snapshot. */
     @Transactional(readOnly = true)
     public List<ResumenHojaEmbalaje> todas() {
         return repositorio.findAllByOrderByFechaDescIdDesc().stream()
                 .map(h -> new ResumenHojaEmbalaje(h.getId(), h.getFecha(), h.getCliente(), h.getTemporada(),
-                        h.getNumeroEnvio(), h.getReferencia(), h.getCodigoColor(), h.getTaller()))
+                        h.getNumeroEnvio(), h.getReferencia(), h.getCodigoColor(), h.getTaller(),
+                        deserializar(h.getDatos()).destinoUnico()))
                 .toList();
     }
 
@@ -65,38 +69,14 @@ public class ArchivoHojasEmbalaje {
     }
 
     /**
-     * El siguiente número de envío de un taller: su mayor número guardado más
-     * uno, o 1 si no tiene ninguno. Cada taller (Tánger, Fez, Ubrique…) lleva
-     * su propia numeración, por decisión del usuario. El taller se compara
-     * recortado y sin mayúsculas ({@link #claveTaller}); un taller vacío
-     * empieza en 1, porque no hay numeración de la que seguir.
+     * El siguiente número de envío: el mayor guardado más uno, o 1 si no hay
+     * ninguna hoja. La numeración es una sola para todos los talleres, por
+     * decisión del usuario (diciembre de 2026; antes cada taller llevaba la suya).
      */
     @Transactional(readOnly = true)
-    public int siguienteNumeroEnvio(String taller) {
-        String clave = claveTaller(taller);
-        if (clave.isEmpty()) {
-            return 1;
-        }
-        Integer maximo = repositorio.maximoNumeroEnvioDe(clave);
+    public int siguienteNumeroEnvio() {
+        Integer maximo = repositorio.maximoNumeroEnvio();
         return maximo == null ? 1 : maximo + 1;
-    }
-
-    /**
-     * El siguiente número de cada taller con hojas, por su {@link #claveTaller}.
-     * Va entero a la pantalla porque el número propuesto depende de lo que se
-     * teclee en el campo del taller, y así se cambia sin volver al servidor.
-     */
-    @Transactional(readOnly = true)
-    public Map<String, Integer> siguientesPorTaller() {
-        Map<String, Integer> siguientes = new TreeMap<>();
-        for (Object[] fila : repositorio.maximosPorTaller()) {
-            if (fila[1] != null) {
-                // Se vuelve a normalizar en Java para que la clave sea la misma
-                // que la del navegador aunque la base pase a mayúsculas distinto.
-                siguientes.merge(claveTaller((String) fila[0]), ((Number) fila[1]).intValue() + 1, Math::max);
-            }
-        }
-        return siguientes;
     }
 
     /** El taller tal como se compara: recortado y en mayúsculas, sin quitar acentos. */

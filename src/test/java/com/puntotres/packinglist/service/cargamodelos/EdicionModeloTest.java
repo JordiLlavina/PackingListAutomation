@@ -100,7 +100,7 @@ class EdicionModeloTest {
 
     private static EdicionPiel tal(PielEnCarga piel) {
         return new EdicionPiel(piel.referencia, piel.nombrePiel, piel.forro, piel.combinaciones, piel.medidaCaja,
-                piel.unidadesPorCaja, piel.pesoNetoUnidadKg, piel.colores.stream()
+                piel.unidadesPorCaja, piel.pesoNetoUnidadKg, piel.bolsaTela, piel.etiquetaInterior, piel.colores.stream()
                 .map(color -> new EdicionColor(color.codigo, color.descripcion, color.colorPiel, color.colorForro,
                         color.coloresCombinacion)).toList());
     }
@@ -170,7 +170,7 @@ class EdicionModeloTest {
 
         // Se quita la segunda piel, el color 8002 de la primera, la primera foto y el documento, y el
         // modelo pasa de una temporada a otra.
-        EdicionPiel sinUnColor = new EdicionPiel(primera.referencia, null, null, null, null, null, null,
+        EdicionPiel sinUnColor = new EdicionPiel(primera.referencia, null, null, null, null, null, null, null, null,
                 List.of(new EdicionColor("8001", null, null, null, null)));
         FotoEnCarga primeraFoto = modelo.fotos.get(0);
         FotoEnCarga segundaFoto = modelo.fotos.get(1);
@@ -205,7 +205,7 @@ class EdicionModeloTest {
 
         // La pantalla la vuelve a añadir escribiendo su referencia: llega sin datos.
         constructor.aplicar(lote, modelo, panel(modelo, List.of(tal(segunda),
-                new EdicionPiel("ED130.AL8001", null, null, null, null, null, null, null)), null, null, null));
+                new EdicionPiel("ED130.AL8001", null, null, null, null, null, null, null, null, null)), null, null, null));
 
         assertTrue(modelo.pielesQuitadas.isEmpty());
         PielEnCarga recuperada = modelo.piel("ED130.AL8001").orElseThrow();

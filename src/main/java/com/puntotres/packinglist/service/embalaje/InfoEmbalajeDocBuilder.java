@@ -41,6 +41,7 @@ import org.springframework.stereotype.Service;
 
 import com.puntotres.packinglist.model.DatosHojaEmbalaje;
 import com.puntotres.packinglist.model.DatosHojaEmbalaje.DestinacionHoja;
+import com.puntotres.packinglist.model.EtiquetaInterior;
 import com.puntotres.packinglist.service.embalaje.RepartoCajas.LineaReparto;
 
 /**
@@ -59,9 +60,9 @@ import com.puntotres.packinglist.service.embalaje.RepartoCajas.LineaReparto;
  * (cliente · temporada · taller, referencia, color, nombre del bolso y las
  * fichas del envío) y el QR, sin marco. Debajo, a todo el ancho, el
  * embalaje; luego las destinaciones, con el reparto en cajas como su cuarta
- * columna (ver {@link RepartoCajas}), y los comentarios. Ningún
- * bloque lleva título de sección: se separan con aire, sin filetes
- * (decisión del usuario sobre la hoja impresa).
+ * columna (ver {@link RepartoCajas}), y los comentarios, el único bloque con
+ * título. Se separan con aire, sin filetes (decisión del usuario sobre la
+ * hoja impresa).
  *
  * Lo que no tiene nada que decir ni se pinta: ni el QR sin enlace, ni el
  * reparto o los comentarios sin texto, ni la fila de la instrucción especial.
@@ -110,8 +111,10 @@ public class InfoEmbalajeDocBuilder {
     private static final int TAMANO_ROTULO_FICHA = 8;
     private static final int TAMANO_VALOR_FICHA = 20;
     private static final int TAMANO_REFERENCIA = 26;
-    private static final int TAMANO_COLOR = 14;
-    private static final int TAMANO_NOMBRE = 12;
+    /** El nombre del bolso, el color y la piel, los tres iguales. */
+    private static final int TAMANO_NOMBRE = 14;
+    /** La palabra que introduce cada una de esas tres líneas. */
+    private static final int TAMANO_INTRODUCCION = 8;
     /** La lista del embalaje, rótulos y valores (también la instrucción especial). */
     private static final int TAMANO_EMBALAJE = 12;
     /** La tabla de destinaciones, cabecera y filas; solo la fila Total es mayor. */
@@ -124,6 +127,7 @@ public class InfoEmbalajeDocBuilder {
      */
     private static final int TAMANO_REPARTO = 14;
     private static final int TAMANO_COMENTARIOS = 14;
+    private static final int TAMANO_TITULO_COMENTARIOS = 10;
 
     // Filetes en octavos de punto.
     private static final int FILETE_FINO = 4;
@@ -150,7 +154,10 @@ public class InfoEmbalajeDocBuilder {
     private static final int ESPACIO_BLOQUES_PT = 24;
     /** Aire de la cabecera, en veinteavos: entre la línea del cliente y la referencia, y entre el artículo y las fichas. */
     private static final int ESPACIO_TRAS_TITULO = 80;
-    private static final int ESPACIO_ANTES_NOMBRE = 40;
+    /** Sangría del nombre, el color y la piel: sus valores empiezan alineados tras la palabra que los introduce. */
+    private static final int SANGRIA_DATOS_ARTICULO = 800;
+    /** Aire de más bajo la etiqueta de cartón interior, que la separa de las demás filas del embalaje. */
+    private static final int ESPACIO_TRAS_ETIQUETA = 160;
     private static final int ESPACIO_ANTES_FICHAS = 200;
     /** Alto de línea del reparto antiguo: la letra de 14 pt con dos puntos de aire, menos que el automático. */
     private static final double ALTO_LINEA_REPARTO_PT = 16;
@@ -187,8 +194,8 @@ public class InfoEmbalajeDocBuilder {
     private static final int ANCHO_COLUMNA_QR = (int) Math.round(4.5 * TWIPS_POR_CM);
     /** Separación entre la foto y el artículo: la foto nunca llega al borde derecho de su columna. */
     private static final int HUECO_FOTO = 340;
-    /** Ancho de los rótulos del embalaje: el mayor, «ETIQUETA CARTÓN INTERIOR», cabe en una línea a 12 pt. */
-    private static final int ANCHO_ROTULO_FILA = 3500;
+    /** Ancho de los rótulos del embalaje: el mayor, «ETIQUETA DE CARTÓN INTERIOR» en negrita, cabe en una línea a 12 pt. */
+    private static final int ANCHO_ROTULO_FILA = 3700;
     /**
      * Parte del ancho útil que ocupa la tabla de destinaciones, pegada a la
      * izquierda (decisión del usuario): a todo el ancho, entre el destino y su
@@ -242,7 +249,9 @@ public class InfoEmbalajeDocBuilder {
         List<String> partes = new ArrayList<>();
         partes.add("Info embalaje");
         for (String parte : new String[] {datos.nombreCliente(), String.valueOf(datos.numeroEnvio()),
-                datos.referencia(), datos.codigoColor()}) {
+                datos.referencia(), datos.codigoColor(),
+                // Una hoja por destinación: sin ella los ficheros se llamarían igual.
+                HojasPorDestinacion.seSeparan(datos.cliente()) ? datos.destinoUnico() : ""}) {
             if (!parte.isBlank()) {
                 partes.add(parte.trim());
             }
@@ -348,8 +357,8 @@ public class InfoEmbalajeDocBuilder {
 
     /**
      * El artículo, de arriba abajo: cliente · temporada · taller (12 pt, gris,
-     * sin negrita: es contexto), la referencia en grande, el color, el nombre
-     * del bolso y las dos fichas del envío.
+     * sin negrita: es contexto), la referencia en grande, el nombre del bolso
+     * en negrita, el color, la piel si se sabe y las dos fichas del envío.
      */
     private void escribirArticulo(XWPFTableCell celda, DatosHojaEmbalaje datos) {
         texto(parrafo(celda, ParagraphAlignment.LEFT), titulo(datos), TAMANO_TITULO, false, GRIS_OSCURO);
@@ -357,17 +366,24 @@ public class InfoEmbalajeDocBuilder {
         XWPFParagraph referencia = parrafo(celda, ParagraphAlignment.LEFT);
         referencia.setSpacingBefore(ESPACIO_TRAS_TITULO);
         texto(referencia, datos.referencia(), TAMANO_REFERENCIA, true, NEGRO);
-        String color = (datos.codigoColor() + " " + datos.descripcionColor()).trim();
-        if (!color.isEmpty()) {
-            texto(parrafo(celda, ParagraphAlignment.LEFT), color, TAMANO_COLOR, false, GRIS_OSCURO);
-        }
-        if (!datos.nombreBolso().isBlank()) {
-            XWPFParagraph nombre = parrafo(celda, ParagraphAlignment.LEFT);
-            nombre.setSpacingBefore(ESPACIO_ANTES_NOMBRE);
-            texto(nombre, datos.nombreBolso(), TAMANO_NOMBRE, false, GRIS_OSCURO);
-        }
+        escribirDatoDelArticulo(celda, "nombre", datos.nombreBolso(), true);
+        escribirDatoDelArticulo(celda, "color", datos.codigoColor() + " " + datos.descripcionColor(), false);
+        escribirDatoDelArticulo(celda, "piel", datos.nombrePiel(), false);
         espacioEnCelda(celda, ESPACIO_ANTES_FICHAS);
         escribirFichasDeEnvio(celda, datos);
+    }
+
+    /** Una línea del artículo con su palabra introductoria, pequeña y gris; sin valor no sale ninguna de las dos. */
+    private static void escribirDatoDelArticulo(XWPFTableCell celda, String introduccion, String valor,
+                                                boolean destacado) {
+        if (valor.isBlank()) {
+            return;
+        }
+        XWPFParagraph parrafo = parrafo(celda, ParagraphAlignment.LEFT);
+        parrafo.setIndentationLeft(SANGRIA_DATOS_ARTICULO);
+        parrafo.setIndentationHanging(SANGRIA_DATOS_ARTICULO);
+        texto(parrafo, introduccion, TAMANO_INTRODUCCION, false, GRIS_ROTULO).addTab();
+        texto(parrafo, valor.trim(), TAMANO_NOMBRE, destacado, destacado ? NEGRO : GRIS_OSCURO);
     }
 
     /**
@@ -403,18 +419,20 @@ public class InfoEmbalajeDocBuilder {
     }
 
     /**
-     * El embalaje, a todo el ancho y todo a 12 pt: caja, unidades por caja,
-     * bolsa, etiqueta interior y, si la hay, la instrucción especial. El total
+     * El embalaje, a todo el ancho y todo a 12 pt: la etiqueta de cartón
+     * interior, con el rótulo en negrita y algo separada de las demás filas
+     * (decisión del usuario); caja, unidades por caja, bolsa y, en las hojas
+     * antiguas que la tengan, la instrucción especial. El total
      * de unidades no se repite aquí: ya lo dice la fila Total de las
      * destinaciones.
      */
     private void escribirEmbalaje(XWPFDocument doc, DatosHojaEmbalaje datos) {
         List<String[]> filas = new ArrayList<>();
+        filas.add(new String[] {"Etiqueta de cartón interior", fraseEtiquetaInterior(datos.etiquetaInterior())});
         filas.add(new String[] {"Caja", datos.medidaCaja()});
         filas.add(new String[] {"Unidades por caja",
                 datos.unidadesPorCaja() == null ? "" : String.valueOf(datos.unidadesPorCaja())});
         filas.add(new String[] {"Bolsa de tela", datos.bolsaTela()});
-        filas.add(new String[] {"Etiqueta cartón interior", fraseEtiquetaInterior(datos.etiquetaInterior())});
         if (!datos.instruccionEspecial().isBlank()) {
             filas.add(new String[] {"Instrucción especial", datos.instruccionEspecial()});
         }
@@ -423,8 +441,10 @@ public class InfoEmbalajeDocBuilder {
         tabla.setCellMargins(MARGEN_CELDA_FILA, 0, MARGEN_CELDA_FILA, MARGEN_INFERIOR_FILA);
         for (int i = 0; i < filas.size(); i++) {
             XWPFTableRow fila = tabla.getRow(i);
-            texto(parrafo(fila.getCell(0), ParagraphAlignment.LEFT), filas.get(i)[0],
-                    TAMANO_EMBALAJE, false, GRIS_ROTULO);
+            boolean etiqueta = i == 0;
+            XWPFParagraph rotulo = parrafo(fila.getCell(0), ParagraphAlignment.LEFT);
+            rotulo.setSpacingAfter(etiqueta ? ESPACIO_TRAS_ETIQUETA : 0);
+            texto(rotulo, filas.get(i)[0], TAMANO_EMBALAJE, etiqueta, GRIS_ROTULO);
             texto(parrafo(fila.getCell(1), ParagraphAlignment.LEFT), filas.get(i)[1],
                     TAMANO_EMBALAJE, true, NEGRO);
         }
@@ -564,8 +584,8 @@ public class InfoEmbalajeDocBuilder {
     }
 
     /**
-     * Un recuadro gris con el texto en negrita, sin título (el usuario quitó
-     * «COMENTARIOS»: el recuadro ya dice que es aparte). Sin texto no sale.
+     * Un recuadro gris con su título, «COMENTARIOS», y el texto en negrita.
+     * Sin texto no sale.
      */
     private void escribirComentarios(XWPFDocument doc, DatosHojaEmbalaje datos) {
         if (datos.comentarios().isBlank()) {
@@ -578,6 +598,7 @@ public class InfoEmbalajeDocBuilder {
         XWPFTableCell celda = tabla.getRow(0).getCell(0);
         celda.setColor(GRIS_FONDO);
         bordes(celda, FILETE_COMENTARIOS, GRIS_FILETE);
+        texto(parrafo(celda, ParagraphAlignment.LEFT), "Comentarios", TAMANO_TITULO_COMENTARIOS, true, GRIS_ROTULO);
         for (String linea : lineas(datos.comentarios())) {
             texto(parrafo(celda, ParagraphAlignment.LEFT), linea, TAMANO_COMENTARIOS, true, NEGRO);
         }
@@ -585,10 +606,14 @@ public class InfoEmbalajeDocBuilder {
 
     // --- Datos ---
 
-    /** La frase del taller: sin texto no lleva etiqueta; con él, el texto dice cuál (p. ej. PARIS). */
+    /**
+     * Las opciones de {@link EtiquetaInterior} salen tal cual, y sin dato la
+     * fila queda en blanco. En las hojas antiguas era un texto libre que decía
+     * cuál lleva (p. ej. PARIS), y sigue saliendo con su frase.
+     */
     private static String fraseEtiquetaInterior(String etiqueta) {
-        return etiqueta.isBlank()
-                ? "NO LLEVA ETIQUETA DE CARTÓN INTERIOR"
+        return etiqueta.isBlank() || EtiquetaInterior.opcion(etiqueta).isPresent()
+                ? etiqueta.trim()
                 : "LLEVA ETIQUETA DE CARTÓN INTERIOR " + etiqueta.trim();
     }
 

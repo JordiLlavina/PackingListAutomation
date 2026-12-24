@@ -53,6 +53,7 @@ import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.FichaEnCarga
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.FotoEnCarga;
 import com.puntotres.packinglist.service.cargamodelos.ModeloEnCarga.PielEnCarga;
 import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
+import com.puntotres.packinglist.service.catalogo.CatalogoModelos.CampoArticulo;
 import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
 import com.puntotres.packinglist.service.corte.ClienteCorte;
 import com.puntotres.packinglist.service.corte.ConversionFotos;
@@ -407,6 +408,9 @@ public class ConstructorLote {
         piel.medidaCaja = fundir(modelo, piel.claveCampo("medidaCaja"), piel.medidaCaja, articulo.getMedidaCaja());
         piel.unidadesPorCaja = fundir(modelo, piel.claveCampo("unidadesPorCaja"), piel.unidadesPorCaja,
                 articulo.getUnidadesPorCaja() == null ? "" : String.valueOf(articulo.getUnidadesPorCaja()));
+        piel.bolsaTela = fundir(modelo, piel.claveCampo("bolsaTela"), piel.bolsaTela, articulo.getBolsaTela());
+        piel.etiquetaInterior = fundir(modelo, piel.claveCampo("etiquetaInterior"), piel.etiquetaInterior,
+                articulo.getEtiquetaInterior());
         piel.pesoNetoUnidadKg = fundir(modelo, piel.claveCampo("pesoNetoUnidadKg"), piel.pesoNetoUnidadKg,
                 articulo.getPesoNetoUnidadKg() == null ? "" : String.valueOf(articulo.getPesoNetoUnidadKg()));
         casarNombreDePiel(modelo, piel);
@@ -533,6 +537,8 @@ public class ConstructorLote {
             }
             nueva.medidaCaja = vieja.medidaCaja;
             nueva.unidadesPorCaja = vieja.unidadesPorCaja;
+            nueva.bolsaTela = vieja.bolsaTela;
+            nueva.etiquetaInterior = vieja.etiquetaInterior;
             nueva.pesoNetoUnidadKg = vieja.pesoNetoUnidadKg;
             nueva.colores.addAll(vieja.colores);
         }
@@ -680,6 +686,10 @@ public class ConstructorLote {
                             : ModeloEnCarga.limpio(editada.medidaCaja()).toLowerCase(Locale.ROOT));
             piel.unidadesPorCaja = cambiar(modelo, piel.claveCampo("unidadesPorCaja"), piel.unidadesPorCaja,
                     editada.unidadesPorCaja() == null ? null : ModeloEnCarga.limpio(editada.unidadesPorCaja()));
+            piel.bolsaTela = cambiar(modelo, piel.claveCampo("bolsaTela"), piel.bolsaTela,
+                    mayusculasONull(editada.bolsaTela()));
+            piel.etiquetaInterior = cambiar(modelo, piel.claveCampo("etiquetaInterior"), piel.etiquetaInterior,
+                    editada.etiquetaInterior() == null ? null : ModeloEnCarga.limpio(editada.etiquetaInterior()));
             piel.pesoNetoUnidadKg = cambiar(modelo, piel.claveCampo("pesoNetoUnidadKg"), piel.pesoNetoUnidadKg,
                     editada.pesoNetoUnidadKg() == null ? null
                             : ModeloEnCarga.limpio(editada.pesoNetoUnidadKg()).replace(',', '.'));
@@ -1009,6 +1019,10 @@ public class ConstructorLote {
                 }
                 if (!piel.unidadesPorCaja.isEmpty() && !esEnteroPositivo(piel.unidadesPorCaja)) {
                     faltan.add("Las unidades por caja de " + piel.referencia + " son un número entero mayor que cero");
+                }
+                if (piel.bolsaTela.length() > CampoArticulo.LARGO_BOLSA_TELA) {
+                    faltan.add("La bolsa de tela de " + piel.referencia + " tiene como mucho "
+                            + CampoArticulo.LARGO_BOLSA_TELA + " letras");
                 }
                 if (!piel.pesoNetoUnidadKg.isEmpty() && !esNumeroPositivo(piel.pesoNetoUnidadKg)) {
                     faltan.add("El peso de " + piel.referencia + " es un número de kilos mayor que cero");

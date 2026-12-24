@@ -17,6 +17,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.puntotres.packinglist.model.EtiquetaInterior;
 import com.puntotres.packinglist.persistence.Articulo;
 import com.puntotres.packinglist.persistence.ArticuloColor;
 import com.puntotres.packinglist.persistence.ArticuloColorId;
@@ -85,7 +86,10 @@ public class CatalogoModelos {
 
     /** Los campos del artículo que se editan celda a celda. */
     public enum CampoArticulo {
-        MEDIDA_CAJA, UNIDADES_POR_CAJA, PESO_NETO_UNIDAD_KG, FORRO, COMBINACION1, COMBINACION2, COMBINACION3, COMBINACION4;
+        MEDIDA_CAJA, UNIDADES_POR_CAJA, BOLSA_TELA, ETIQUETA_INTERIOR, PESO_NETO_UNIDAD_KG, FORRO, COMBINACION1, COMBINACION2, COMBINACION3, COMBINACION4;
+
+        /** Lo que cabe en la bolsa de tela (decisión del usuario). */
+        public static final int LARGO_BOLSA_TELA = 12;
 
         /** El peso es de la piel y no se copia a las hermanas. */
         public boolean sePropaga() {
@@ -99,6 +103,8 @@ public class CatalogoModelos {
                 case UNIDADES_POR_CAJA -> articulo.getUnidadesPorCaja() == null ? ""
                         : String.valueOf(articulo.getUnidadesPorCaja());
                 case PESO_NETO_UNIDAD_KG -> articulo.getPesoNetoUnidadKg() == null ? "" : String.valueOf(articulo.getPesoNetoUnidadKg());
+                case BOLSA_TELA -> articulo.getBolsaTela();
+                case ETIQUETA_INTERIOR -> articulo.getEtiquetaInterior();
                 case FORRO -> articulo.getForro();
                 case COMBINACION1, COMBINACION2, COMBINACION3, COMBINACION4 ->
                         articulo.getCasillasCombinacion().get(indiceCombinacion());
@@ -111,6 +117,8 @@ public class CatalogoModelos {
                 case MEDIDA_CAJA -> articulo.setMedidaCaja(valor);
                 case UNIDADES_POR_CAJA -> articulo.setUnidadesPorCaja(valor.isEmpty() ? null : Integer.valueOf(valor));
                 case PESO_NETO_UNIDAD_KG -> articulo.setPesoNetoUnidadKg(valor.isEmpty() ? null : Double.valueOf(valor));
+                case BOLSA_TELA -> articulo.setBolsaTela(valor);
+                case ETIQUETA_INTERIOR -> articulo.setEtiquetaInterior(valor);
                 case FORRO -> articulo.setForro(valor);
                 case COMBINACION1, COMBINACION2, COMBINACION3, COMBINACION4 ->
                         articulo.setCombinacion(indiceCombinacion(), valor);
@@ -156,6 +164,16 @@ public class CatalogoModelos {
                     }
                 }
                 case MEDIDA_CAJA -> limpio.toLowerCase(Locale.ROOT);
+                case BOLSA_TELA -> {
+                    if (limpio.length() > LARGO_BOLSA_TELA) {
+                        throw new IllegalArgumentException(
+                                "La bolsa de tela tiene como mucho " + LARGO_BOLSA_TELA + " letras");
+                    }
+                    yield limpio.toUpperCase(Locale.ROOT);
+                }
+                case ETIQUETA_INTERIOR -> EtiquetaInterior.opcion(limpio).orElseThrow(
+                        () -> new IllegalArgumentException("La etiqueta interior es una de: "
+                                + String.join(", ", EtiquetaInterior.OPCIONES)));
                 default -> limpio.toUpperCase(Locale.ROOT);
             };
         }
@@ -395,20 +413,24 @@ public class CatalogoModelos {
         color.actualizar(piel, forro, combinaciones);
     }
 
-    /** Los forros y las combinaciones distintos ya guardados de un cliente, para autocompletar. */
-    public record TextosConocidos(List<String> forros, List<String> combinaciones) {
+    /** Los forros, las combinaciones y las bolsas de tela distintos ya guardados de un cliente, para autocompletar. */
+    public record TextosConocidos(List<String> forros, List<String> combinaciones, List<String> bolsas) {
     }
 
     public TextosConocidos textosConocidos(String cliente) {
         Set<String> forros = new java.util.TreeSet<>();
         Set<String> combinaciones = new java.util.TreeSet<>();
+        Set<String> bolsas = new java.util.TreeSet<>();
         for (Articulo articulo : articulosDe(cliente)) {
             if (!articulo.getForro().isEmpty()) {
                 forros.add(articulo.getForro());
             }
             combinaciones.addAll(articulo.getCombinaciones());
+            if (!articulo.getBolsaTela().isEmpty()) {
+                bolsas.add(articulo.getBolsaTela());
+            }
         }
-        return new TextosConocidos(List.copyOf(forros), List.copyOf(combinaciones));
+        return new TextosConocidos(List.copyOf(forros), List.copyOf(combinaciones), List.copyOf(bolsas));
     }
 
     /** Apunta que el modelo va en esa temporada; si ya lo estaba, no hace nada. */

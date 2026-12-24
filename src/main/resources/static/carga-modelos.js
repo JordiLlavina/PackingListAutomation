@@ -170,6 +170,7 @@
                     referencia: piel.referencia, nombrePiel: piel.nombrePiel, forro: piel.forro,
                     combinaciones: piel.combinaciones, medidaCaja: piel.medidaCaja,
                     unidadesPorCaja: piel.unidadesPorCaja, pesoNetoUnidadKg: piel.pesoNetoUnidadKg,
+                    bolsaTela: piel.bolsaTela, etiquetaInterior: piel.etiquetaInterior,
                     colores: piel.colores.map(function (color) {
                         return { codigo: color.codigo, descripcion: color.codigo ? color.descripcion : color.clave,
                             colorPiel: color.colorPiel, colorForro: color.colorForro,
@@ -437,7 +438,7 @@
     function campo(modelo, clave, rotulo, valor, fijar, extra) {
         const opciones = extra || {};
         const entrada = h('input', {
-            type: 'text', 'data-k': clave, value: valor || '', placeholder: opciones.placeholder,
+            type: 'text', 'data-k': clave, value: valor || '', placeholder: opciones.placeholder, maxlength: opciones.maximo,
             list: opciones.lista, inputmode: opciones.numerico ? 'decimal' : null, autocomplete: 'off',
             class: opciones.falta ? 'falta' : null,
             onchange: function () { fijar(entrada.value); guardar(modelo); },
@@ -773,7 +774,8 @@
                 if (!referencia) { nueva.focus(); return; }
                 if (!pieles.some(function (piel) { return piel.referencia === referencia; })) {
                     pieles.push({ referencia: referencia, refPiel: '', existe: false, nombrePiel: null, forro: null,
-                        combinaciones: null, medidaCaja: null, unidadesPorCaja: null, pesoNetoUnidadKg: null, colores: [] });
+                        combinaciones: null, medidaCaja: null, unidadesPorCaja: null, pesoNetoUnidadKg: null, bolsaTela: null,
+                        etiquetaInterior: null, colores: [] });
                 }
                 pielAbierta[modelo.id] = referencia;
                 guardar(modelo);
@@ -848,6 +850,12 @@
                             { lista: 'listaCartones', placeholder: '60x40x40' }),
                         campo(modelo, k + 'unidadesPorCaja', 'Unidades por caja', piel.unidadesPorCaja,
                             function (valor) { piel.unidadesPorCaja = valor; }, { numerico: true }),
+                        campo(modelo, k + 'bolsaTela', 'Bolsa de tela', piel.bolsaTela,
+                            function (valor) { piel.bolsaTela = valor; }, { maximo: 12 }),
+                        desplegable(modelo, k + 'etiquetaInterior', 'Etiqueta interior de cartón',
+                            piel.etiquetaInterior || '', [{ valor: '', texto: '--' }].concat(
+                                lote.etiquetasInterior.map(function (texto) { return { valor: texto, texto: texto }; })),
+                            function (valor) { piel.etiquetaInterior = valor; }),
                         campo(modelo, k + 'pesoNetoUnidadKg', 'Peso neto por unidad (kg)', piel.pesoNetoUnidadKg,
                             function (valor) { piel.pesoNetoUnidadKg = valor; }, { numerico: true })))),
             coloresDe(modelo, piel));

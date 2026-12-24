@@ -3,6 +3,7 @@ package com.puntotres.packinglist.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -15,7 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
@@ -34,6 +38,7 @@ import com.puntotres.packinglist.persistence.ArchivoHojasEmbalaje;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
 import com.puntotres.packinglist.persistence.HojaEmbalaje;
 import com.puntotres.packinglist.persistence.ResumenFoto;
+import com.puntotres.packinglist.persistence.Talleres;
 import com.puntotres.packinglist.persistence.TemporadaGuardada;
 import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
 import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
@@ -71,6 +76,9 @@ class InfoEmbalajeControllerTest {
 
     @Autowired
     private CatalogoModelos catalogo;
+
+    @Autowired
+    private Talleres talleres;
 
     private static byte[] recurso(String ruta) throws Exception {
         try (var entrada = InfoEmbalajeControllerTest.class.getResourceAsStream(ruta)) {
@@ -135,7 +143,6 @@ class InfoEmbalajeControllerTest {
                 .param("unidadesPorCaja", "10")
                 .param("bolsaTela", "BOLSA TELA BEIGE 40x50")
                 .param("etiquetaInterior", "PARIS")
-                .param("instruccionEspecial", "GRABADO LOGO NIKEL")
                 .param("destinos[0].destino", "JAPAN")
                 .param("destinos[0].pedido", "4100132915")
                 .param("destinos[0].cantidad", "120")
@@ -186,7 +193,8 @@ class InfoEmbalajeControllerTest {
         // Los artículos van al navegador como JSON con sus campos, no solo la etiqueta.
         assertTrue(html.contains("\"referencia\":\"PXCBC-F67008\""), "artículos serializados");
         assertTrue(html.contains("href=\"/comentarios-embalaje\""), "lápiz a los comentarios");
-        assertTrue(html.contains("<datalist id=\"talleres\""), "sugerencias de taller");
+        assertTrue(html.contains(">Sweet Bag</option>"), "desplegable de talleres");
+        assertFalse(html.contains("instruccionEspecial"), "la instrucción especial ya no se pide");
         assertTrue(html.contains("href=\"/info-embalaje\""), "empezar de nuevo");
         // Cambiar de artículo vacía lo que es de cada artículo (reparto y enlace)
         // y no el comentario; el lápiz abre los comentarios en otra pestaña.
@@ -286,8 +294,30 @@ class InfoEmbalajeControllerTest {
         mvc.perform(get("/info-embalaje/antiguos").param("id", String.valueOf(id)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("12662")))
-                .andExpect(content().string(containsString("GRABADO LOGO NIKEL")))
+                .andExpect(content().string(not(containsString("Instrucción especial"))))
                 .andExpect(content().string(containsString("Descargar Word")));
+    }
+
+    @Test
+    void generarRecuerdaElTallerDelModelo() throws Exception {
+        catalogo.asegurarArticulo("APC", "PXCBC-F67008");
+        MockHttpSession sesion = cargarApc();
+        mvc.perform(generar(sesion, "enlace", "", "PXCBC-F67008", "Sweet Bag"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Taller-Recordado", "true"));
+        assertEquals("Sweet Bag", talleres.nombreDelModelo("APC", "F67008"));
+
+        // La siguiente vez, el artículo ya llega con su taller; y el último gana.
+        mvc.perform(get("/info-embalaje/formulario").session(cargarApc()))
+                .andExpect(content().string(containsString("\"taller\":\"Sweet Bag\"")));
+        mvc.perform(generar(sesion, "cambio", "", "PXCBC-F67008", "C&C Leather")).andExpect(status().isOk());
+        assertEquals("C&C Leather", talleres.nombreDelModelo("APC", "F67008"));
+
+        // Un taller que no está en la lista no borra lo que se sabía.
+        mvc.perform(generar(sesion, "fuera", "", "PXCBC-F67008", "TÁNGER"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Taller-Recordado", "false"));
+        assertEquals("C&C Leather", talleres.nombreDelModelo("APC", "F67008"));
     }
 
     @Test
@@ -362,7 +392,7 @@ class InfoEmbalajeControllerTest {
     void importarUnaHojaSinTemporadaAbreElFormularioConSuArticulo() throws Exception {
         DatosHojaEmbalaje datos = new DatosHojaEmbalaje("APC", "A.P.C.", "Fall 26", "FEZ", 99,
                 "nota huérfana", LocalDate.of(2026, 1, 15), "PXTEST-H99999", "CAW", "CAMEL", "SAC PRUEBA",
-                "H99999", "60x40x30", 6, "BOLSA SIN TEMPORADA", "", "",
+                "H99999", "61x41x31", 6, "BOLSA SIN TEMPORADA", "PARIS", "GRABADO",
                 List.of(new DestinacionHoja("JAPAN", "4100999999", 12)), "", "", "");
         Long id = archivo.guardar(datos, 999999L).getId();
 
@@ -375,6 +405,11 @@ class InfoEmbalajeControllerTest {
                 .andExpect(content().string(containsString("PXTEST-H99999")))
                 .andExpect(content().string(containsString("value=\"BOLSA SIN TEMPORADA\"")))
                 .andExpect(content().string(containsString("4100999999")))
+                // Lo que no está en las listas se ofrece igual, y elegido.
+                .andExpect(content().string(containsString("<option value=\"FEZ\" selected=\"selected\">FEZ")))
+                .andExpect(content().string(containsString("<option value=\"61x41x31\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("<option value=\"PARIS\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("instrucción especial «GRABADO»")))
                 .andExpect(content().string(not(containsString("class=\"alerta error\""))));
     }
 
@@ -383,19 +418,19 @@ class InfoEmbalajeControllerTest {
         MockHttpSession sesion = cargarApc();
         mvc.perform(generar(sesion, "contador")).andExpect(status().isOk());
 
-        // El contador es del taller de la hoja generada (TÁNGER), y la
-        // pantalla recibe el de cada taller para proponerlo al teclearlo.
-        int siguiente = archivo.siguienteNumeroEnvio("TÁNGER");
+        // La pantalla abre con el siguiente ya puesto, sin elegir taller.
+        int siguiente = archivo.siguienteNumeroEnvio();
         assertTrue(siguiente >= 271);
-        mvc.perform(get("/info-embalaje/formulario").session(sesion))
-                // Thymeleaf escapa en el JavaScript lo que no es ASCII: la Á va como escape unicode.
-                .andExpect(content().string(containsString("\"T" + "\\" + "u00C1NGER\":" + siguiente)));
+        String html = mvc.perform(get("/info-embalaje/formulario").session(sesion))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(html.contains("let SIGUIENTE_NUMERO = " + siguiente + ";"));
+        assertTrue(html.matches("(?s).*<input[^>]*name=\"numeroEnvio\"[^>]*value=\"" + siguiente + "\".*"));
     }
 
     @Test
-    void generarSinNumeroUsaElSiguienteDeSuTaller() throws Exception {
+    void generarSinNumeroUsaElSiguiente() throws Exception {
         MockHttpSession sesion = cargarApc();
-        int esperado = archivo.siguienteNumeroEnvio("EMBT Ubrique ctrl");
+        int esperado = archivo.siguienteNumeroEnvio();
 
         mvc.perform(generar(sesion, "sin número", "", "PXCBC-F67008", "EMBT Ubrique ctrl"))
                 .andExpect(status().isOk())
@@ -406,7 +441,7 @@ class InfoEmbalajeControllerTest {
     @Test
     void elSiguienteNumeroLoDiceElContadorYNoElEnvioMasUno() throws Exception {
         // Un envío alto guardado antes y luego se repite el 270 (importado):
-        // el siguiente libre no es el 271 sino el del contador de su taller.
+        // el siguiente libre no es el 271 sino el del contador.
         MockHttpSession sesion = cargarApc();
         mvc.perform(generar(sesion, "alto", "5000", "PXCBC-F67008")).andExpect(status().isOk());
 
@@ -416,7 +451,7 @@ class InfoEmbalajeControllerTest {
                 .andReturn().getResponse();
 
         int siguiente = Integer.parseInt(respuesta.getHeader("X-Siguiente-Numero"));
-        assertEquals(archivo.siguienteNumeroEnvio("TÁNGER"), siguiente);
+        assertEquals(archivo.siguienteNumeroEnvio(), siguiente);
         assertTrue(siguiente >= 5001, "el 271 podría estar ya usado: manda el contador");
     }
 
@@ -469,6 +504,50 @@ class InfoEmbalajeControllerTest {
         }
         assertEquals("10 CAJAS X 10 BOLSOS: 100 - JAPAN\n1 CAJA X 7 BOLSOS: 7 - korea",
                 archivo.datosDe(idGenerado(respuesta)).orElseThrow().repartoCajas(), "se guarda tal cual");
+    }
+
+    @Test
+    void amiGeneraUnWordPorDestinacionConElMismoNumero() throws Exception {
+        MockHttpSession sesion = new MockHttpSession();
+        mvc.perform(multipart("/info-embalaje/cargar")
+                        .file(new MockMultipartFile("pedido", "EAN PUNTOTRES H26.xlsx", TIPO_XLSX,
+                                recurso("/ejemplos/EAN PUNTOTRES H26.xlsx")))
+                        .param("cliente", "AMI").param("temporada", "H26").session(sesion))
+                .andExpect(redirectedUrl("/info-embalaje/formulario"));
+        mvc.perform(get("/info-embalaje/formulario").session(sesion))
+                .andExpect(content().string(containsString("Sale un Word por cada destinación")));
+        int antes = archivo.todas().size();
+
+        MockHttpServletResponse respuesta = mvc.perform(generar(sesion, "ami"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/zip"))
+                .andExpect(header().string("X-Hojas", "2"))
+                .andReturn().getResponse();
+
+        List<String> nombres = new ArrayList<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(respuesta.getContentAsByteArray()))) {
+            for (ZipEntry entrada = zip.getNextEntry(); entrada != null; entrada = zip.getNextEntry()) {
+                nombres.add(entrada.getName());
+                try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(zip.readAllBytes()))) {
+                    var tabla = doc.getTables().stream()
+                            .filter(t -> t.getRow(0).getCell(0).getText().trim().equals("DESTINACIÓN"))
+                            .findFirst().orElseThrow();
+                    assertEquals(3, tabla.getNumberOfRows(), "cabecera, su destinación y Total");
+                    assertTrue(entrada.getName().endsWith(tabla.getRow(1).getCell(0).getText().trim() + ".docx"));
+                }
+            }
+        }
+        assertEquals(2, nombres.size());
+        assertTrue(nombres.get(0).endsWith("270 PXCBC-F67008 LZZ JAPAN.docx"), nombres.toString());
+        assertTrue(nombres.get(1).endsWith("270 PXCBC-F67008 LZZ KOREA.docx"), nombres.toString());
+
+        // Cada una se guarda aparte: desde antiguos se descarga la suya.
+        assertEquals(antes + 2, archivo.todas().size());
+        DatosHojaEmbalaje primera = archivo.datosDe(idGenerado(respuesta)).orElseThrow();
+        assertEquals(270, primera.numeroEnvio());
+        assertEquals("JAPAN", primera.destinoUnico());
+        assertEquals("12 CAJAS X 10 BOLSOS: 120 - JAPAN", primera.repartoCajas());
+        mvc.perform(get("/info-embalaje/antiguos")).andExpect(content().string(containsString(">JAPAN</span>")));
     }
 
     @Test

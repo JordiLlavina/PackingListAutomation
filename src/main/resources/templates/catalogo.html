@@ -88,6 +88,7 @@
 
     <section class="tarjeta tabla-catalogo-tarjeta" th:if="${cliente != null and !#lists.isEmpty(filas)}">
         <datalist id="forros"><option th:each="f : ${forrosConocidos}" th:value="${f}"></option></datalist>
+        <datalist id="bolsas"><option th:each="b : ${bolsasConocidas}" th:value="${b}"></option></datalist>
         <datalist id="combinaciones"><option th:each="c : ${combinacionesConocidas}" th:value="${c}"></option></datalist>
         <div class="scroll-tabla">
         <table class="tabla-catalogo" id="tablaCatalogo">
@@ -110,6 +111,8 @@
                 <th data-col="comb4">Comb. 4</th>
                 <th data-col="carton">Cartón</th>
                 <th data-col="unidades">Uds/caja</th>
+                <th data-col="bolsa">Bolsa de tela</th>
+                <th data-col="etiqueta">Etiqueta int. cartón</th>
                 <th data-col="peso">Peso neto por unidad (kg)</th>
                 <th data-col="acciones"></th>
             </tr>
@@ -127,7 +130,7 @@
                     <td data-col="tipo" th:insert="~{catalogo-fragmentos :: celdaTipo(${fila}, ${tipos})}"></td>
                     <td data-col="temporadas" th:insert="~{catalogo-fragmentos :: celdaTemporadas(${fila})}"></td>
                     <td data-col="nfotos" th:text="${fila.numeroFotos}"></td>
-                    <td colspan="11" class="ayuda">Sin artículos todavía: añade uno al pie con su referencia entera.</td>
+                    <td colspan="13" class="ayuda">Sin artículos todavía: añade uno al pie con su referencia entera.</td>
                     <td data-col="acciones" class="c-acciones"></td>
                 </tr>
                 <th:block th:each="articulo, estado : ${fila.articulos}">
@@ -182,6 +185,21 @@
                                th:attr="data-referencia=${articulo.referencia}, aria-label=|Unidades por caja de ${articulo.referencia}|">
                         <span class="estado-celda" aria-live="polite"></span>
                     </td>
+                    <td data-col="bolsa">
+                        <input type="text" class="celda c-bolsa" maxlength="12" list="bolsas" th:value="${articulo.bolsaTela}"
+                               data-url="/catalogo/articulo/celda" data-campo="BOLSA_TELA"
+                               th:attr="data-referencia=${articulo.referencia}, aria-label=|Bolsa de tela de ${articulo.referencia}|">
+                        <span class="estado-celda" aria-live="polite"></span>
+                    </td>
+                    <td data-col="etiqueta">
+                        <select class="celda" data-url="/catalogo/articulo/celda" data-campo="ETIQUETA_INTERIOR"
+                                th:attr="data-referencia=${articulo.referencia}, aria-label=|Etiqueta interior de cartón de ${articulo.referencia}|">
+                            <option value="" th:selected="${articulo.etiquetaInterior == ''}">--</option>
+                            <option th:each="e : ${etiquetasInterior}" th:value="${e}"
+                                    th:selected="${e == articulo.etiquetaInterior}" th:text="${e}"></option>
+                        </select>
+                        <span class="estado-celda" aria-live="polite"></span>
+                    </td>
                     <td data-col="peso">
                         <input type="text" inputmode="decimal" class="celda c-numero" th:value="${articulo.pesoNetoUnidadKg}"
                                data-url="/catalogo/articulo/celda" data-campo="PESO_NETO_UNIDAD_KG"
@@ -203,7 +221,7 @@
                 <!-- Los colores de piel por color del bolso: una matriz que no cabe como
                      columnas. Se despliega bajo su artículo. -->
                 <tr class="detalle-colores" hidden th:id="|colores-${estado.index}-${fila.modeloId}|">
-                    <td colspan="19">
+                    <td colspan="21">
                         <table class="tabla-colores-articulo">
                             <thead>
                             <tr>
@@ -308,13 +326,14 @@
             if (!CLIENTE) { return; }
             // --- Columnas: vistas por tarea, chips y el desplegable para añadir ---
             const TODAS = ['foto', 'modelo', 'nombre', 'tipo', 'temporadas', 'nfotos', 'referencia', 'piel',
-                'nombrePiel', 'forro', 'comb1', 'comb2', 'comb3', 'comb4', 'carton', 'unidades', 'peso'];
+                'nombrePiel', 'forro', 'comb1', 'comb2', 'comb3', 'comb4', 'carton', 'unidades', 'bolsa',
+                'etiqueta', 'peso'];
             const TITULOS = {foto: 'Foto', modelo: 'Modelo', nombre: 'Nombre', tipo: 'Tipo', temporadas: 'Temporadas',
                 nfotos: 'Fotos', referencia: 'Referencia', piel: 'Piel', nombrePiel: 'Nombre piel', forro: 'Forro',
                 comb1: 'Comb. 1', comb2: 'Comb. 2', comb3: 'Comb. 3', comb4: 'Comb. 4', carton: 'Cartón',
-                unidades: 'Uds/caja', peso: 'Peso neto/ud'};
+                unidades: 'Uds/caja', bolsa: 'Bolsa de tela', etiqueta: 'Etiqueta int. cartón', peso: 'Peso neto/ud'};
             const VISTAS = {
-                packaging: ['foto', 'referencia', 'nombre', 'tipo', 'carton', 'unidades', 'peso'],
+                packaging: ['foto', 'referencia', 'nombre', 'tipo', 'carton', 'unidades', 'bolsa', 'etiqueta', 'peso'],
                 corte: ['foto', 'referencia', 'modelo', 'nombre', 'nombrePiel', 'forro', 'comb1', 'comb2', 'comb3', 'comb4'],
                 fotos: ['foto', 'modelo', 'nombre', 'nfotos', 'temporadas'],
                 todo: TODAS
@@ -326,7 +345,10 @@
             try {
                 vista = localStorage.getItem(CLAVE_VISTA) || vista;
                 const guardadas = JSON.parse(localStorage.getItem(CLAVE_COLUMNAS) || 'null');
-                columnas = Array.isArray(guardadas) ? guardadas : (VISTAS[vista] || VISTAS.packaging).slice();
+                // Las columnas a mano solo son de la vista personalizada: las demás son las de hoy,
+                // o una columna nueva no saldría a quien ya tuviera la vista recordada.
+                columnas = VISTAS[vista] ? VISTAS[vista].slice()
+                    : Array.isArray(guardadas) ? guardadas : VISTAS.packaging.slice();
             } catch (e) { /* sin almacenamiento: la vista de partida */ }
 
             const chips = document.getElementById('columnasActivas');

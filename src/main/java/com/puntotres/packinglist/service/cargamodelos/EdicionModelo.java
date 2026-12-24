@@ -27,6 +27,7 @@ public record EdicionModelo(String cliente, String codigo, String nombrePrototip
 
     public record EdicionPiel(String referencia, String nombrePiel, String forro, List<String> combinaciones,
                               String medidaCaja, String unidadesPorCaja, String pesoNetoUnidadKg,
+                              String bolsaTela, String etiquetaInterior,
                               List<EdicionColor> colores) {
     }
 

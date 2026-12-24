@@ -22,6 +22,8 @@
                             02/11/2026 · Spring 27 · envío 270</span>
                         <span class="embalaje-lista-articulo"
                               th:text="|${hoja.referencia()} ${hoja.codigoColor()}|">PXCBC-F67008 LZZ</span>
+                        <span class="ayuda" th:if="${hoja.cliente() == 'AMI' and !#strings.isEmpty(hoja.destino())}"
+                              th:text="${hoja.destino()}">CHINA</span>
                         <span class="ayuda" th:if="${hoja.taller() != null}"
                               th:text="|${hoja.cliente()} · ${hoja.taller()}|">APC · TÁNGER</span>
                         <span class="ayuda" th:if="${hoja.taller() == null}" th:text="${hoja.cliente()}">APC</span>
@@ -48,12 +50,13 @@
                     <tr><th>Referencia</th><td th:text="${elegida.referencia()}"></td></tr>
                     <tr><th>Color</th><td th:text="|${elegida.codigoColor()} ${elegida.descripcionColor()}|"></td></tr>
                     <tr><th>Nombre del bolso</th><td th:text="${elegida.nombreBolso()}"></td></tr>
+                    <tr th:unless="${#strings.isEmpty(elegida.nombrePiel())}"><th>Piel</th><td th:text="${elegida.nombrePiel()}"></td></tr>
                     <tr><th>Caja</th><td th:text="${elegida.medidaCaja()}"></td></tr>
                     <tr><th>Unidades por caja</th><td th:text="${elegida.unidadesPorCaja()}"></td></tr>
                     <tr><th>Bolsa de tela</th><td th:text="${elegida.bolsaTela()}"></td></tr>
                     <tr><th>Etiqueta de cartón interior</th>
-                        <td th:text="${#strings.isEmpty(elegida.etiquetaInterior())} ? 'No lleva' : ${elegida.etiquetaInterior()}"></td></tr>
-                    <tr><th>Instrucción especial</th><td th:text="${elegida.instruccionEspecial()}"></td></tr>
+                        <td th:text="${elegida.etiquetaInterior()}"></td></tr>
+                    <tr th:unless="${#strings.isEmpty(elegida.instruccionEspecial())}"><th>Instrucción especial</th><td th:text="${elegida.instruccionEspecial()}"></td></tr>
                     <tr><th>Enlace al vídeo</th><td th:text="${elegida.enlaceVideo()}"></td></tr>
                     </tbody>
                 </table>

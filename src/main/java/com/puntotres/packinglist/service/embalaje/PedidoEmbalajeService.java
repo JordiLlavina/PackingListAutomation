@@ -19,12 +19,15 @@ import com.puntotres.packinglist.model.DatosHojaEmbalaje.DestinacionHoja;
 import com.puntotres.packinglist.persistence.ArchivoHojasEmbalaje;
 import com.puntotres.packinglist.persistence.Articulo;
 import com.puntotres.packinglist.persistence.ColorCliente;
+import com.puntotres.packinglist.persistence.MemoriaPieles;
 import com.puntotres.packinglist.persistence.Modelo;
 import com.puntotres.packinglist.persistence.TablaColores;
+import com.puntotres.packinglist.persistence.Talleres;
 import com.puntotres.packinglist.service.ApcPedidoExcel;
 import com.puntotres.packinglist.service.catalogo.CatalogoModelos;
 import com.puntotres.packinglist.service.catalogo.FotosCatalogo;
 import com.puntotres.packinglist.service.corte.DocumentosCorteService;
+import com.puntotres.packinglist.service.corte.ReferenciaCorte;
 import com.puntotres.packinglist.service.etiquetas.AmiPedidoExcel;
 
 /**
@@ -40,8 +43,9 @@ import com.puntotres.packinglist.service.etiquetas.AmiPedidoExcel;
  * artículo y un color.
  *
  * <b>La memoria del artículo solo se lee</b> (medida de caja, unidades por
- * caja, nombre del modelo, foto, y bolsa, etiqueta interior e instrucción de la
- * última hoja del modelo): lo que se imprime lo decide quien rellena el
+ * caja, bolsa de tela, etiqueta interior, piel, nombre del modelo, foto y
+ * taller; si el artículo no tiene bolsa o etiqueta, las de la última hoja del
+ * modelo): lo que se imprime lo decide quien rellena el
  * formulario, y escribir aquí en el catálogo lo cambiaría para todos los demás
  * flujos sin que nadie lo hubiera pedido. Lo que se guarda va a la hoja
  * ({@link ArchivoHojasEmbalaje}), nunca de vuelta al catálogo.
@@ -63,16 +67,21 @@ public class PedidoEmbalajeService {
     private final FotosCatalogo fotos;
     private final DocumentosCorteService corte;
     private final ArchivoHojasEmbalaje hojas;
+    private final MemoriaPieles pieles;
+    private final Talleres talleres;
 
     public PedidoEmbalajeService(ReglasTallerProperties reglas, TablaColores colores,
                                  CatalogoModelos catalogo, FotosCatalogo fotos,
-                                 DocumentosCorteService corte, ArchivoHojasEmbalaje hojas) {
+                                 DocumentosCorteService corte, ArchivoHojasEmbalaje hojas,
+                                 MemoriaPieles pieles, Talleres talleres) {
         this.reglas = reglas;
         this.colores = colores;
         this.catalogo = catalogo;
         this.fotos = fotos;
         this.corte = corte;
         this.hojas = hojas;
+        this.pieles = pieles;
+        this.talleres = talleres;
     }
 
     /** ¿Sabemos leer el pedido de este cliente? Solo AMI y APC. */
@@ -197,7 +206,10 @@ public class PedidoEmbalajeService {
     private ArticuloEmbalaje montar(String cliente, String referencia, String codigoColor,
                                     String descripcionColor, String nombrePedido,
                                     List<DestinacionHoja> destinaciones) {
-        String codigoModelo = corte.reglasDeProduccion(cliente).partir(referencia).modelo();
+        ReferenciaCorte partida = corte.reglasDeProduccion(cliente).partir(referencia);
+        String codigoModelo = partida.modelo();
+        String nombrePiel = partida.tienePiel()
+                ? pieles.buscar(cliente, partida.piel(), null).nombrePiel() : "";
 
         String nombre = nombrePedido;
         if (nombre.isBlank()) {
@@ -215,10 +227,11 @@ public class PedidoEmbalajeService {
         return new ArticuloEmbalaje(referencia, codigoColor, descripcionColor,
                 nombre == null ? "" : nombre, codigoModelo, fotoId,
                 medida == null ? "" : medida, unidades,
-                ultima.map(DatosHojaEmbalaje::bolsaTela).orElse(""),
-                ultima.map(DatosHojaEmbalaje::etiquetaInterior).orElse(""),
-                ultima.map(DatosHojaEmbalaje::instruccionEspecial).orElse(""),
-                destinaciones);
+                articulo.map(Articulo::getBolsaTela).filter(b -> !b.isEmpty())
+                        .or(() -> ultima.map(DatosHojaEmbalaje::bolsaTela)).orElse(""),
+                articulo.map(Articulo::getEtiquetaInterior).filter(e -> !e.isEmpty())
+                        .or(() -> ultima.map(DatosHojaEmbalaje::etiquetaInterior)).orElse(""),
+                nombrePiel, talleres.nombreDelModelo(cliente, codigoModelo), destinaciones);
     }
 
     private static String clave(String cliente) {

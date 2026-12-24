@@ -23,6 +23,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.puntotres.packinglist.config.CatalogoTaras;
 import com.puntotres.packinglist.config.CatalogoClientes;
 import com.puntotres.packinglist.persistence.ArchivoTemporadas;
+import com.puntotres.packinglist.model.EtiquetaInterior;
 import com.puntotres.packinglist.persistence.Articulo;
 import com.puntotres.packinglist.persistence.ArticuloColor;
 import com.puntotres.packinglist.persistence.Modelo;
@@ -112,10 +113,12 @@ public class CatalogoController {
         model.addAttribute("tamanos", taras.tamanosDeMayorAMenor());
         model.addAttribute("tipos", TipoArticulo.values());
         model.addAttribute("coloresCliente", elegido == null ? List.of() : tablaColores.de(elegido));
-        TextosConocidos conocidos = elegido == null ? new TextosConocidos(List.of(), List.of())
+        TextosConocidos conocidos = elegido == null ? new TextosConocidos(List.of(), List.of(), List.of())
                 : catalogo.textosConocidos(elegido);
         model.addAttribute("forrosConocidos", conocidos.forros());
         model.addAttribute("combinacionesConocidas", conocidos.combinaciones());
+        model.addAttribute("bolsasConocidas", conocidos.bolsas());
+        model.addAttribute("etiquetasInterior", EtiquetaInterior.OPCIONES);
         return "catalogo";
     }
 
@@ -429,7 +432,8 @@ public class CatalogoController {
                 nombreDePiel.getOrDefault(articulo.getRefPiel(), ""), articulo.getForro(),
                 articulo.getCasillasCombinacion(), articulo.getMedidaCaja(),
                 articulo.getMedidaCaja().isEmpty() || conTara.contains(articulo.getMedidaCaja()),
-                articulo.getUnidadesPorCaja(), articulo.getPesoNetoUnidadKg(), colores);
+                articulo.getUnidadesPorCaja(), articulo.getBolsaTela(), articulo.getEtiquetaInterior(),
+                articulo.getPesoNetoUnidadKg(), colores);
     }
 
     private static <E extends Enum<E>> E enumDe(Class<E> tipo, String nombre) {

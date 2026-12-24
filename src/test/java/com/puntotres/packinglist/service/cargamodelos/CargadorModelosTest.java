@@ -75,7 +75,7 @@ class CargadorModelosTest {
     }
 
     private static EdicionPiel piel(String referencia, String nombrePiel, String forro, EdicionColor... colores) {
-        return new EdicionPiel(referencia, nombrePiel, forro, null, null, null, null,
+        return new EdicionPiel(referencia, nombrePiel, forro, null, null, null, null, null, null,
                 colores.length == 0 ? null : List.of(colores));
     }
 
@@ -407,7 +407,7 @@ class CargadorModelosTest {
         constructor.aplicar(lote, modelo, soloModelo("CMK540", "Generico"));
         assertEquals(1, modelo.pieles.size(), "sin partir la referencia, el artículo es el modelo");
         constructor.aplicar(lote, modelo, new EdicionModelo(null, null, null, null, null, null, null, List.of(
-                new EdicionPiel("CMK540", null, null, null, "60X40X40", "10", "4,5", null)), null));
+                new EdicionPiel("CMK540", null, null, null, "60X40X40", "10", "4,5", "40x50", "NO lleva", null)), null));
         constructor.aceptarCompletos(lote);
 
         cargador.cargar(lote);
@@ -416,6 +416,8 @@ class CargadorModelosTest {
         assertEquals("60x40x40", articulo.getMedidaCaja());
         assertEquals(10, articulo.getUnidadesPorCaja());
         assertEquals(4.5, articulo.getPesoNetoUnidadKg());
+        assertEquals("40X50", articulo.getBolsaTela());
+        assertEquals("NO lleva", articulo.getEtiquetaInterior());
     }
 
     @Test
@@ -423,7 +425,7 @@ class CargadorModelosTest {
         LoteCarga lote = constructor.manual("AMI", directorio);
         ModeloEnCarga modelo = lote.modelos().get(0);
         constructor.aplicar(lote, modelo, new EdicionModelo(null, "CMV550", null, null, "Con errores", null, null,
-                List.of(new EdicionPiel("CMV999.AL9008", null, null, null, null, "diez", null, null)), null));
+                List.of(new EdicionPiel("CMV999.AL9008", null, null, null, null, "diez", null, null, null, null)), null));
 
         List<String> faltan = constructor.faltan(lote, modelo);
         assertTrue(faltan.stream().anyMatch(falta -> falta.contains("no es del modelo")), faltan.toString());

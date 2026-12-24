@@ -141,6 +141,14 @@ class PedidoEmbalajeServiceTest {
         assertEquals(10, neige.unidadesPorCaja());
         assertEquals("BOLSA TELA APC 15X15", neige.bolsaTela());
         assertFalse(neige.etiqueta().isBlank());
+
+        // Lo del catálogo manda sobre la última hoja.
+        catalogo.guardarCampo("APC", "PXCBC-F67008", CampoArticulo.BOLSA_TELA, "15x15", false);
+        catalogo.guardarCampo("APC", "PXCBC-F67008", CampoArticulo.ETIQUETA_INTERIOR, "si lleva", false);
+        neige = servicio.articulosDe("APC", recurso("APC_PEDIDO_SPRING27.xlsx")).articulos().stream()
+                .filter(a -> a.referencia().equals("PXCBC-F67008")).findFirst().orElseThrow();
+        assertEquals("15X15", neige.bolsaTela());
+        assertEquals("SI lleva", neige.etiquetaInterior());
     }
 
     @Test

@@ -103,6 +103,24 @@ class CatalogoModelosTest {
     }
 
     @Test
+    void laBolsaDeTelaYLaEtiquetaInteriorSePropaganYSeHeredanComoElCarton() {
+        catalogo.asegurarArticulo("AMI", "ULL977.AL0001");
+        catalogo.asegurarArticulo("AMI", "ULL977.AL0002");
+        catalogo.guardarCampo("AMI", "ULL977.AL0001", CampoArticulo.BOLSA_TELA, " 40x50 ", true);
+        catalogo.guardarCampo("AMI", "ULL977.AL0001", CampoArticulo.ETIQUETA_INTERIOR, "si lleva 2 diferentes", true);
+        catalogo.asegurarArticulo("AMI", "ULL977.AL0003");
+        for (String referencia : List.of("ULL977.AL0001", "ULL977.AL0002", "ULL977.AL0003")) {
+            Articulo articulo = catalogo.articulo("AMI", referencia).orElseThrow();
+            assertEquals("40X50", articulo.getBolsaTela());
+            assertEquals("SI lleva 2 diferentes", articulo.getEtiquetaInterior());
+        }
+        assertThrows(IllegalArgumentException.class, () -> catalogo.guardarCampo("AMI", "ULL977.AL0001",
+                CampoArticulo.BOLSA_TELA, "1234567890123", true));
+        assertThrows(IllegalArgumentException.class, () -> catalogo.guardarCampo("AMI", "ULL977.AL0001",
+                CampoArticulo.ETIQUETA_INTERIOR, "quizás", true));
+    }
+
+    @Test
     void elPesoNoSePropaga() {
         catalogo.asegurarArticulo("AMI", "ULL903.AL0001");
         catalogo.asegurarArticulo("AMI", "ULL903.AL0002");

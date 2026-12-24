@@ -10,7 +10,8 @@ import com.puntotres.packinglist.model.DatosHojaEmbalaje;
  * Todo es editable en la pantalla: esto es solo el valor de partida.
  *
  * {@code fotoId} apunta a la foto principal del modelo en el catálogo, o es
- * {@code null} si el modelo no tiene ninguna.
+ * {@code null} si el modelo no tiene ninguna. {@code taller} es donde se hizo
+ * el modelo la última vez, o vacío si no se sabe.
  */
 public record ArticuloEmbalaje(
         String referencia,
@@ -23,7 +24,8 @@ public record ArticuloEmbalaje(
         Integer unidadesPorCaja,
         String bolsaTela,
         String etiquetaInterior,
-        String instruccionEspecial,
+        String nombrePiel,
+        String taller,
         List<DatosHojaEmbalaje.DestinacionHoja> destinaciones) {
 
     public ArticuloEmbalaje {
@@ -50,6 +52,11 @@ public record ArticuloEmbalaje(
             texto.append(' ').append(descripcionColor);
         }
         return texto.toString();
+    }
+
+    public ArticuloEmbalaje conTaller(String nuevo) {
+        return new ArticuloEmbalaje(referencia, codigoColor, descripcionColor, nombreBolso, codigoModelo, fotoId,
+                medidaCaja, unidadesPorCaja, bolsaTela, etiquetaInterior, nombrePiel, nuevo, destinaciones);
     }
 
     /** Si hay nombre del bolso que poner detrás de {@link #referenciaYColor()}. */
