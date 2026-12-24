@@ -150,6 +150,72 @@ class ProduccionPuntotresExcelTest {
         assertEquals(List.of("GRIS GUIJARRO"), fila.getColoresCombinacion(0));
     }
 
+    // --- El formato de APC desde Prefall 27: columnas TALLER y LOGO, cinturones con color y taller ---
+
+    @Test
+    void apcPrefallSacaLosBolsosSinSumarLosCinturonesAlUltimo() throws IOException {
+        ProduccionCorte produccion = leerApcPrefall();
+
+        assertEquals(25, produccion.pedido().articulos().size());
+        // La suma de las filas de sumas de «Cantidad taller», sin los 1.164 cinturones.
+        assertEquals(6429, bolsos(produccion, false));
+        assertEquals(Map.of("CAA MARRON", 85), bolsosDe(produccion, "PXCGM-F63034"));
+        assertEquals("BAHIA", fila(produccion, "PXCGM-F63034").getNombrePiel());
+        assertEquals("ENVELOPPE CARD HOLDER", articulo(produccion, "PXCGM-F63034").nombreModelo());
+    }
+
+    @Test
+    void apcPrefallLosCinturonesQuedanFueraConUnSoloAviso() throws IOException {
+        List<String> avisos = leerApcPrefall().avisos();
+
+        assertEquals(1, avisos.size(), avisos.toString());
+        assertTrue(avisos.get(0).contains("PXBHZ-F65101 LZZ NEGRO (134)"), avisos.toString());
+        assertTrue(avisos.get(0).contains("PXCGM-F65101 CAA MARRON (90)"), avisos.toString());
+    }
+
+    /** "SERRAJE ALABAMA" está dos filas por encima de la de su color. */
+    @Test
+    void apcPrefallLaPielEscritaEnOtraFilaDelBloqueEsLaDeLaReferencia() throws IOException {
+        assertEquals("SERRAJE ALABAMA", fila(leerApcPrefall(), "PXCEU-F67008").getNombrePiel());
+    }
+
+    @Test
+    void unaReferenciaSinPielSeAvisaYElLogoNoEsUnaPiel() throws IOException {
+        byte[] excel = libro(
+                fila("PXCBC-F67008", "", "67008", "", "", null, null),
+                fila("", "", "", "", "LZZ NEGRO", 10, 11),
+                fila("", "", "", "LOGO ORO", "", null, null));
+
+        ProduccionCorte produccion = ProduccionPuntotresExcel.leer(excel, new ApcCorte());
+
+        assertEquals("", fila(produccion, "PXCBC-F67008").getNombrePiel());
+        assertEquals(1, produccion.avisos().size(), produccion.avisos().toString());
+        assertTrue(produccion.avisos().get(0).contains("sin piel"), produccion.avisos().toString());
+    }
+
+    /** Un cinturón sin su referencia tampoco puede acabar sumado al último bolso. */
+    @Test
+    void unaLineaSinReferenciaDebajoDeUnCinturonNoVaAlUltimoBolso() throws IOException {
+        try (XSSFWorkbook libro = new XSSFWorkbook()) {
+            Sheet hoja = libro.createSheet("PRUEBA");
+            escribir(hoja.createRow(0), "Ref. APC", "TALLER", "PIEL", "COLOR", "Cantidad taller");
+            escribir(hoja.createRow(1), "PXCBC-F67008", "TALLER 2");
+            String[][] lineas = {{null, "SWEETBAG", "ALPACA", "LZZ NEGRO", "10"},
+                    {null, "PXBHZ-F65101", "RODEO", "LZZ NEGRO", "20"},
+                    {null, null, "RODEO", "CAD NOCE", "30"}};
+            for (int i = 0; i < lineas.length; i++) {
+                escribir(hoja.createRow(2 + i), lineas[i]);
+            }
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            libro.write(salida);
+
+            ProduccionCorte produccion = ProduccionPuntotresExcel.leer(salida.toByteArray(), new ApcCorte());
+
+            assertEquals(Map.of("LZZ NEGRO", 10), bolsosDe(produccion, "PXCBC-F67008"));
+            assertEquals(2, produccion.avisos().size(), produccion.avisos().toString());
+        }
+    }
+
     // --- Casos montados ---
 
     /** Lo que se corta es la cantidad del taller: con solo el pedido no se corta nada, y se dice. */
@@ -319,6 +385,10 @@ class ProduccionPuntotresExcelTest {
 
     private static ProduccionCorte leerApcReal() throws IOException {
         return leerReal("PROD_APC_SPRING27.xlsx", new ApcCorte());
+    }
+
+    private static ProduccionCorte leerApcPrefall() throws IOException {
+        return leerReal("PROD_APC_PREFALL27.xlsx", new ApcCorte());
     }
 
     private static ProduccionCorte leerAmiReal() throws IOException {

@@ -44,6 +44,8 @@ import com.puntotres.packinglist.persistence.MemoriaPieles;
  *       pedido y sin taller.</li>
  *   <li>Las de PRENSA: cualquier título con PRESS, PRENSA o PREMSA ("PRESS
  *       25/11 max"). Sus bolsos van en su propia orden de corte.</li>
+ *   <li>"TALLER" (opcional, en APC desde Prefall 27): el taller que lo cose,
+ *       que no se usa, y en los cinturones del final, su referencia.</li>
  * </ul>
  *
  * Un bloque va de una FILA DE SUMAS (=SUM en la cantidad del taller) a la
@@ -51,8 +53,10 @@ import com.puntotres.packinglist.persistence.MemoriaPieles;
  * fila de sumas y AMI debajo de las líneas de color. La misma referencia en
  * dos bloques (dos "drops" de AMI) suma sus bolsos. Una línea de color es una
  * fila con color y con cantidad de taller o de prensa; las demás (LOGO ORO,
- * "(STUDS NICKEL)", los cinturones del final de APC, que no llevan color ni
- * taller) se saltan sin aviso.
+ * "(STUDS NICKEL)", los cinturones del final de APC hasta Spring 27, que no
+ * llevan color ni taller) se saltan sin aviso. Desde Prefall 27 los cinturones
+ * sí llevan las dos cosas, con la referencia en TALLER: tampoco se cargan, y
+ * se dice cuáles son.
  */
 public final class ProduccionPuntotresExcel {
 
@@ -95,7 +99,7 @@ public final class ProduccionPuntotresExcel {
 
     /** Dónde está cada dato; -1 si la columna opcional no está. */
     private record Columnas(int filaTitulos, int referencia, int puntotres, int piel, int color,
-                            int taller, int pedido, List<Integer> prensa) {
+                            int taller, int pedido, int cosido, List<Integer> prensa) {
     }
 
     private record Linea(int fila, String piel, String color, int cantidad, boolean prensa) {
@@ -107,6 +111,8 @@ public final class ProduccionPuntotresExcel {
         String referencia;
         final List<String> nombreEnReferencia = new ArrayList<>();
         String nombreEnPuntotres = "";
+        /** La primera piel escrita en una fila que no es de color: vale si ninguna de color la trae. */
+        String pielSuelta = "";
         final List<Linea> lineas = new ArrayList<>();
 
         Bloque(int fila) {
@@ -123,6 +129,7 @@ public final class ProduccionPuntotresExcel {
         Columnas columnas = columnas(hoja);
         List<String> avisos = new ArrayList<>();
         List<Bloque> bloques = new ArrayList<>();
+        List<String> cinturones = new ArrayList<>();
         Bloque actual = null;
         for (int numero = columnas.filaTitulos() + 1; numero <= hoja.getLastRowNum(); numero++) {
             Row fila = hoja.getRow(numero);
@@ -131,6 +138,23 @@ public final class ProduccionPuntotresExcel {
             }
             String enReferencia = texto(fila, columnas.referencia());
             boolean deSumas = esSuma(fila, columnas.taller());
+            String color = texto(fila, columnas.color());
+            Integer taller = numero(fila, columnas.taller());
+            int prensa = columnas.prensa().stream()
+                    .map(columna -> numero(fila, columna))
+                    .filter(valor -> valor != null && valor > 0)
+                    .mapToInt(Integer::intValue).sum();
+            String enTaller = texto(fila, columnas.cosido());
+            if (!deSumas && enReferencia.isEmpty() && esReferencia(enTaller) && !color.isEmpty()
+                    && (taller != null || prensa > 0)) {
+                cinturones.add(ReferenciaCorte.normalizar(enTaller) + " " + color + " ("
+                        + ((taller == null ? 0 : taller) + prensa) + ")");
+                // Cierra el bloque de bolsos: una línea de debajo a la que le falte
+                // la referencia sale en un aviso y no se suma al último bolso.
+                actual = new Bloque(numero);
+                bloques.add(actual);
+                continue;
+            }
             // Una referencia en un bloque que ya tiene la suya abre otro, aunque
             // le falte la fila de sumas: si no, sus líneas irían a la de arriba.
             boolean otraReferencia = actual != null && actual.referencia != null && esReferencia(enReferencia);
@@ -158,13 +182,11 @@ public final class ProduccionPuntotresExcel {
                 actual.nombreEnPuntotres = enPuntotres;
             }
 
-            String color = texto(fila, columnas.color());
-            Integer taller = numero(fila, columnas.taller());
-            int prensa = columnas.prensa().stream()
-                    .map(columna -> numero(fila, columna))
-                    .filter(valor -> valor != null && valor > 0)
-                    .mapToInt(Integer::intValue).sum();
+            String piel = texto(fila, columnas.piel());
             if (taller == null && prensa == 0) {
+                if (color.isEmpty() && actual.pielSuelta.isEmpty() && esPielSuelta(piel)) {
+                    actual.pielSuelta = piel;
+                }
                 Integer pedido = numero(fila, columnas.pedido());
                 if (pedido != null && !color.isEmpty()) {
                     avisos.add("Fila " + (numero + 1) + " (" + color + "): " + pedido + " bolsos pedidos y "
@@ -176,13 +198,16 @@ public final class ProduccionPuntotresExcel {
                 avisos.add("Fila " + (numero + 1) + ": bolsos sin color; no se han cargado");
                 continue;
             }
-            String piel = texto(fila, columnas.piel());
             if (taller != null) {
                 actual.lineas.add(new Linea(numero, piel, color, taller, false));
             }
             if (prensa > 0) {
                 actual.lineas.add(new Linea(numero, piel, color, prensa, true));
             }
+        }
+        if (!cinturones.isEmpty()) {
+            avisos.add("Líneas con la referencia en la columna TALLER (cinturones); no se han cargado: "
+                    + String.join(", ", cinturones));
         }
         return juntar(bloques, cliente, avisos);
     }
@@ -247,6 +272,17 @@ public final class ProduccionPuntotresExcel {
                         .putIfAbsent(ProduccionCorte.claveDe(delBolso), nombresDeColor);
             }
         }
+        for (Bloque bloque : bloques) {
+            if (bloque.referencia != null && !bloque.lineas.isEmpty() && cliente.seCorta(bloque.referencia)
+                    && !pieles.containsKey(bloque.referencia)) {
+                if (bloque.pielSuelta.isEmpty()) {
+                    avisos.add(bloque.referencia + " (fila " + (bloque.fila + 1) + "): sin piel en la columna "
+                            + TITULO_PIEL + "; hay que ponerla a mano");
+                } else {
+                    pieles.put(bloque.referencia, List.of(bloque.pielSuelta));
+                }
+            }
+        }
         // Varias pieles escritas en una referencia van juntas, por decisión del
         // usuario: no se sabe cuál es la buena y las dos dicen algo ("SERRAJE"
         // en un color y "ALABAMA" en otro: ALABAMA es un serraje).
@@ -267,6 +303,7 @@ public final class ProduccionPuntotresExcel {
             int color = -1;
             int taller = -1;
             int pedido = -1;
+            int cosido = -1;
             List<Integer> prensa = new ArrayList<>();
             for (Cell celda : fila) {
                 String titulo = normalizar(texto(fila, celda.getColumnIndex()));
@@ -286,13 +323,15 @@ public final class ProduccionPuntotresExcel {
                     taller = primera(taller, columna);
                 } else if (titulo.contains("CANTIDAD") && titulo.contains("PEDIDO")) {
                     pedido = primera(pedido, columna);
+                } else if (titulo.equals("TALLER")) {
+                    cosido = primera(cosido, columna);
                 } else if (PRENSA.matcher(titulo).find()) {
                     prensa.add(columna);
                 }
             }
             if (referencia >= 0 && piel >= 0 && color >= 0 && taller >= 0) {
                 return new Columnas(fila.getRowNum(), referencia, puntotres, piel, color, taller, pedido,
-                        List.copyOf(prensa));
+                        cosido, List.copyOf(prensa));
             }
         }
         throw new IllegalArgumentException("no tiene el formato del excel de producción de Puntotres: no "
@@ -318,6 +357,12 @@ public final class ProduccionPuntotresExcel {
 
     private static boolean esReferencia(String texto) {
         return !texto.isEmpty() && REFERENCIA.matcher(texto).matches();
+    }
+
+    /** En PIEL también se escribe el logo ("LOGO ORO") y, hasta Spring 27, el cinturón ("PXBHZ-H65077 LZZ"). */
+    private static boolean esPielSuelta(String texto) {
+        return !texto.isEmpty() && !normalizar(texto).startsWith("LOGO")
+                && texto.chars().noneMatch(Character::isDigit);
     }
 
     private static String texto(Row fila, int columna) {
