@@ -242,8 +242,9 @@ public class ConversionFormatoTallerService {
             1. ELIGE LA HOJA. Solo una hoja es el packing (lista de cajas: "LISTE DE
                COLIS", "LISTE DE COL", colisage...). Las facturas, descargas y hojas vacías
                se ignoran. Si VARIAS hojas son packings distintos (cada una de una fecha o
-               un envío), convierte SOLO la primera, pon las demás en "hojasNoConvertidas"
-               y dilo en "avisos": mezclar dos envíos sería peor que convertir uno. Si el
+               un envío), convierte SOLO LA ÚLTIMA en el orden del libro: el taller manda el
+               mismo libro con los envíos anteriores y añade el nuevo al final. Pon las
+               demás en "hojasNoConvertidas" y dilo en "avisos": mezclar dos envíos sería peor que convertir uno. Si el
                mensaje te pide una hoja concreta, convierte esa y solo esa.
 
             2. UNA FILA DEL JSON POR CADA LÍNEA DE LA TABLA DEL TALLER, en el mismo orden.

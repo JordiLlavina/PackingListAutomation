@@ -77,27 +77,30 @@
              pantalla: la tarjeta de debajo cambia, pero la etapa es la misma. -->
         <input type="hidden" id="formatoExcel" th:field="*{formatoExcel}">
         <div id="selectorFormato" class="selector-formato" style="display: none">
-            <button type="button" class="boton-formato" data-formato="PUNTOTRES">
-                <svg class="boton-formato-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3.5" y="4" width="17" height="16" rx="1.5"/>
-                    <path d="M3.5 9h17M3.5 14.5h17M9.5 4v16"/>
-                </svg>
-                <span>
-                    <span class="boton-formato-titulo">Excel Formato Puntotres</span>
-                    <span class="boton-formato-detalle">El packing ya viene en nuestro formato</span>
-                </span>
-            </button>
             <button type="button" class="boton-formato" data-formato="TALLER">
+                <!-- Una fábrica: el excel sale del taller tal como lo hace él. -->
                 <svg class="boton-formato-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3.5" y="4" width="17" height="16" rx="1.5"/>
-                    <path d="M3.5 9h17M8 13h8M8 16.5h5"/>
-                    <path d="m17.5 1.5.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/>
+                     stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                    <path d="M3 20.5V9.5l5.5 3.5V9.5l5.5 3.5V3.5h4.5l2.5 17z"/>
+                    <path d="M7 17h2M12 17h2"/>
                 </svg>
                 <span>
                     <span class="boton-formato-titulo">Excel Formato Taller</span>
                     <span class="boton-formato-detalle">Cada taller con el suyo: la IA lo pasa al nuestro</span>
+                </span>
+            </button>
+            <button type="button" class="boton-formato" data-formato="PUNTOTRES">
+                <!-- La marca de la cabecera (icono-web-180.png) redibujada en
+                     vector para poder pintarla en marrón. -->
+                <svg class="boton-formato-icono icono-puntotres" viewBox="0 0 180 180" fill="currentColor"
+                     aria-hidden="true">
+                    <rect x="7" y="30" width="72" height="72" rx="19"/>
+                    <rect x="36" y="108" width="42" height="42" rx="11"/>
+                    <path d="M108 60h65v65a24 24 0 0 1-24 24h-41a24 24 0 0 1-24-24V84a24 24 0 0 1 24-24z"/>
+                </svg>
+                <span>
+                    <span class="boton-formato-titulo">Excel Formato Puntotres</span>
+                    <span class="boton-formato-detalle">El packing ya viene en nuestro formato</span>
                 </span>
             </button>
         </div>
@@ -166,8 +169,8 @@
                 no cierres ni recargues la página.
             </p>
             <div id="resultadoConversion"></div>
-            <!-- Un libro con varios envíos (uno por hoja): la primera conversión
-                 deja las otras hojas fuera y aquí se puede pedir una de ellas. -->
+            <!-- Un libro con varios envíos (uno por hoja): se convierte la
+                 última y las otras quedan fuera; aquí se puede pedir una de ellas. -->
             <div id="bloqueOtrasHojas" class="campo-en-linea" style="display: none">
                 <label for="hojaElegida">El libro tiene otros packings:</label>
                 <select id="hojaElegida" name="hojaElegida"></select>

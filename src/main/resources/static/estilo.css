@@ -267,6 +267,8 @@ button.boton-formato:focus-visible {
     flex: none;
     color: var(--marca);
 }
+/* La marca de la casa, en marrón con cualquiera de los dos temas. */
+.boton-formato-icono.icono-puntotres { color: #482922; }
 
 .boton-formato-titulo { display: block; font-weight: 600; }
 .boton-formato.activo .boton-formato-titulo { color: var(--acento); }

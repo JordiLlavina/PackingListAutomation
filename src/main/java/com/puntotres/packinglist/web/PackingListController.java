@@ -347,6 +347,10 @@ public class PackingListController {
         EnvioForm form = new EnvioForm();
         form.setModo(modo);
         form.setCliente(cliente);
+        // Lo normal es que el taller mande el excel a su manera. Se pone aquí
+        // y no en EnvioForm: una petición que no diga el formato no debe
+        // tomarse por un excel que haya que convertir.
+        form.setFormatoExcel(EnvioForm.FORMATO_TALLER);
         String hoy = LocalDate.now().format(FORMATO_FECHA);
         form.setFechaFactura(hoy);
         form.setFechaEnvio(hoy);

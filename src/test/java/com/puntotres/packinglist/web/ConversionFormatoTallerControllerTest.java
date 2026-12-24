@@ -3,6 +3,7 @@ package com.puntotres.packinglist.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -116,6 +117,14 @@ class ConversionFormatoTallerControllerTest {
                 .andExpect(content().string(containsString("Generar Formato con IA")))
                 .andExpect(content().string(containsString("Packing de Taller Formato Puntotres")))
                 .andExpect(content().string(containsString("id=\"hojaElegida\"")));
+    }
+
+    @Test
+    void elFormatoTallerVaElPrimeroYVieneElegido() throws Exception {
+        String html = mvc.perform(get("/packing-list"))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(html.matches("(?s).*<input type=\"hidden\" id=\"formatoExcel\"[^>]*value=\"TALLER\".*"));
+        assertTrue(html.indexOf("data-formato=\"TALLER\"") < html.indexOf("data-formato=\"PUNTOTRES\""));
     }
 
     @Test

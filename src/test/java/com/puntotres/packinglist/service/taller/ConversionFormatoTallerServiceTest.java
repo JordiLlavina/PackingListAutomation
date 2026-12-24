@@ -236,6 +236,8 @@ class ConversionFormatoTallerServiceTest {
         assertTrue(apc.contains("COPIANDO sus datos tal cual, sin normalizar ni avisar"));
         assertTrue(apc.contains("Douanes USA / D. USA / USA / UST -> DOUANES USA"));
         assertTrue(apc.contains("B9=PUNTOTRES ENVOI"), "lleva el ejemplo del formato destino");
+        // Con varios envíos en el libro, el bueno es el último: los de delante ya se hicieron.
+        assertTrue(apc.contains("convierte SOLO LA ÚLTIMA en el orden del libro"));
         // El envío vacío se rellena desde la factura, fila a fila y avisando:
         // es el único dato que se toma de otra hoja.
         assertTrue(apc.contains("pon ese número en las filas de ese artículo y añade un aviso POR FILA"));
